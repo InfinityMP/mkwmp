@@ -1,0 +1,35 @@
+// Recovered from mkw-recomp main.bin. Static only.
+// Wire contract for NPLN services.
+syntax = "proto3";
+
+package nn.npln.gamesync.v1;
+
+import "nn/npln/auth/v1/auth.proto";
+
+service Gamesync {
+  rpc IssueToken(IssueTokenRequest) returns (IssueTokenResponse);
+  rpc RefreshToken(RefreshTokenRequest) returns (RefreshTokenResponse);
+  // Bidi.
+  rpc KeepUserSession(stream KeepUserSessionRequest) returns (stream KeepUserSessionResponse);
+}
+
+message IssueTokenRequest {
+  string unknown_1 = 1;
+  string unknown_2 = 2;
+}
+
+message IssueTokenResponse {
+  nn.npln.auth.v1.Token token = 1;
+}
+
+message RefreshTokenRequest {
+  string unknown_1 = 1;
+  string unknown_2 = 2;
+}
+
+message RefreshTokenResponse {
+  nn.npln.auth.v1.Token token = 1;
+}
+
+message KeepUserSessionRequest {}
+message KeepUserSessionResponse {}
