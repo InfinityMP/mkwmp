@@ -1,16 +1,79 @@
-// Recovered from mkw-recomp main.bin. Static only.
+// Recovered from mkw-recomp main.bin.
 // Wire contract for NPLN services.
 syntax = "proto3";
 
 package nn.npln.gamesync.v1;
 
+import "google/protobuf/timestamp.proto";
 import "nn/npln/auth/v1/auth.proto";
 
 service Gamesync {
   rpc IssueToken(IssueTokenRequest) returns (IssueTokenResponse);
   rpc RefreshToken(RefreshTokenRequest) returns (RefreshTokenResponse);
-  // Bidi.
-  rpc KeepUserSession(stream KeepUserSessionRequest) returns (stream KeepUserSessionResponse);
+  // Bidi, same message both ways.
+  rpc KeepUserSession(stream SessionMessage) returns (stream SessionMessage);
+}
+
+// class 8
+message SessionMessage {
+  string session = 1;            // "userSessions/current"
+  Change change = 2;             // server -> client
+  repeated Op ops = 3;           // client -> server
+}
+
+// class 31
+message Op {
+  bytes target = 1;
+  int32 kind = 2;
+  Status status = 3;             // google.rpc.Status shape
+}
+
+message Target {
+  string name = 1;               // "userSessions/current/targets/1"
+  DocumentsTarget documents = 2;
+}
+
+message DocumentsTarget {
+  string document = 1;           // "docs/__us/<user-id>"
+}
+
+// class 30
+message Change {
+  string target = 1;             // target name
+  int32 kind = 2;                // 1 = added, 3 = current (completes the listen)
+  Document document = 3;
+}
+
+// class 11
+message Document {
+  string name = 1;
+  Fields fields = 2;
+  google.protobuf.Timestamp create_time = 3;
+  google.protobuf.Timestamp update_time = 4;
+}
+
+message Fields {
+  repeated Entry entries = 1;
+  message Entry {
+    string key = 1;
+    Value value = 2;
+  }
+}
+
+// Field 10 (list) not yet typed.
+message Value {
+  oneof kind {
+    int64 int_value = 3;
+    double double_value = 5;
+    Fields struct_value = 6;
+    string string_value = 7;
+  }
+}
+
+// google.rpc.Status shape; local copy, details omitted.
+message Status {
+  int32 code = 1;
+  string message = 2;
 }
 
 message IssueTokenRequest {
@@ -31,5 +94,3 @@ message RefreshTokenResponse {
   nn.npln.auth.v1.Token token = 1;
 }
 
-message KeepUserSessionRequest {}
-message KeepUserSessionResponse {}
