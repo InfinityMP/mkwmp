@@ -1,6 +1,5 @@
-// nn.npln.ugcstore.v1: the player profile read at sign-in. Recovered from
+// nn.npln.ugcstore.v1: the player profile read at sign-in.
 // Wire contract for NPLN services.
-// mkw-recomp main.bin.
 syntax = "proto3";
 
 package nn.npln.ugcstore.v1;

@@ -1,4 +1,4 @@
-// Value types shared by every NPLN service. Recovered from mkw-recomp main.bin.
+// Value types shared by every NPLN service.
 // Wire contract for NPLN services.
 //
 // Their real package name is stripped. They are declared in package

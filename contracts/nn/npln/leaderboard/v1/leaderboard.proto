@@ -1,7 +1,6 @@
-// nn.npln.leaderboard.v1: only what the game calls during sign-in.
+// nn.npln.leaderboard.v1: only what the game calls during sign-in. The binary keeps 11 leaderboard message
 // Wire contract for NPLN services.
-// Recovered from mkw-recomp main.bin. The binary keeps 11 leaderboard
-// message classes; only the two used by UpdateHolder are declared here.
+// classes; only the two used by UpdateHolder are declared here.
 syntax = "proto3";
 
 package nn.npln.leaderboard.v1;

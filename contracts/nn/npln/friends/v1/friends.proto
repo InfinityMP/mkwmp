@@ -1,8 +1,5 @@
-// nn.npln.friends.v1: friend list and presence (who is online, in which room).
-// Wire contract for NPLN services.
-// Recovered from mkw-recomp main.bin. Message classes:
-//
 // How the game uses this:
+// Wire contract for NPLN services.
 //   1. The friend list itself comes from the console (nn::friends). A user
 //      that is not a console friend can never appear.
 //   2. SubscribeFriendUsers maps console account ids to NPLN users.

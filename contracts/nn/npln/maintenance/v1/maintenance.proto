@@ -1,6 +1,5 @@
 // nn.npln.maintenance.v1: maintenance announcements, subscribed at sign-in.
 // Wire contract for NPLN services.
-// Recovered from mkw-recomp main.bin.
 //
 // The response consumer was not analysed: everything below the request
 // is shape only.
