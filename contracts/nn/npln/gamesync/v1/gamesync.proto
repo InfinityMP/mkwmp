@@ -1,6 +1,5 @@
 // nn.npln.gamesync.v1: the document store behind a game session.
 // Wire contract for NPLN services.
-// Recovered from mkw-recomp main.bin.
 //
 // The model follows Google Firestore (documents, writes, field transforms,
 // listen targets), renumbered.

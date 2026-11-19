@@ -1,4 +1,3 @@
-// Recovered from mkw-recomp main.bin.
 // Wire contract for NPLN services.
 syntax = "proto3";
 

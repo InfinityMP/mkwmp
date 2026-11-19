@@ -1,8 +1,5 @@
-// nn.npln.matchmaking.v1: automatch tickets, private rooms, room ids.
-// Wire contract for NPLN services.
-// Recovered from mkw-recomp main.bin. Message classes:
-//
 // There is no Leave or Update RPC: a player leaves by ending the Gamesync
+// Wire contract for NPLN services.
 // KeepUserSession stream.
 syntax = "proto3";
 
