@@ -70,6 +70,10 @@ int main(int argc, char **argv) {
         // 1.8.0: the functional rows of GAME-1.8.0-ADDRESSES.md §3 ...
         CHECK(r180->grpc_timedwait_lr == 0x700111232cull && r180->errsvc_post == 0x7002564cd0ull);
         CHECK(r180->stock_lo == 0x7003800000ull && r180->stock_hi == 0x70038e0000ull);   // subsdk0 "movie"
+        // the online-call log: gRPC's SSL frame protector, protect in slot 0 and unprotect in slot 2; not on 1.0.0
+        CHECK(r180->tsi_vtable == 0x7003480500ull && r180->tsi_protect == 0x70010848f0ull && r180->tsi_unprotect == 0x7001084ba0ull);
+        CHECK(r180->tsi_slot_protect == 0 && r180->tsi_slot_unprotect == 2 && r180->tsi_protect_words[6] && r180->tsi_unprotect_words[6]);
+        CHECK(!r100->tsi_vtable);
         // ... and what stays off there: zero fields
         CHECK(r180->kart_idle_kick == 0 && !r180->kart_entry[0] && !r180->kart_entry[1]);   // MKWMP_NO_IDLE_KICK refused
         CHECK(!r180->room_sync && !r180->room_main && !r180->room_vote && !r180->room_event);   // MKWMP_TRACE_ROOM

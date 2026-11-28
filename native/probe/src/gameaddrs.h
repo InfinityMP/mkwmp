@@ -129,6 +129,12 @@ struct game_addrs {
         uint16_t own_actor, own_comp, own_info, own_player;
     } al;
     struct game_guard ac_guard[48], ac_owner_guard[8];
+    // grpchook.c: the game's online calls, read at gRPC 1.38's SSL frame protector (research GRPC-CALLS-1.8.0.md).
+    // 0 tsi_vtable: off for the build. Read only. tsi_vtable's slots tsi_slot_protect / tsi_slot_unprotect hold
+    // tsi_protect / tsi_unprotect, whose first 7 words are pinned (6 still match other functions: 7 are unique).
+    uint64_t tsi_vtable, tsi_protect, tsi_unprotect;
+    uint8_t tsi_slot_protect, tsi_slot_unprotect;
+    uint32_t tsi_protect_words[7], tsi_unprotect_words[7];
 
     // ---------------------------------------------------------------- diagnostic (0 address = off)
     uint64_t pia_join_step[GAME_PIA_STEPS];         // JoinRandomSessionJob step functions
@@ -217,6 +223,8 @@ int game_guard_roster(const struct game_addrs *a);
 // The cheat checks' guards (ac_*, and the kart sampling's kart_dispatch / kart_racing): 1 when all hold. owner: the
 // ItemOwner hook's (ac_owner_guard) instead.
 int game_guard_anticheat(const struct game_addrs *a, int owner);
+// grpchook.c's: both vtable slots hold the two functions, and both start with their 7 words.
+int game_guard_grpc(const struct game_addrs *a);
 // Read-only check of every functional guard of the running build, with one summary line in mkwmp.log (npln.c runs it
 // once, at the game's first gated SDK call, so an offline session already shows whether the row fits). Returns the
 // number of failed guards, -1 without a row. Only meaningful once main is mapped, and before any vtable is hooked.

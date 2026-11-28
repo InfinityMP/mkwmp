@@ -16,6 +16,7 @@
 #include "lobby_ca.h"
 #include "seat.h"
 #include "achook.h"
+#include "grpchook.h"
 #include "friends.h"
 #include "gameaddrs.h"
 #include "guesthook.h"
@@ -2039,6 +2040,8 @@ static void install_profile_dispatch_trace(void) {
     roster_install(row);
     // The cheat checks of online races (achook.h; its own guards; game 1.8.0 only): before the kart hooks below
     ac_install(row);
+    // The game's online calls: the failed ones in the log for everyone, all of them in Debug mode (grpchook.h; own guards)
+    grpc_install(row);
     // Install-time guards (GAME-1.8.0-ADDRESSES.md §3). The error-service post is the one functional target here:
     // slot 6 of its vtable must hold it and it must start as expected, else nothing matches it (no skip, no log).
     if (!game_guard_slot("error service post", a.errsvc_vtable, 6, a.errsvc_post) ||

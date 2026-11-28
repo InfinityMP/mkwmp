@@ -188,6 +188,14 @@ static const struct game_addrs kRows[] = {
             {M(0xa7fb80), 0xd503237f}, {M(0xa7fb84), 0xa9ba7bfd}, {M(0xa7fbc4), 0xb9400668},   // ldr w8, [x19, #4]
             {M(0xa7fd68), 0xf9401e88}, {M(0xa7fd6c), 0xf9412508}, {M(0xa7fd70), 0xf9406509}, {M(0xa7fd78), 0xb9403d29},
         },
+        // the online-call log (grpchook.c; research GRPC-CALLS-1.8.0.md): gRPC 1.38's SSL tsi_frame_protector_vtable
+        // {protect, protect_flush, unprotect, destroy}, its only reference at 0x1084858 (create_frame_protector), no
+        // BL/B to any of them; reached by tsi_frame_protector_protect / _unprotect (0x1110420 / 0x11104b0) with br.
+        // OpenSSL 1.1.1 (SSL_read 0x1139570, SSL_write 0x1139770, direct calls only, so not hookable themselves).
+        .tsi_vtable = M(0x3480500), .tsi_protect = M(0x10848f0), .tsi_unprotect = M(0x1084ba0),
+        .tsi_slot_protect = 0, .tsi_slot_unprotect = 2,
+        .tsi_protect_words = {0xd503237f, 0xf81c0ffe, 0xa9015ff8, 0xa90257f6, 0xa9034ff4, 0xaa0003f4, 0xf9400800},
+        .tsi_unprotect_words = {0xd503237f, 0xa9bc67fe, 0xa9015ff8, 0xa90257f6, 0xa9034ff4, 0xaa0003f6, 0xf9400400},
         // ---- diagnostic (§4; "high" or better only)
         .pia_join_step = {M(0x16a9230), M(0x16a9390), M(0x16a94b0), M(0x16a9cf0), M(0x16aa010), M(0x16aa0f0),
                           M(0x16aa800)},
@@ -331,6 +339,14 @@ int game_guard_anticheat(const struct game_addrs *a, int owner) {
     for (size_t i = 0; i < cap && g[i].at; i++, n++)
         if (!game_guard_words(owner ? "cheat checks (item owner)" : "cheat checks", g[i].at, &g[i].word, 1)) return 0;
     return n > 0;
+}
+
+int game_guard_grpc(const struct game_addrs *a) {
+    if (!a || !a->tsi_vtable || !a->tsi_protect || !a->tsi_unprotect) return 0;
+    return game_guard_slot("online-call log", a->tsi_vtable, a->tsi_slot_protect, a->tsi_protect) &&
+           game_guard_slot("online-call log", a->tsi_vtable, a->tsi_slot_unprotect, a->tsi_unprotect) &&
+           game_guard_words("online-call log (protect)", a->tsi_protect, a->tsi_protect_words, 7) &&
+           game_guard_words("online-call log (unprotect)", a->tsi_unprotect, a->tsi_unprotect_words, 7);
 }
 
 int game_guard_slot(const char *what, uint64_t vtable, int slot, uint64_t expect) {
