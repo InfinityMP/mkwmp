@@ -41,7 +41,14 @@ public static class WineHost
         }
         try
         {
-            using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(AppDefaultsKey(exe), writable: true);
+            // Not wanted: only opened, never made (an empty mkw.exe\DllOverrides was left on a Windows PC taken for Wine, #23).
+            using var key = want
+                ? Microsoft.Win32.Registry.CurrentUser.CreateSubKey(AppDefaultsKey(exe), writable: true)
+                : Microsoft.Win32.Registry.CurrentUser.OpenSubKey(AppDefaultsKey(exe), writable: true);
+            if (key is null)
+            {
+                return "none";
+            }
             var now = key.GetValue(dll) as string;
             if (want)
             {
