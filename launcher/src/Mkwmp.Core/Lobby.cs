@@ -19,6 +19,26 @@ public sealed record LobbyMember(string Id, string Uid, string Name, bool Local,
 {
     /// <summary>More than one name under the same id in this online session.</summary>
     public bool Renamed => Names.Count > 1;
+
+    /// <summary>What the mod's cheat checks flagged of this player in this online session, oldest first.</summary>
+    public IReadOnlyList<LobbyFlag> Flags { get; init; } = [];
+
+    /// <summary>A HIGH flag: something the game's own data makes impossible (the player is marked "Possible cheating").</summary>
+    public bool Flagged => Flags.Any(f => f.High);
+
+    /// <summary>The flags a view shows: the HIGH ones, and with Debug mode on the LOW ones too.</summary>
+    public IReadOnlyList<LobbyFlag> Shown(bool debug) => [.. Flags.Where(f => f.High || debug)];
+}
+
+/// <summary>
+/// One flag of the mod's cheat checks (docs/contracts/LAUNCHER_API.md, <c>POST /local/v1/race/flag</c>): the rule
+/// ("I3": too many Lightning, "I5": an item before the race lets it out, "S1" / "S2": far faster than the game allows,
+/// ...), HIGH or LOW, the facts the mod counted, its English detail, and when it came.
+/// </summary>
+public sealed record LobbyFlag(string Rule, bool High, int Item, int Count, int Limit, int Seconds, double Speed, double Bound, string Detail, DateTimeOffset At)
+{
+    /// <summary>game::ItemSlotType 6: Lightning.</summary>
+    public const int Lightning = 6;
 }
 
 /// <summary>
@@ -80,10 +100,17 @@ internal sealed class CurrentLobby(TimeProvider clock)
     private int _next;
     private IReadOnlyList<string> _lastIdentities = [];
 
+    /// <summary>Flags kept per id.</summary>
+    public const int MaxFlags = 32;
+
     private sealed class Known(string id)
     {
         public string Id { get; } = id;
         public List<LobbyName> Names { get; } = [];
+        public List<LobbyFlag> Flags { get; } = [];
+
+        /// <summary>"race|rule|level" of every flag taken: once per player, rule and race.</summary>
+        public HashSet<string> FlagKeys { get; } = new(StringComparer.Ordinal);
     }
 
     public LobbyView View
@@ -147,7 +174,7 @@ internal sealed class CurrentLobby(TimeProvider clock)
                     }
                     known.Names.Add(new LobbyName(member.Name, now));
                 }
-                members.Add(new LobbyMember(known.Id, member.Uid, member.Name, member.Local, [.. known.Names]));
+                members.Add(new LobbyMember(known.Id, member.Uid, member.Name, member.Local, [.. known.Names]) { Flags = [.. known.Flags] });
             }
             var view = new LobbyView(true, _nextendo, _server, [.. members.OrderByDescending(m => m.Local)]);
             var changed = started || ended || !Same(view, _view);
@@ -180,7 +207,33 @@ internal sealed class CurrentLobby(TimeProvider clock)
     private static bool Same(LobbyView a, LobbyView b) => a.InLobby == b.InLobby && a.OnNextendo == b.OnNextendo && a.Server == b.Server
         && a.Members.Count == b.Members.Count
         && a.Members.Zip(b.Members).All(p => p.First.Id == p.Second.Id && p.First.Name == p.Second.Name && p.First.Local == p.Second.Local
-            && p.First.Names.Count == p.Second.Names.Count);
+            && p.First.Names.Count == p.Second.Names.Count && p.First.Flags.Count == p.Second.Flags.Count);
+
+    /// <summary>
+    /// A flag of the mod's cheat checks for the member with that id: kept with them for this online session, once per
+    /// rule, level and race. The member as they are now when it was taken; null when it was not (nobody of the lobby has
+    /// that id, it is this PC's player, or that rule already flagged them in that race). Never throws.
+    /// </summary>
+    public LobbyMember? Flag(RaceFlag flag)
+    {
+        ArgumentNullException.ThrowIfNull(flag);
+        lock (_gate)
+        {
+            if (!_open || _view.Members.FirstOrDefault(m => m.Uid == flag.Uid) is not { Local: false } member
+                || !_known.TryGetValue(flag.Uid, out var known))
+            {
+                return null;
+            }
+            if (known.Flags.Count >= MaxFlags || !known.FlagKeys.Add(flag.Race + "|" + flag.Rule + "|" + (flag.High ? "high" : "low")))
+            {
+                return null;
+            }
+            known.Flags.Add(new LobbyFlag(flag.Rule, flag.High, flag.Item, flag.Count, flag.Limit, flag.Seconds, flag.Speed, flag.Bound, flag.Detail, clock.GetUtcNow()));
+            var now = member with { Flags = [.. known.Flags] };
+            _view = _view with { Members = [.. _view.Members.Select(m => m.Uid == flag.Uid ? now : m)] };
+            return now;
+        }
+    }
 
     private List<string> IdentitiesCore() =>
         [.. _known.SelectMany(p => p.Value.Names.Select(n => n.Name).Prepend(p.Key)).Distinct(StringComparer.Ordinal)];
@@ -268,6 +321,18 @@ public static class LobbyReport
         {
             b.Append("- (their game showed no name)\n");
         }
+        var flags = player.Flags.Where(f => f.High).ToList();
+        if (flags.Count > 0)
+        {
+            b.Append('\n');
+            b.Append(CultureInfo.InvariantCulture, $"Flagged by the MKWMP mod's cheat checks in this online session ({flags.Count}):\n");
+            foreach (var flag in flags)
+            {
+                b.Append("- ").Append(At(flag.At)).Append(": ").Append(flag.Detail.Length > 0 ? flag.Detail : "(no detail)")
+                    .Append(" (rule ").Append(flag.Rule).Append(")\n");
+            }
+            b.Append("The cheat checks compare what this player's kart did in the race with what the game's own data allows.\n");
+        }
         b.Append('\n');
         b.Append("The Player ID is the id the game server gave this player; the names are what their game showed.\n");
         return b.ToString();
@@ -278,6 +343,10 @@ public static class LobbyReport
     {
         ArgumentNullException.ThrowIfNull(player);
         var text = $"Player ID {player.Uid}. Names used: {string.Join(", ", player.Names.Select(n => n.Name))}";
+        if (player.Flagged)
+        {
+            text += ". Cheat checks: " + string.Join("; ", player.Flags.Where(f => f.High).Select(f => f.Detail));
+        }
         return text.Length <= max ? text : text[..Math.Max(0, max)];
     }
 }

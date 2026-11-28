@@ -382,20 +382,27 @@ public sealed class GameOverlay
 
     private static object LobbyPane(ILauncher l, LobbyView lobby)
     {
-        var players = lobby.Members.Select(m => new
+        var debug = l.Settings.DebugMode;
+        // A player the cheat checks flagged gets the same warning mark as a rename (the mod draws one kind of mark):
+        // "Possible cheating" over "Used 3 names", the flags' lines before the rename's in the player's modal.
+        var players = lobby.Members.Select(m =>
         {
-            id = m.Id,
-            name = m.Name.Length > 0 ? m.Name : T("lobby.no_name"),
-            initials = InitialsOf(m.Name),
-            disc = DiscOf(m.Name),
-            you = m.Local,
-            renamed = m.Renamed,
-            renamedLabel = m.Renamed ? F("lobby.used_names", ("n", N(m.Names.Count))) : "",
-            renamedBody = m.Renamed ? F("lobby.player.warn", ("n", N(m.Names.Count))) : "",
-            names = m.Names.Select(n => n.Name).ToList(),
-            playerId = m.Uid.Length <= 128 ? m.Uid : m.Uid[..128],
-            canReport = LobbyRules.CanReportToHost(l, lobby, m),
-            canCopyReport = !m.Local,
+            var flags = m.Shown(debug);
+            return new
+            {
+                id = m.Id,
+                name = m.Name.Length > 0 ? m.Name : T("lobby.no_name"),
+                initials = InitialsOf(m.Name),
+                disc = DiscOf(m.Name),
+                you = m.Local,
+                renamed = m.Renamed || flags.Count > 0,
+                renamedLabel = flags.Count > 0 ? T("lobby.cheat_flag") : m.Renamed ? F("lobby.used_names", ("n", N(m.Names.Count))) : "",
+                renamedBody = string.Join(" ", flags.Select(Strings.CheatLine).Concat(m.Renamed ? [F("lobby.player.warn", ("n", N(m.Names.Count)))] : [])),
+                names = m.Names.Select(n => n.Name).ToList(),
+                playerId = m.Uid.Length <= 128 ? m.Uid : m.Uid[..128],
+                canReport = LobbyRules.CanReportToHost(l, lobby, m),
+                canCopyReport = !m.Local,
+            };
         }).ToList();
         return new
         {
