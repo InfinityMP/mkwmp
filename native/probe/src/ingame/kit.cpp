@@ -215,6 +215,9 @@ Icon g_icons[] = {
     // the launcher's icons of its game-settings categories (RecompSettings.cs: Screen Fullscreen, Graphics Star)
     {"fullscreen", "M4,9 V4 H9 M15,4 H20 V9 M20,15 V20 H15 M9,20 H4 V15", {}},
     {"star", "M12,2.5 L14.47,8.6 L21.04,9.06 L15.99,13.3 L17.58,19.69 L12,16.2 L6.42,19.69 L8.01,13.3 L2.96,9.06 L9.53,8.6 Z", {}},
+    // the on-screen keyboard's (Icons.xaml: Shift, Backspace)
+    {"shift", "M12,3.5 L20.5,12.5 H16 V20 H8 V12.5 H3.5 Z", {}},
+    {"backspace", "M8.5,5 H20 A1.5,1.5 0 0 1 21.5,6.5 V17.5 A1.5,1.5 0 0 1 20,19 H8.5 L2.5,12 Z M11,9.5 L16,14.5 M16,9.5 L11,14.5", {}},
     // solid ones (IconFill.*): the first figure is the shape, the others are its holes
     {"fill.gamepad", "M7,5.5 H17 C20,5.5 21.6,8 22.1,11.5 L22.9,16.8 C23.2,19.4 20.4,20.6 18.9,18.7 L16.7,16 H7.3 L5.1,18.7 C3.6,20.6 0.8,19.4 1.1,16.8 "
                      "L1.9,11.5 C2.4,8 4,5.5 7,5.5 Z M6.6,8.4 H8.4 V9.8 H9.8 V11.6 H8.4 V13 H6.6 V11.6 H5.2 V9.8 H6.6 Z M15.6,9.2 A0.95,0.95 0 1 0 17.5,9.2 "
@@ -340,9 +343,19 @@ FontSet *BuildFonts(float scale) {
         {Weight::Regular, 30, ranges},   // a lobby row's name, a binding's cell
         {Weight::Regular, 32, ranges},   // SettingsRow's label and value, the category list
         {Weight::Regular, 34, ranges},   // the modal's title (Text.Heading, Regular), its Bottom button, the hint labels
+        // the friends sidebar (FriendsPanel.xaml) and its on-screen keyboard (OnScreenKeyboard.xaml)
+        {Weight::Regular, 19, page},     // a Nextendo friend's friend code
+        {Weight::Regular, 21, ranges},   // Text.Small: "Your friend code"
+        {Weight::Regular, 23, ranges},   // the panel's message line
+        {Weight::Regular, 26, ranges},   // the locked state's text
+        {Weight::Regular, 38, ranges},   // the keyboard's text
+        {Weight::SemiBold, 24, ranges},  // a row's button, a friend's state, the keyboard's title line
+        {Weight::SemiBold, 26, page},    // the keyboard's Space
+        {Weight::SemiBold, 34, ranges},  // Text.Heading: the locked state's title
+        {Weight::SemiBold, 36, page},    // a key of the keyboard
         // the launcher's own texts
         {Weight::Regular, 42, page},     // PageHeader's title (Text.Title, Regular)
-        {Weight::SemiBold, 22, page},    // the "You" pill
+        {Weight::SemiBold, 22, ranges},  // the "You" pill, a Nextendo friend's state
         {Weight::SemiBold, 23, page},    // the category list's group heading
         {Weight::SemiBold, 30, page},    // ConsoleButton
         {Weight::SemiBold, 42, ranges},  // Text.Title (the Game pane's name)

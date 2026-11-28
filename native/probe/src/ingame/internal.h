@@ -41,7 +41,8 @@ void DrawToastsExact(const ToastStack &stack, float width, float height, float t
 void DrawToastsBasic(const ToastStack &stack, const MkwOverlay *o, float top, uint64_t now, std::vector<ToastBox> *boxes);
 
 // ---------------------------------------------------------------- the page (page.cpp; plugin API 5)
-enum class Nav : uint8_t { None, Up, Down, Left, Right, Accept, Back, X, Y };
+// LB, RB, Start: the friends sidebar (RB opens it as Y does) and its on-screen keyboard (LB shift, Start OK)
+enum class Nav : uint8_t { None, Up, Down, Left, Right, Accept, Back, X, Y, LB, RB, Start };
 enum class Pointer : uint8_t { Move, LeftDown, LeftUp, Wheel, Back };
 
 // The launcher's view, from the view poller (any thread); null: none, or the launcher stopped answering.
@@ -58,6 +59,11 @@ void ClosePage();
 void PageNav(Nav nav, bool keyboard, bool repeat = false);
 void PagePointer(Pointer kind, float x, float y, int value); // x, y: the picture's fraction (kNoPoint: where it was)
 void PagePad(bool present);                                  // a pad is there (the hint bar's "connected" dot)
+// The present thread: the on-screen keyboard is up (the friends sidebar's "add a friend" field), so the physical keyboard
+// types into it; PageKey hands it a key (a USB HID usage) and is true when the key is the keyboard's (a letter, a digit, -,
+// space, Backspace, Enter, Esc), false for one that navigates as usual (the arrows).
+bool PageTyping();
+bool PageKey(uint32_t code, bool shift);
 constexpr float kNoPoint = -1e9f;
 // The game's picture for the Game pane's card (0: none yet; the box shows the gamepad icon).
 void SetGameTexture(uint32_t texture, unsigned width, unsigned height);

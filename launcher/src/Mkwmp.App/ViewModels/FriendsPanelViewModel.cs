@@ -5,7 +5,6 @@ using System.Windows.Input;
 using Mkwmp.App.Controls;
 using Mkwmp.App.Input;
 using Mkwmp.Core;
-using CoreStrings = Mkwmp.Core.Strings;
 
 namespace Mkwmp.App.ViewModels;
 
@@ -252,6 +251,10 @@ public sealed class NextendoPersonRow : FriendsRow
 /// by friend code, REQUESTS, FRIENDS (who plays and who is online first, favourites before the others; A: favourite,
 /// remove, block), SENT and PLAYERS YOU MET (Add). On an MKWMP server it is exactly as it always was.
 /// </para>
+/// <para>
+/// What it shows and what its buttons do is <see cref="FriendsPanelModel"/>'s (Mkwmp.Core), which the game's in-game
+/// overlay draws too (Overlay/GameOverlay.cs): this class only keeps the lines' instances, the focus and the dialogs.
+/// </para>
 /// </summary>
 public sealed class FriendsPanelViewModel : LayerViewModel
 {
@@ -276,18 +279,17 @@ public sealed class FriendsPanelViewModel : LayerViewModel
 
     private ILauncher Launcher => _shell.Launcher;
 
-    private FriendsView Friends => Launcher.Friends;
-
-    private NextendoFriendsView Nx => Launcher.NextendoFriends;
+    /// <summary>The panel now (Mkwmp.Core): what it shows, and what its buttons do.</summary>
+    private FriendsPanelModel M => FriendsPanelModel.Of(Launcher, _localNote, _localNoteIsGood);
 
     /// <summary>PLAY goes to Nextendo Network with a linked account: the panel shows that account's Nextendo friends.</summary>
-    public bool OnNextendo => Nx.Enabled;
+    public bool OnNextendo => Launcher.NextendoFriends.Enabled;
 
     /// <summary>An action is under way (one at a time).</summary>
-    private bool Busy => OnNextendo ? Nx.Busy : Friends.Busy;
+    private bool Busy => M.Busy;
 
     /// <summary>No server is set (and no Nextendo account plays): no list, no add field, only "Configure online" (on Nextendo: "Sign in with Nextendo").</summary>
-    public bool Locked => !Launcher.OnlineEnabled && !OnNextendo;
+    public bool Locked => M.Locked;
 
     public bool Unlocked => !Locked;
 
@@ -301,25 +303,15 @@ public sealed class FriendsPanelViewModel : LayerViewModel
     public ICommand ConfigureOnlineCommand { get; }
 
     /// <summary>A valid gamertag and its PIN (on Nextendo: the linked account): without them there is no friends list.</summary>
-    public bool SignedIn => OnNextendo || (!Locked && Launcher.Profile.SignedIn);
+    public bool SignedIn => M.SignedIn;
 
     /// <summary>"5 of 8 online"; nothing before the list is there.</summary>
-    public string Summary => OnNextendo
-        ? Nx is { Loaded: true, Friends.Count: > 0 }
-            ? S.Format("friends.summary",
-                ("online", Nx.OnlineCount.ToString(CultureInfo.CurrentCulture)),
-                ("total", Nx.Friends.Count.ToString(CultureInfo.CurrentCulture)))
-            : ""
-        : SignedIn && Friends.Loaded && Friends.Friends.Count > 0
-        ? S.Format("friends.summary",
-            ("online", Friends.OnlineCount.ToString(CultureInfo.CurrentCulture)),
-            ("total", Friends.Friends.Count.ToString(CultureInfo.CurrentCulture)))
-        : "";
+    public string Summary => M.Summary;
 
     // ── on Nextendo: the player's own friend code ──
 
     /// <summary>The linked account's friend code ("" on an MKWMP server, or when Nextendo gave none).</summary>
-    public string MyCode => OnNextendo ? Launcher.Nextendo.FriendCode : "";
+    public string MyCode => M.MyCode;
 
     public bool ShowMyCode => MyCode.Length > 0;
 
@@ -341,16 +333,16 @@ public sealed class FriendsPanelViewModel : LayerViewModel
     // ── add a friend ──
 
     /// <summary>"Add a friend by gamertag"; on Nextendo, by friend code.</summary>
-    public string AddHint => S[OnNextendo ? "friends.nx.add_hint" : "friends.add_hint"];
+    public string AddHint => M.AddHint;
 
     /// <summary>The on-screen keyboard's title for the field.</summary>
-    public string AddTitle => S[OnNextendo ? "friends.nx.add_title" : "friends.add_title"];
+    public string AddTitle => M.AddTitle;
 
     /// <summary>A gamertag is 16 at most; a friend code is typed with its dashes, or pasted with spaces around it.</summary>
-    public int EntryMax => OnNextendo ? NextendoFriendCode.MaxTyped : 16;
+    public int EntryMax => M.EntryMax;
 
     /// <summary>The on-screen keyboard's keys: a gamertag's, or digits (the twelve of a friend code; "SW" and the dashes are added).</summary>
-    public KeyboardCharset EntryCharset => OnNextendo ? KeyboardCharset.Digits : KeyboardCharset.Gamertag;
+    public KeyboardCharset EntryCharset => M.EntryDigits ? KeyboardCharset.Digits : KeyboardCharset.Gamertag;
 
     /// <summary>The "add a friend" field. Gamertags have no spaces; a friend code keeps what was typed (it is read leniently).</summary>
     public string Entry
@@ -358,7 +350,7 @@ public sealed class FriendsPanelViewModel : LayerViewModel
         get => _entry;
         set
         {
-            var clean = OnNextendo ? (value ?? "").TrimStart() : string.Concat((value ?? "").Where(c => !char.IsWhiteSpace(c)));
+            var clean = M.CleanEntry(value);
             var changed = _entry != clean;
             _entry = clean;
             if (changed)
@@ -380,38 +372,23 @@ public sealed class FriendsPanelViewModel : LayerViewModel
     public ICommand AddCommand { get; }
 
     /// <summary>3-16 of A-Z a-z 0-9 _ - (the server's rule).</summary>
-    public static bool ValidName(string name) =>
-        name is { Length: >= 3 and <= 16 } && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-');
+    public static bool ValidName(string name) => FriendsPanelModel.ValidName(name);
 
     private void Add()
     {
-        var entry = _entry.Trim();
-        if (!SignedIn || Busy)
+        var entry = _entry;
+        if (M.Add(entry, out var sent) is { } why)
         {
-            return;
-        }
-        if (OnNextendo)
-        {
-            if (NextendoFriendCode.Normalize(entry) is not { } code)
+            if (why.Length > 0)
             {
-                (_localNote, _localNoteIsGood) = (CoreStrings.NextendoFriendCodeRule, false);
+                (_localNote, _localNoteIsGood) = (why, false);
                 Raise(nameof(NoteText));
                 Raise(nameof(NoteTone));
-                return;
             }
-            Entry = "";
-            Run(() => Launcher.AddNextendoFriendAsync(code));
-            return;
-        }
-        if (!ValidName(entry))
-        {
-            _localNote = CoreStrings.NameRule;
-            Raise(nameof(NoteText));
-            Raise(nameof(NoteTone));
             return;
         }
         Entry = "";
-        Run(() => Launcher.AddFriendAsync(entry));
+        Run(() => sent);
     }
 
     /// <summary>Enter in the field, or OK on the on-screen keyboard: adds when the gamertag is a valid one.</summary>
@@ -424,28 +401,17 @@ public sealed class FriendsPanelViewModel : LayerViewModel
     }
 
     /// <summary>Exactly one message line, as in the Rust launcher: not signed in, the last outcome, loading, or what friends are.</summary>
-    public string NoteText => OnNextendo
-        ? _localNote ?? Nx.Note ?? (!Nx.Loaded ? CoreStrings.LoadingFriends : CoreStrings.NextendoFriendsHint)
-        : !SignedIn ? CoreStrings.RegisterToAddFriends
-        : _localNote ?? Friends.Note
-        ?? (!Friends.Loaded ? CoreStrings.LoadingFriends : CoreStrings.FriendsAreOnServer);
+    public string NoteText => M.NoteText;
 
     /// <summary>bad / good / muted.</summary>
-    public string NoteTone => _localNote is not null && OnNextendo ? _localNoteIsGood ? "good" : "bad"
-        : OnNextendo ? Nx.Note is not null ? Nx.NoteIsError ? "bad" : "good" : "muted"
-        : !SignedIn ? "muted"
-        : _localNote is not null ? "bad"
-        : Friends.Note is not null ? Friends.NoteIsError ? "bad" : "good"
-        : "muted";
+    public string NoteTone => M.NoteTone;
 
-    public bool IsLoading => OnNextendo ? !Nx.Loaded && Nx.Note is null : SignedIn && !Friends.Loaded;
+    public bool IsLoading => M.IsLoading;
 
-    public bool IsEmpty => OnNextendo
-        ? Nx is { Loaded: true, Friends.Count: 0, Incoming.Count: 0, Sent.Count: 0, Recent.Count: 0 }
-        : SignedIn && Friends.Loaded && Friends.Friends.Count == 0 && Friends.Incoming.Count == 0 && Friends.Outgoing.Count == 0;
+    public bool IsEmpty => M.IsEmpty;
 
     /// <summary>"No friends yet. Add someone by their gamertag above."; on Nextendo, by their friend code.</summary>
-    public string EmptyText => S[OnNextendo ? "friends.nx.empty" : "friends.empty"];
+    public string EmptyText => M.EmptyText;
 
     // ── the list ──
 
@@ -487,57 +453,16 @@ public sealed class FriendsPanelViewModel : LayerViewModel
 
     private void Build()
     {
-        var friends = Friends;
-        var wanted = new List<(string Key, Func<FriendsRow> Create, Action<FriendsRow> Update)>();
-        void Section(string key, string text) =>
-            wanted.Add(("section:" + key, () => new FriendsSection(key), row => ((FriendsSection)row).Text = text));
-        static string Count(int n) => n.ToString(CultureInfo.CurrentCulture);
-
-        if (OnNextendo)
-        {
-            BuildNextendo(wanted, Section);
-        }
-        else if (SignedIn && friends.Loaded)
-        {
-            if (friends.Incoming.Count > 0)
-            {
-                Section("requests", S.Format("friends.section.requests", ("n", Count(friends.Incoming.Count))));
-                foreach (var request in friends.Incoming)
-                {
-                    wanted.Add(("in:" + request.Name, () => new FriendRequestRow(request.Name, S["friends.wants"], Accept, Decline), _ => { }));
-                }
-            }
-            if (friends.Friends.Count > 0)
-            {
-                Section("friends", S.Format("friends.section.friends", ("n", Count(friends.OnlineCount))));
-                foreach (var friend in friends.Friends.OrderBy(f => f.State).ThenBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase))
-                {
-                    wanted.Add(("friend:" + friend.Name, () => new FriendRow(friend.Name, OpenFriend), row =>
-                    {
-                        var line = (FriendRow)row;
-                        line.State = friend.State;
-                        line.StateText = StateText(friend.State);
-                    }));
-                }
-            }
-            if (friends.Outgoing.Count > 0)
-            {
-                Section("sent", S.Format("friends.section.sent", ("n", Count(friends.Outgoing.Count))));
-                foreach (var request in friends.Outgoing)
-                {
-                    wanted.Add(("out:" + request.Name, () => new FriendSentRow(request.Name, S["friends.sent"], CancelRequest), _ => { }));
-                }
-            }
-        }
-
+        var model = M;
         // in place: a line that stays keeps its instance (and the focus on it)
-        for (var i = 0; i < wanted.Count; i++)
+        var lines = model.Lines;
+        for (var i = 0; i < lines.Count; i++)
         {
-            var (key, create, update) = wanted[i];
+            var line = lines[i];
             var at = -1;
             for (var j = i; j < Rows.Count; j++)
             {
-                if (Rows[j].Key == key)
+                if (Rows[j].Key == line.Key)
                 {
                     at = j;
                     break;
@@ -545,70 +470,55 @@ public sealed class FriendsPanelViewModel : LayerViewModel
             }
             if (at < 0)
             {
-                Rows.Insert(i, create());
+                Rows.Insert(i, Create(line));
             }
             else if (at != i)
             {
                 Rows.Move(at, i);
             }
-            update(Rows[i]);
+            Update(Rows[i], line);
         }
-        while (Rows.Count > wanted.Count)
+        while (Rows.Count > lines.Count)
         {
             Rows.RemoveAt(Rows.Count - 1);
         }
     }
 
-    /// <summary>The lines of a Nextendo account's friends: REQUESTS, FRIENDS, SENT, PLAYERS YOU MET.</summary>
-    private void BuildNextendo(List<(string Key, Func<FriendsRow> Create, Action<FriendsRow> Update)> wanted, Action<string, string> section)
+    /// <summary>A line's row, the first time it is listed.</summary>
+    private FriendsRow Create(FriendsLine line) => line.Kind switch
     {
-        var nx = Nx;
-        if (!nx.Loaded)
+        FriendsLineKind.Section => new FriendsSection(line.Key["section:".Length..]),
+        FriendsLineKind.Request => new FriendRequestRow(line.Name, line.Text, Accept, Decline, line.Pid),
+        FriendsLineKind.Friend => new FriendRow(line.Name, OpenFriend),
+        FriendsLineKind.Sent => new FriendSentRow(line.Name, line.Text, CancelRequest),
+        FriendsLineKind.NextendoFriend => new NextendoFriendRow(line.Pid, OpenNextendoFriend),
+        FriendsLineKind.NextendoSent => new NextendoPersonRow(line.Key, new NextendoPerson(line.Pid, line.Name, line.FriendCode), line.Name, line.Text, null, _ => { }),
+        _ => new NextendoPersonRow(line.Key, new NextendoPerson(line.Pid, line.Name, line.FriendCode), line.Name, line.Text, line.Action, AddMet),
+    };
+
+    /// <summary>What changes on a line that stays: a section's count, a friend's state and name, the pictures.</summary>
+    private void Update(FriendsRow row, FriendsLine line)
+    {
+        switch (row)
         {
-            return;
+            case FriendsSection section:
+                section.Text = line.Text;
+                break;
+            case FriendRow friend:
+                friend.State = line.State;
+                friend.StateText = line.Text;
+                break;
+            case NextendoFriendRow nx:
+                nx.Name = line.Name;
+                nx.State = line.State;
+                nx.StateText = line.Text;
+                nx.FriendCode = line.FriendCode;
+                nx.Favorite = line.Favorite;
+                break;
         }
-        static string Count(int n) => n.ToString(CultureInfo.CurrentCulture);
-        static string Id(long pid) => pid.ToString(CultureInfo.InvariantCulture);
-        if (nx.Incoming.Count > 0)
+        if (line.Pid != 0)
         {
-            section("requests", S.Format("friends.section.requests", ("n", Count(nx.Incoming.Count))));
-            foreach (var request in nx.Incoming)
-            {
-                wanted.Add(("nxin:" + Id(request.Pid), () => new FriendRequestRow(NameOf(request), S["friends.wants"], Accept, Decline, request.Pid), row => Draw(row, request.Pid)));
-            }
-        }
-        if (nx.Friends.Count > 0)
-        {
-            section("friends", S.Format("friends.section.friends", ("n", Count(nx.OnlineCount))));
-            foreach (var friend in nx.Ordered(StringComparer.CurrentCultureIgnoreCase))
-            {
-                wanted.Add(("nx:" + Id(friend.Pid), () => new NextendoFriendRow(friend.Pid, OpenNextendoFriend), row =>
-                {
-                    var line = (NextendoFriendRow)row;
-                    line.Name = friend.Name.Length > 0 ? friend.Name : CoreStrings.NextendoSomeone;
-                    line.State = friend.State;
-                    line.StateText = NextendoStateText(friend);
-                    line.FriendCode = friend.FriendCode;
-                    line.Favorite = friend.Favorite;
-                    Draw(line, friend.Pid);
-                }));
-            }
-        }
-        if (nx.Sent.Count > 0)
-        {
-            section("sent", S.Format("friends.section.sent", ("n", Count(nx.Sent.Count))));
-            foreach (var asked in nx.Sent)
-            {
-                wanted.Add(("nxout:" + Id(asked.Pid), () => new NextendoPersonRow("nxout:" + Id(asked.Pid), asked, NameOf(asked), S["friends.sent"], null, _ => { }), row => Draw(row, asked.Pid)));
-            }
-        }
-        if (nx.Recent.Count > 0)
-        {
-            section("met", S.Format("friends.nx.section.met", ("n", Count(nx.Recent.Count))));
-            foreach (var met in nx.Recent)
-            {
-                wanted.Add(("nxmet:" + Id(met.Pid), () => new NextendoPersonRow("nxmet:" + Id(met.Pid), met, NameOf(met), met.FriendCode, S["friends.add"], AddMet), row => Draw(row, met.Pid)));
-            }
+            Draw(row, line.Pid);
         }
     }
 
@@ -619,29 +529,8 @@ public sealed class FriendsPanelViewModel : LayerViewModel
         (row.Picture, row.Color) = (look.Path, look.Color);
     }
 
-    private static string NameOf(NextendoPerson who) => who.Name.Length > 0 ? who.Name : who.FriendCode.Length > 0 ? who.FriendCode : CoreStrings.NextendoSomeone;
-
-    /// <summary>"Playing MKW · Online", "Playing", "Online", "Offline"; "Account closed" for one Nextendo closed.</summary>
-    private string NextendoStateText(NextendoFriend friend)
-    {
-        if (friend.Banned)
-        {
-            return S["friends.nx.banned"];
-        }
-        if (friend.State != FriendState.Playing)
-        {
-            return S[friend.State == FriendState.Online ? "friends.online" : "friends.offline"];
-        }
-        var playing = friend.Game.Length > 0 ? S.Format("friends.nx.playing_game", ("game", friend.Game)) : S["friends.nx.playing"];
-        return friend.Detail.Length > 0 ? playing + " · " + friend.Detail : playing;
-    }
-
-    private string StateText(FriendState state) => S[state switch
-    {
-        FriendState.Playing => "friends.playing",
-        FriendState.Online => "friends.online",
-        _ => "friends.offline",
-    }];
+    /// <summary>The model's line of a row (null: it went).</summary>
+    private FriendsLine? LineOf(FriendsRow row) => M.Line(row.Key);
 
     /// <summary>One default line at most: the asked friend, else the first request, else none (the add field is first).</summary>
     private void ApplyDefault()
@@ -683,33 +572,33 @@ public sealed class FriendsPanelViewModel : LayerViewModel
 
     private static void Run(Func<Task> action) => RelayCommand.Async(action).Execute(null);
 
-    private void Accept(FriendRequestRow row)
+    /// <summary>One of the model's actions on a row's line, unless another runs (the focus goes to the next line first).</summary>
+    private void Act(FriendsRow row, Func<FriendsPanelModel, FriendsLine, Task> action, bool moveFocus = true)
     {
-        if (!Busy)
+        var model = M;
+        if (model.Busy || model.Line(row.Key) is not { } line)
+        {
+            return;
+        }
+        if (moveFocus)
         {
             FocusNextTo(row);
-            Run(() => row.Pid != 0 ? Launcher.AcceptNextendoFriendAsync(row.Pid) : Launcher.AcceptFriendAsync(row.Name));
         }
+        Run(() => action(model, line));
     }
 
-    private void Decline(FriendRequestRow row)
-    {
-        if (!Busy)
-        {
-            FocusNextTo(row);
-            Run(() => row.Pid != 0 ? Launcher.DeclineNextendoFriendAsync(row.Pid) : Launcher.RemoveFriendAsync(row.Name, FriendRemoval.Reject));
-        }
-    }
+    private void Accept(FriendRequestRow row) => Act(row, (m, line) => m.AcceptAsync(line));
+
+    private void Decline(FriendRequestRow row) => Act(row, (m, line) => m.DeclineAsync(line));
 
     // ── on Nextendo ──
 
     /// <summary>"Add" on someone met in a race: a request to their friend code.</summary>
     private void AddMet(NextendoPersonRow row)
     {
-        if (!Busy && row.Who.FriendCode.Length > 0)
+        if (row.Who.FriendCode.Length > 0)
         {
-            FocusNextTo(row);
-            Run(() => Launcher.AddNextendoFriendAsync(row.Who.FriendCode));
+            Act(row, (m, line) => m.AddMetAsync(line));
         }
     }
 
@@ -720,11 +609,9 @@ public sealed class FriendsPanelViewModel : LayerViewModel
         modal.Actions.Add(new ModalAction(S[row.Favorite ? "friends.nx.unfavorite" : "friends.nx.favorite"], () =>
         {
             _shell.CloseModal(modal);
-            if (!Busy)
-            {
-                _focusName = row.Name; // it moves in the list: the focus goes with it
-                Run(() => Launcher.FavoriteNextendoFriendAsync(row.Pid, !row.Favorite));
-            }
+            _focusName = row.Name; // it moves in the list: the focus goes with it
+            var favorite = !row.Favorite;
+            Act(row, (m, line) => m.FavoriteAsync(line, favorite), moveFocus: false);
         }));
         modal.Actions.Add(new ModalAction(S["friends.remove"], () =>
         {
@@ -747,21 +634,15 @@ public sealed class FriendsPanelViewModel : LayerViewModel
             S[block ? "friends.nx.block.title" : "friends.remove.title"],
             S.Format(block ? "friends.nx.block.body" : "friends.remove.body", ("name", row.Name)),
             S[block ? "friends.nx.block" : "friends.remove.yes"]).ConfigureAwait(true);
-        if (sure && !Busy)
+        var model = M;
+        if (sure && !model.Busy && model.Line(row.Key) is { } line)
         {
             FocusNextTo(row);
-            await (block ? Launcher.BlockNextendoPlayerAsync(row.Pid) : Launcher.RemoveNextendoFriendAsync(row.Pid)).ConfigureAwait(true);
+            await (block ? model.BlockAsync(line) : model.RemoveAsync(line)).ConfigureAwait(true);
         }
     }
 
-    private void CancelRequest(FriendSentRow row)
-    {
-        if (!Friends.Busy)
-        {
-            FocusNextTo(row);
-            Run(() => Launcher.RemoveFriendAsync(row.Name, FriendRemoval.Cancel));
-        }
-    }
+    private void CancelRequest(FriendSentRow row) => Act(row, (m, line) => m.CancelAsync(line));
 
     /// <summary>A on a friend: the small menu.</summary>
     private void OpenFriend(FriendRow row)
@@ -782,10 +663,11 @@ public sealed class FriendsPanelViewModel : LayerViewModel
             S["friends.remove.title"],
             S.Format("friends.remove.body", ("name", row.Name)),
             S["friends.remove.yes"]).ConfigureAwait(true);
-        if (sure && !Friends.Busy)
+        var model = M;
+        if (sure && !model.Busy && model.Line(row.Key) is { } line)
         {
             FocusNextTo(row);
-            await Launcher.RemoveFriendAsync(row.Name, FriendRemoval.Unfriend).ConfigureAwait(true);
+            await model.RemoveAsync(line).ConfigureAwait(true);
         }
     }
 }

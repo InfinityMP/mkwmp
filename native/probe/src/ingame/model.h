@@ -381,6 +381,33 @@ struct ReportTexts {
     std::vector<std::pair<std::string, std::string>> reasons; // code, label
 };
 
+// A line of the friends sidebar (the launcher's FriendsPanel.xaml): a section header, or someone.
+struct FriendRow {
+    // section | request (Accept / Decline) | friend (an MKWMP server's: A opens its menu) | sent (Cancel) | nxFriend (a Nextendo
+    // friend: A opens its menu) | person (on Nextendo: asked, no button; or met in a race, `action` "Add")
+    std::string kind, key, name, text, initials, presence = "none", state = "offline", code, action;
+    uint32_t disc = 0xFF2F6BFF;
+    bool favorite = false;
+};
+
+struct FriendsTexts {
+    std::string accept = "Accept", decline = "Decline", cancel = "Cancel", remove = "Remove Friend", remove_title = "Remove friend?",
+                remove_body = "{name} will no longer be your friend.", remove_yes = "Remove", favorite = "Add to Favorites",
+                unfavorite = "Remove from Favorites", block = "Block", block_title = "Block this player?", block_body = "{name}",
+                close = "Close", space = "Space", ok = "OK", shift = "Shift", backspace = "Backspace", cancel_typing = "Cancel";
+};
+
+// The launcher's friends panel (the view's optional "friends"; absent: no sidebar, no Y hint).
+struct FriendsPane {
+    bool present = false, show_hint = true, locked = false, signed_in = false, busy = false, loading = false, empty = false;
+    bool digits = false; // the field takes a friend code's digits, else a gamertag's characters
+    int entry_max = 16;
+    std::string title = "Friends", hint = "Friends", network, locked_title, locked_text, summary, my_code_label, my_code, copy = "Copy",
+                add_hint, add_title, add = "Add", entry, entry_rule, lobby, note, note_tone = "muted", empty_text;
+    std::vector<FriendRow> rows;
+    FriendsTexts text;
+};
+
 struct OverlayView {
     uint64_t seq = 0;
     std::string shortcut, clock, start = "game";
@@ -391,6 +418,7 @@ struct OverlayView {
     GamePane game;
     LobbyPane lobby;
     ReportTexts report;
+    FriendsPane friends;
 
     bool Busy(const std::string &action) const {
         for (const auto &b : busy)
@@ -446,6 +474,92 @@ inline std::string FormatCount(const std::string &format, size_t n) {
     }
     return out;
 }
+
+// "{name} will no longer be your friend" with the name
+inline std::string FormatName(const std::string &format, const std::string &name) {
+    std::string out = format;
+    const size_t at = out.find("{name}");
+    if (at != std::string::npos) out.replace(at, 6, name);
+    return out;
+}
+
+constexpr size_t kMaxFriendRows = 200; // the friends sidebar's lines, sections included (the launcher sends at most 200)
+
+namespace detail {
+inline void ReadFriends(const Json *f, FriendsPane &p) {
+    if (!f) return;
+    p.present = true;
+    FriendsPane d;
+    p.title = S(f, "title", d.title.c_str());
+    p.hint = S(f, "hint", d.hint.c_str());
+    p.show_hint = B(f, "showHint", true);
+    p.network = S(f, "network");
+    p.locked = B(f, "locked");
+    p.locked_title = S(f, "lockedTitle");
+    p.locked_text = S(f, "lockedText");
+    p.signed_in = B(f, "signedIn");
+    p.busy = B(f, "busy");
+    p.summary = S(f, "summary");
+    p.my_code_label = S(f, "myCodeLabel");
+    p.my_code = S(f, "myCode");
+    p.copy = S(f, "copy", d.copy.c_str());
+    p.add_hint = S(f, "addHint");
+    p.add_title = S(f, "addTitle");
+    p.add = S(f, "add", d.add.c_str());
+    p.entry = S(f, "entry");
+    p.digits = S(f, "entryKeys") == "digits";
+    p.entry_max = static_cast<int>(f->Num("entryMax", p.digits ? 24 : 16));
+    if (p.entry_max < 1 || p.entry_max > 64) p.entry_max = p.digits ? 24 : 16;
+    p.entry_rule = S(f, "entryRule");
+    p.lobby = S(f, "lobby");
+    p.note = S(f, "note");
+    p.note_tone = S(f, "noteTone", "muted");
+    p.loading = B(f, "loading");
+    p.empty = B(f, "empty");
+    p.empty_text = S(f, "emptyText");
+    if (const Json *rows = A(f, "rows")) {
+        for (const Json &e : rows->items) {
+            if (e.type != Json::Type::Object || p.rows.size() >= kMaxFriendRows) continue;
+            FriendRow r;
+            r.kind = S(&e, "kind");
+            r.key = S(&e, "key");
+            if (r.kind.empty() || r.key.empty()) continue;
+            r.name = S(&e, "name");
+            r.text = S(&e, "text");
+            r.initials = S(&e, "initials", "?");
+            r.disc = C(&e, "disc", r.disc);
+            r.presence = S(&e, "presence", "none");
+            r.state = S(&e, "state", "offline");
+            r.code = S(&e, "code");
+            r.favorite = B(&e, "favorite");
+            r.action = S(&e, "action");
+            p.rows.push_back(std::move(r));
+        }
+    }
+    if (const Json *t = O(f, "text")) {
+        FriendsTexts &x = p.text;
+        const FriendsTexts dt;
+        x.accept = S(t, "accept", dt.accept.c_str());
+        x.decline = S(t, "decline", dt.decline.c_str());
+        x.cancel = S(t, "cancel", dt.cancel.c_str());
+        x.remove = S(t, "remove", dt.remove.c_str());
+        x.remove_title = S(t, "removeTitle", dt.remove_title.c_str());
+        x.remove_body = S(t, "removeBody", dt.remove_body.c_str());
+        x.remove_yes = S(t, "removeYes", dt.remove_yes.c_str());
+        x.favorite = S(t, "favorite", dt.favorite.c_str());
+        x.unfavorite = S(t, "unfavorite", dt.unfavorite.c_str());
+        x.block = S(t, "block", dt.block.c_str());
+        x.block_title = S(t, "blockTitle", dt.block_title.c_str());
+        x.block_body = S(t, "blockBody", dt.block_body.c_str());
+        x.close = S(t, "close", dt.close.c_str());
+        x.space = S(t, "space", dt.space.c_str());
+        x.ok = S(t, "ok", dt.ok.c_str());
+        x.shift = S(t, "shift", dt.shift.c_str());
+        x.backspace = S(t, "backspace", dt.backspace.c_str());
+        x.cancel_typing = S(t, "cancelTyping", dt.cancel_typing.c_str());
+    }
+}
+} // namespace detail
 
 // false: not an answer this overlay reads (then nothing changes)
 inline bool ParseView(const char *data, size_t size, OverlayView &out) {
@@ -567,6 +681,7 @@ inline bool ParseView(const char *data, size_t size, OverlayView &out) {
             }
         if (x.reasons.empty()) x.enabled = false;
     }
+    ReadFriends(O(&root, "friends"), v.friends);
     out = std::move(v);
     return true;
 }

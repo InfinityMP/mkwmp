@@ -19,6 +19,10 @@
 // Graphics, Sound, Controls, General, Advanced), their rows replayed by the runtime each frame (settings.h) and changed
 // through it exactly as its menu changes them.
 //
+// Over the page, as the launcher's shell stacks its layers: the friends sidebar (Views/FriendsPanel.xaml: Y / F / RB, the
+// view's "friends", which is the launcher's own FriendsPanelModel; its actions are the friend* ones), a modal, and the
+// on-screen keyboard of the sidebar's "add a friend" field (Controls/OnScreenKeyboard.xaml). The top layer takes the input.
+//
 // The navigation is the launcher's FocusNav: the D-pad / left stick (or the arrows) move to the nearest stop that way, A
 // (Enter) activates, B (Esc) goes back: the modal closes, else back to the list, else back to the game. A setting's row
 // takes left / right itself (a choice steps, a slider moves). The mouse, as on the launcher's page: the cursor (drawn
@@ -58,9 +62,9 @@ std::shared_ptr<const OverlayView> g_view; // the last answer read (null: none, 
 
 // ================================================================ input, queued for the frame (the present thread)
 struct Input {
-    enum Kind : uint8_t { NavIn, PointerIn } kind;
+    enum Kind : uint8_t { NavIn, PointerIn, TypeIn } kind; // TypeIn: a key of the physical keyboard typed into the on-screen one
     int value;
-    bool keyboard;
+    bool keyboard;                   // TypeIn: with Shift
     bool repeat = false;             // NavIn: a held direction's repeat
     Pointer pointer = Pointer::Move; // PointerIn: what the mouse did, at (x, y) (the picture's fraction; kNoPoint: where it was)
     float x = 0, y = 0;
@@ -69,7 +73,8 @@ std::vector<Input> g_inputs;
 std::atomic<bool> g_open{false};
 
 // ================================================================ the page's state (the present thread)
-enum Area : uint8_t { kList, kPane, kModal };
+// kPanel: the friends sidebar over the page; kKeys: the on-screen keyboard over everything (the top layer takes the input)
+enum Area : uint8_t { kList, kPane, kModal, kPanel, kKeys };
 
 struct Stop {
     std::string id;
@@ -138,8 +143,26 @@ struct Knob {
     uint64_t at = 0;
 };
 
+// The on-screen keyboard (Controls/OnScreenKeyboard.xaml, ViewModels/KeyboardViewModel.cs) of the friends sidebar's field.
+struct Keyboard {
+    bool open = false;
+    uint64_t at = 0;      // its slide (in 240 ms, out 180 ms)
+    std::string text, title, rule, back; // back: where the focus goes when it closes
+    bool digits = false;  // KeyboardCharset.Digits (a friend code), else Gamertag
+    int max = 16;
+    int shift = 0;        // 0 off, 1 the next letter, 2 locked
+};
+
 struct Ui {
     bool was_open = false;
+    // the friends sidebar (Views/FriendsPanel.xaml in its SlideHost): open, its slide (in 240 ms, out 180 ms), the page's focus
+    // to go back to; what was typed last, shown in its field until the launcher's next view says what the field holds
+    bool friends = false;
+    uint64_t friends_at = 0;
+    std::string friends_back, typed;
+    bool typed_live = false;
+    uint64_t typed_seq = 0;
+    Keyboard kb;
     uint64_t changed_at = 0;
     std::string entry = "game";          // the pane shown
     std::string launcher_entry = "game"; // the last of the launcher's panes shown (what the launcher is told)
@@ -267,6 +290,28 @@ void VtxShift(int from, float dx, float alpha) {
         dl->VtxBuffer[i].pos.x += dx * g_p.s;
         if (alpha < 1) VtxAlpha(dl->VtxBuffer[i], alpha);
     }
+}
+
+// A layer that slides (SlideHost's TranslateTransform): CmdMark before it is drawn, Slide after: its vertices and its scroll
+// viewers' clip rects move together, and what is drawn next starts a command of its own.
+int CmdMark() {
+    g_p.dl->AddDrawCmd();
+    return g_p.dl->CmdBuffer.Size - 1;
+}
+
+void Slide(int from, int cmd, float dx, float dy) {
+    ImDrawList *dl = g_p.dl;
+    if (std::fabs(dx) < 1e-3f && std::fabs(dy) < 1e-3f) return;
+    const float px = dx * g_p.s, py = dy * g_p.s;
+    for (int i = from; i < dl->VtxBuffer.Size; ++i) {
+        dl->VtxBuffer[i].pos.x += px;
+        dl->VtxBuffer[i].pos.y += py;
+    }
+    for (int i = std::max(0, cmd); i < dl->CmdBuffer.Size; ++i) {
+        ImVec4 &c = dl->CmdBuffer[i].ClipRect;
+        c.x += px, c.z += px, c.y += py, c.w += py;
+    }
+    dl->AddDrawCmd();
 }
 
 // A ScaleTransform about `centre` (stage units) over what was drawn since `from`.
@@ -526,10 +571,18 @@ float Section(const std::string &text, float x0, float y, float x1, float top = 
 }
 
 // c:Avatar: the disc of a name (its colour, its initials) at the centre (cx, cy), `size` across.
-void Avatar(float cx, float cy, float size, const std::string &initials, uint32_t disc, float a = 1) {
+// c:Avatar's presence (AvatarPresence): None, Online (the Good dot), Playing (the Accent dot), Offline (the disc in Track, the
+// letters at 0.75).
+enum class Presence : uint8_t { None, Online, Playing, Offline };
+
+Presence PresenceOf(const std::string &s) {
+    return s == "online" ? Presence::Online : s == "playing" ? Presence::Playing : s == "offline" ? Presence::Offline : Presence::None;
+}
+
+void Avatar(float cx, float cy, float size, const std::string &initials, uint32_t disc, float a = 1, Presence presence = Presence::None) {
     const OverlayPalette &p = g_p.pal;
     const float r = size / 2;
-    Disc(cx, cy, r, disc, a);
+    Disc(cx, cy, r, presence == Presence::Offline ? p.track : disc, a);
     g_p.dl->AddCircle(P(cx, cy), (r - 1.5f) * g_p.s, C(p.surface, a), 64, 3 * g_p.s);
     const float box = size - 36;
     if (box > 0 && !initials.empty()) {
@@ -537,29 +590,57 @@ void Avatar(float cx, float cy, float size, const std::string &initials, uint32_
         const ImVec2 m = f->CalcTextSizeA(Px(30, 1), FLT_MAX, 0, initials.c_str()); // 30 units, the TextBlock's size
         const float k = std::min(box / std::max(1.0f, m.x), box / std::max(1.0f, m.y));
         const float em = 30 * k;
-        g_p.dl->AddText(f, Px(em, g_p.s), P(cx - m.x * k / 2, cy - m.y * k / 2), C(0xFFFFFFFF, a), initials.c_str());
+        g_p.dl->AddText(f, Px(em, g_p.s), P(cx - m.x * k / 2, cy - m.y * k / 2), C(0xFFFFFFFF, a * (presence == Presence::Offline ? 0.75f : 1)),
+                        initials.c_str());
+    }
+    if (presence == Presence::Online || presence == Presence::Playing) {
+        // the dot: 26 at the box's bottom right, its fill inside a 4-unit Background stroke
+        const float dx = cx + r - 13, dy = cy + r - 13;
+        Disc(dx, dy, 13, p.background, a);
+        Disc(dx, dy, 9, presence == Presence::Playing ? p.accent : p.good, a);
     }
 }
 
-// c:HintGlyph (42 high): a disc with the letter, or a key cap with the key's name.
-const char *KeyName(char button) { return button == 'A' ? "Enter" : button == 'B' ? "Esc" : button == 'Y' ? "F" : "X"; }
+// c:HintGlyph (42 high): a disc with the letter (LB / RB: a 68-wide pill; Start: the menu's three lines), or a key cap with the
+// key's name (HintGlyph.KeyName: Q for LB, E for RB, F1 for Start).
+const char *KeyName(char button) {
+    switch (button) {
+    case 'A': return "Enter";
+    case 'B': return "Esc";
+    case 'Y': return "F";
+    case 'L': return "Q";
+    case 'R': return "E";
+    case 'S': return "F1";
+    default: return "X";
+    }
+}
+
+float GlyphWidth(char button, float scale = 1) {
+    if (g_ui.keyboard) return std::max(42.0f, TextW(Weight::ExtraBold, 22, KeyName(button)) + 26) * scale;
+    return (button == 'L' || button == 'R' ? 68.0f : 42.0f) * scale;
+}
 
 float Glyph(char button, float x, float cy, float scale = 1) {
     const OverlayPalette &p = g_p.pal;
     const float size = 42 * scale;
+    const float w = GlyphWidth(button, scale);
     if (g_ui.keyboard) {
         const char *key = KeyName(button);
-        const float w = std::max(size, (TextW(Weight::ExtraBold, 22, key) + 26) * scale);
         RectLine(x, cy - size / 2, x + w, cy + size / 2, p.glyph, 9 * scale, 2.5f * scale);
         const float em = 22 * scale;
         Text(Weight::ExtraBold, em, x + (w - TextW(Weight::ExtraBold, em, key)) / 2, cy - em * kLine / 2, p.glyph, key);
         return w;
     }
-    Disc(x + size / 2, cy, size / 2, p.glyph);
-    const std::string letter(1, button);
-    const float em = 26 * scale;
-    Text(Weight::ExtraBold, em, x + (size - TextW(Weight::ExtraBold, em, letter)) / 2, cy - em * kLine / 2, p.on_glyph, letter);
-    return size;
+    RectFill(x, cy - size / 2, x + w, cy + size / 2, p.glyph, size / 2);
+    if (button == 'S') { // Start: three lines (3.2 wide, 18 long, 7 apart)
+        for (int i = -1; i <= 1; ++i)
+            g_p.dl->AddLine(P(x + w / 2 - 9 * scale, cy + i * 7 * scale), P(x + w / 2 + 9 * scale, cy + i * 7 * scale), C(p.on_glyph), 3.2f * scale * g_p.s);
+        return w;
+    }
+    const std::string letter = button == 'L' ? "LB" : button == 'R' ? "RB" : std::string(1, button);
+    const float em = (letter.size() > 1 ? 22 : 26) * scale;
+    Text(Weight::ExtraBold, em, x + (w - TextW(Weight::ExtraBold, em, letter)) / 2, cy - em * kLine / 2, p.on_glyph, letter);
+    return w;
 }
 
 // ---------------------------------------------------------------- scrolling (c:SmoothScrollViewer, Input/ScrollMotion.cs)
@@ -686,15 +767,17 @@ bool InPane() {
 
 void FocusList() { SetFocus("list:" + g_ui.entry, kList); }
 
-// The first stop of the pane in reading order (top, then left).
-const Stop *FirstPaneStop() {
+// The first stop of an area in reading order (top, then left).
+const Stop *FirstStopOf(Area area) {
     const Stop *best = nullptr;
     for (const Stop &s : g_ui.stops) {
-        if (s.area != kPane) continue;
+        if (s.area != area) continue;
         if (!best || s.y0 < best->y0 - 1 || (std::fabs(s.y0 - best->y0) <= 1 && s.x0 < best->x0)) best = &s;
     }
     return best;
 }
+
+const Stop *FirstPaneStop() { return FirstStopOf(kPane); }
 
 void EnterPane() {
     const auto it = g_ui.remembered.find(g_ui.entry);
@@ -786,8 +869,109 @@ void AskChoice(const std::string &title, const std::string &body, std::vector<Mo
 
 void CloseOverlay() { g_open = false; } // core.cpp gives the input back: the A or B that closed it never reaches the game
 
-// B: the modal closes, else back toward the list, else back to the game (OverlayViewModel.OnBack).
+// ---------------------------------------------------------------- the friends sidebar and its keyboard (opening, closing)
+std::shared_ptr<const OverlayView> g_frame_view; // the view of the frame being drawn (what Y opens the sidebar from)
+
+// Y / RB / F on the page: the sidebar slides in (the launcher is told: its own line goes, on Nextendo the list is asked for).
+// The focus: the first request's Accept, else the panel's first stop (the shell's FocusNav default).
+void OpenFriends() {
+    Ui &u = g_ui;
+    if (u.friends || !g_frame_view || !g_frame_view->friends.present) return;
+    const uint64_t now = NowMs();
+    u.friends = true;
+    u.friends_at = now ? now : 1;
+    u.friends_back = u.focus;
+    u.focus = "fr.pending";
+    u.focus_at = now;
+    u.scroll.erase("friends");
+    Act("friendsShow", "{\"open\":true}");
+}
+
+// B / Y / RB, a tap beside it, Current Lobby: it slides out, the page's focus comes back.
+void CloseFriends(bool tell = true) {
+    Ui &u = g_ui;
+    if (!u.friends) return;
+    const uint64_t now = NowMs();
+    u.friends = false;
+    u.friends_at = now ? now : 1;
+    u.focus = u.friends_back;
+    u.focus_at = now;
+    if (tell) Act("friendsShow", "{\"open\":false}");
+}
+
+void CloseKeyboard() {
+    Ui &u = g_ui;
+    if (!u.kb.open) return;
+    const uint64_t now = NowMs();
+    u.kb.open = false;
+    u.kb.at = now ? now : 1;
+    u.focus = u.kb.back;
+    u.focus_at = now;
+}
+
+// KeyboardViewModel.Allowed: a gamertag's characters (A-Z a-z 0-9 _ -), or digits.
+bool KbAllowed(const std::string &c) {
+    if (c.size() != 1) return false;
+    const char ch = c[0];
+    const bool digit = ch >= '0' && ch <= '9';
+    if (g_ui.kb.digits) return digit;
+    return digit || (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '_' || ch == '-';
+}
+
+void KbType(const std::string &c) {
+    Keyboard &k = g_ui.kb;
+    if ((k.max > 0 && static_cast<int>(k.text.size()) >= k.max) || !KbAllowed(c)) return;
+    k.text += c;
+    if (k.shift == 1) k.shift = 0;
+}
+
+void KbBackspace() {
+    std::string &t = g_ui.kb.text;
+    if (t.empty()) return;
+    size_t n = t.size() - 1;
+    while (n > 0 && (static_cast<unsigned char>(t[n]) & 0xC0) == 0x80) --n; // a whole character
+    t.resize(n);
+}
+
+void KbShift() {
+    if (!g_ui.kb.digits) g_ui.kb.shift = (g_ui.kb.shift + 1) % 3;
+}
+
+// OK: the text goes to the field and is added (the box's Submitted: FriendsPanelViewModel.Submit); the launcher keeps it in
+// its view when it breaks a rule (the rule is the panel's line then).
+void KbAccept() {
+    const std::string text = g_ui.kb.text;
+    CloseKeyboard();
+    g_ui.typed = text;
+    g_ui.typed_live = true;
+    g_ui.typed_seq = g_frame_view ? g_frame_view->seq : 0;
+    if (!text.empty()) Act("friendAdd", "{\"entry\":\"" + JsonText(text) + "\"}");
+}
+
+// The physical keyboard's keys that are the on-screen keyboard's while it is up (USB HID usages): a-z 4..29, 1-9 30..38, 0 39,
+// Enter 40, Esc 41, Backspace 42, Space 44, - 45, the keypad's Enter 88 and digits 89..98.
+bool KbTyping(uint32_t code) { return (code >= 4 && code <= 42) || code == 44 || code == 45 || (code >= 88 && code <= 98); }
+
+// One of them (MainWindow.OnKeyboardKey: each character as if its key were pressed, so the box's rules and limit hold).
+void KbKey(uint32_t code, bool shift) {
+    if (!g_ui.kb.open) return;
+    if (code >= 4 && code <= 29) KbType(std::string(1, static_cast<char>((shift ? 'A' : 'a') + (code - 4))));
+    else if (code >= 30 && code <= 39 && !shift) KbType(std::string(1, code == 39 ? '0' : static_cast<char>('1' + (code - 30))));
+    else if (code >= 89 && code <= 98) KbType(std::string(1, code == 98 ? '0' : static_cast<char>('1' + (code - 89))));
+    else if (code == 45) KbType(shift ? "_" : "-");
+    else if (code == 44) KbType(" ");
+    else if (code == 42) KbBackspace();
+    else if (code == 40 || code == 88) KbAccept();
+    else if (code == 41) CloseKeyboard();
+}
+
+// B: the keyboard closes, else the modal, else the sidebar, else back toward the list, else back to the game
+// (OverlayViewModel.OnBack, the shell's layers).
 void Back() {
+    if (g_ui.kb.open) {
+        CloseKeyboard();
+        return;
+    }
     if (g_ui.modal.open) {
         if (g_ui.modal.on_bottom) {
             const auto run = g_ui.modal.on_bottom; // it replaces the modal it is called from
@@ -795,6 +979,10 @@ void Back() {
         } else {
             CloseModal();
         }
+        return;
+    }
+    if (g_ui.friends) {
+        CloseFriends();
         return;
     }
     if (InPane() && g_ui.entry != "game") {
@@ -806,6 +994,24 @@ void Back() {
 
 void HandleNav(Nav nav, bool held) {
     const Stop *cur = FindStop(g_ui.focus);
+    // the keyboard's buttons (KeyboardViewModel.OnButton): X backspace, Y space, LB shift, Start OK
+    if (g_ui.kb.open) {
+        switch (nav) {
+        case Nav::X: KbBackspace(); return;
+        case Nav::Y: KbType(" "); return;
+        case Nav::LB: KbShift(); return;
+        case Nav::Start: KbAccept(); return;
+        case Nav::RB: return;
+        default: break;
+        }
+    } else if (nav == Nav::Y || nav == Nav::RB) { // the shell's Y / RB: the friends sidebar opens, or closes
+        if (g_ui.modal.open) return;
+        if (g_ui.friends) CloseFriends();
+        else OpenFriends();
+        return;
+    } else if (nav == Nav::LB || nav == Nav::Start) {
+        return;
+    }
     switch (nav) {
     case Nav::Back: Back(); return;
     case Nav::Accept: {
@@ -832,7 +1038,9 @@ void HandleNav(Nav nav, bool held) {
     default: return; // Y: the page has no use for it
     }
     if (!cur) {
-        if (g_ui.modal.open) SetFocus("modal.bottom", kModal);
+        if (g_ui.kb.open || g_ui.friends) {
+            if (const Stop *first = FirstStopOf(g_ui.kb.open ? kKeys : kPanel)) SetFocus(first->id, first->area);
+        } else if (g_ui.modal.open) SetFocus("modal.bottom", kModal);
         else if (const Stop *first = FirstPaneStop(); first && InPane()) SetFocus(first->id, kPane);
         else FocusList();
         return;
@@ -870,6 +1078,17 @@ bool BesideModal(float x, float y) {
     return g_ui.modal.open && (x < g_ui.modal_x0 || x >= g_ui.modal_x1 || y < g_ui.modal_y0 || y >= g_ui.modal_y1);
 }
 
+constexpr float kPanelW = 700; // the friends sidebar (MainWindow.xaml: its SlideHost, Width 700, at the right)
+float g_kb_top = 0;            // where the keyboard's sheet begins, as last drawn
+
+// On the backdrop of the layer on top: beside the keyboard's sheet, beside the modal, beside the sidebar (MainWindow's
+// OnFriendsScrim, the keyboard's OnScrim, ModalHost's backdrop).
+bool BesideLayer(float x, float y) {
+    if (g_ui.kb.open) return y < g_kb_top;
+    if (g_ui.modal.open) return BesideModal(x, y);
+    return g_ui.friends && x < g_p.W - kPanelW;
+}
+
 void UseMouse() {
     g_ui.hands = Hands::Mouse;
     g_ui.keyboard = true; // HintGlyph: key caps whenever it is not the pad
@@ -883,7 +1102,7 @@ void Tapped(const Stop &stop, float x, float y) {
         SetFocus(s.id, kList);
         return;
     }
-    if (s.area == kModal) {
+    if (s.area == kModal || s.area == kPanel || s.area == kKeys) {
         if (g_ui.focus != s.id) g_ui.focus_at = NowMs();
         g_ui.focus = s.id;
     } else {
@@ -933,7 +1152,7 @@ void HandlePointer(const Input &in) {
         u.dragged = false;
         u.press_x = u.mx, u.press_y = u.my;
         const Stop *s = StopAt(u.mx, u.my);
-        u.press_id = s ? s->id : BesideModal(u.mx, u.my) ? "@scrim" : "";
+        u.press_id = s ? s->id : BesideLayer(u.mx, u.my) ? "@scrim" : "";
         u.press_hint = s || u.modal.open ? 0 : HintAt(u.mx, u.my);
         break;
     }
@@ -945,9 +1164,10 @@ void HandlePointer(const Input &in) {
         if (s && s->id == u.press_id) Tapped(*s, u.mx, u.my);
         else if (!s && u.press_hint && HintAt(u.mx, u.my) == u.press_hint) { // a hint: that button pressed (HintBar.OnHint)
             const char b = u.press_hint;
-            HandleNav(b == 'A' ? Nav::Accept : b == 'B' ? Nav::Back : b == 'X' ? Nav::X : Nav::Y, false);
-        } else if (u.press_id == "@scrim" && BesideModal(u.mx, u.my)) {
-            Back(); // ModalHost's backdrop: the modal is dismissed (its no)
+            HandleNav(b == 'A' ? Nav::Accept : b == 'B' ? Nav::Back : b == 'X' ? Nav::X : b == 'L' ? Nav::LB : b == 'R' ? Nav::RB
+                      : b == 'S' ? Nav::Start : Nav::Y, false);
+        } else if (u.press_id == "@scrim" && BesideLayer(u.mx, u.my)) {
+            Back(); // the backdrop of the layer on top (the keyboard, a modal, the sidebar): it is dismissed
         }
         break;
     }
@@ -974,6 +1194,12 @@ void ProcessInputs() {
         if (g_ui.capturing) continue;
         if (in.kind == Input::PointerIn) {
             HandlePointer(in);
+            continue;
+        }
+        if (in.kind == Input::TypeIn) {
+            g_ui.keyboard = true;
+            g_ui.hands = Hands::Keyboard;
+            KbKey(static_cast<uint32_t>(in.value), in.keyboard);
             continue;
         }
         g_ui.keyboard = in.keyboard;
@@ -1080,13 +1306,18 @@ void DrawList(const std::vector<NavItem> &items, float dt) {
     RectFill(592, kHeader + 22, 593.5f, g_p.H - kHintBar, p.rule);
 }
 
-// The hint bar (HintBar): the rule from x0 to x1, what is in the player's hands at icon_x, the hints right to left from `right`.
-void DrawHintBar(float x0, float x1, float icon_x, float right, const std::vector<std::pair<char, std::string>> &hints) {
+// The hint bar (HintBar): the rule from x0 to x1 at `top`, what is in the player's hands at icon_x (unless `picture` is
+// false: a side panel's bar, InPanel), the hints right to left from `right`, `k` their scale (InPanel's 0.85). `taps`: its
+// hints are buttons for the mouse now (the bar of the layer on top).
+void DrawHintBar(float x0, float x1, float icon_x, float right, const std::vector<std::pair<char, std::string>> &hints, float k = 1,
+                 bool picture = true, float top = -1, bool taps = true) {
     const OverlayPalette &p = g_p.pal;
-    const float top = g_p.H - kHintBar, cy = top + 56;
+    if (top < 0) top = g_p.H - kHintBar;
+    const float cy = top + 56;
     RectFill(x0, top, x1, top + 1.5f, p.rule);
     // what is in the player's hands: the gamepad (with the "connected" dot), else the keyboard
-    if (g_ui.keyboard) {
+    if (!picture) {
+    } else if (g_ui.keyboard) {
         Icon("keyboard", icon_x, cy - 31, 62, p.glyph, 1.8f);
     } else {
         FillIcon(g_p.dl, "fill.gamepad", P(icon_x, cy - 33), 66 * g_p.s, C(p.glyph), C(p.background));
@@ -1098,36 +1329,41 @@ void DrawHintBar(float x0, float x1, float icon_x, float right, const std::vecto
     // right to left: each hint is padding 14, the glyph, 14, the label (34), padding 14; 6 between
     float x = right;
     for (auto it = hints.rbegin(); it != hints.rend(); ++it) {
-        const float lw = TextW(Weight::Regular, 34, it->second);
-        const float gw = g_ui.keyboard ? std::max(42.0f, TextW(Weight::ExtraBold, 22, KeyName(it->first)) + 26) : 42;
-        const float w = 14 + gw + 14 + lw + 14;
+        const float lw = TextW(Weight::Regular, 34 * k, it->second);
+        const float gw = GlyphWidth(it->first, k);
+        const float w = (14 + 14 + 14) * k + gw + lw;
         x -= w;
         // a hint is a button for the mouse (ChromeButton: Padding 14,10, Brush.Hover / Brush.Pressed), never a focus stop
-        const float hy0 = cy - 21 - 10, hy1 = cy + 21 + 10;
-        if (!g_ui.modal.open) {
+        const float hy0 = cy - (21 + 10) * k, hy1 = cy + (21 + 10) * k;
+        if (taps) {
             if (g_ui.hover_hint == it->first) {
                 const bool down = g_ui.pressed && !g_ui.dragged && g_ui.press_hint == it->first;
-                RectFill(x, hy0, x + w, hy1, down ? p.pressed : p.hover, 12);
+                RectFill(x, hy0, x + w, hy1, down ? p.pressed : p.hover, 12 * k);
             }
             g_ui.hints.push_back({x, hy0, x + w, hy1, it->first});
         }
-        Glyph(it->first, x + 14, cy);
-        Text(Weight::Regular, 34, x + 14 + gw + 14, cy - 34 * kLine / 2 - 1, p.text, it->second);
-        x -= 6;
+        Glyph(it->first, x + 14 * k, cy, k);
+        Text(Weight::Regular, 34 * k, x + (14 + 14) * k + gw, cy - 34 * k * kLine / 2 - k, p.text, it->second);
+        x -= 6 * k;
     }
 }
 
+// The page's bar: Friends (Y) when the launcher offers them (its DefaultHints), X Clear on a binding's cell, B, A. While the
+// friends sidebar is open only the input picture (its buttons are the sidebar's own bar); a modal over the page: B Back, A OK.
 void DrawHints(const OverlayView &v) {
     std::vector<std::pair<char, std::string>> hints;
-    if (g_ui.modal.open) {
+    if (g_ui.friends) {
+        // HintBar ShowHints=false: the picture only, dimmed with the page
+    } else if (g_ui.modal.open) {
         hints = {{'B', v.text.back}, {'A', v.text.ok}};
     } else {
+        if (v.friends.present && v.friends.show_hint) hints.push_back({'Y', v.friends.hint});
         const Stop *cur = FindStop(g_ui.focus);
         if (cur && cur->clear) hints.push_back({'X', v.text.clear});
         hints.push_back({'B', InPane() && g_ui.entry != "game" ? v.text.back : v.text.back_to_game});
         hints.push_back({'A', v.text.ok});
     }
-    DrawHintBar(72, g_p.W - 72, 98, g_p.W - 88, hints);
+    DrawHintBar(72, g_p.W - 72, 98, g_p.W - 88, hints, 1, true, -1, !g_ui.modal.open && !g_ui.friends && !g_ui.kb.open);
 }
 
 // ---------------------------------------------------------------- Game
@@ -1682,6 +1918,485 @@ void DrawModal(float dt) {
     VtxScale(v0, g_p.W / 2, y0 + total / 2, scale);
 }
 
+// ---------------------------------------------------------------- the friends sidebar (Views/FriendsPanel.xaml)
+// The launcher's panel that slides in from the right over the dimmed page (MainWindow.xaml: FriendsScrim, a SlideHost 700
+// wide, in 240 ms cubic out, out 180 ms cubic in), Background with its left corners 30: the header (Icon.Friends 48, the
+// title, the summary, the rule), on Nextendo the player's friend code with Copy, the "add a friend" field with Add, Current
+// Lobby, the one message line, then the list in sections (a SmoothScrollViewer, padding 44,0,44,18); its own hint bar
+// (InPanel) at its bottom. Without a server: the locked state only. What it shows and what its buttons do is the launcher's
+// (FriendsPanelModel, through the view's "friends" and the friend* actions); the mod draws and asks first where the launcher
+// asks first (Remove, Block).
+
+// The stop that stands for a line (where the focus goes when the line before it went): a request's Accept, a friend's card,
+// a sent request's Cancel, a player met's Add; "" for a section or a request sent on Nextendo.
+std::string LineStop(const FriendRow &r) {
+    if (r.kind == "request") return "fr.accept:" + r.key;
+    if (r.kind == "friend" || r.kind == "nxFriend") return "fr.row:" + r.key;
+    if (r.kind == "sent") return "fr.cancel:" + r.key;
+    if (r.kind == "person" && !r.action.empty()) return "fr.act:" + r.key;
+    return "";
+}
+
+// FriendsPanelViewModel.FocusNextTo: the line after this one (else the one before) takes the focus when this one goes.
+void FocusNextTo(const std::vector<FriendRow> &rows, const std::string &key) {
+    size_t at = rows.size();
+    for (size_t i = 0; i < rows.size(); ++i)
+        if (rows[i].key == key) at = i;
+    if (at == rows.size()) return;
+    std::string next;
+    for (size_t i = at + 1; i < rows.size() && next.empty(); ++i)
+        if (rows[i].kind != "section") next = LineStop(rows[i]).empty() ? "-" : LineStop(rows[i]);
+    for (size_t i = at; i-- > 0 && next.empty();)
+        if (rows[i].kind != "section") next = LineStop(rows[i]).empty() ? "-" : LineStop(rows[i]);
+    if (!next.empty() && next != "-") SetFocus(next, kPanel);
+}
+
+std::string KeyArgs(const std::string &key) { return Args({Str("key", key)}); }
+
+// A on a friend (an MKWMP server's): the small menu, Remove Friend asked first (FriendsPanelViewModel.OpenFriend).
+// On Nextendo: Add to / Remove from Favorites, Remove Friend and Block, both asked first (OpenNextendoFriend).
+void OpenFriendMenu(const OverlayView &v, const FriendRow &row) {
+    const FriendsTexts t = v.friends.text;
+    const std::vector<FriendRow> rows = v.friends.rows;
+    const std::string key = row.key, name = row.name, cancel = v.text.cancel;
+    const bool nextendo = row.kind == "nxFriend";
+    Modal m;
+    m.title = row.name;
+    m.body = nextendo && !row.code.empty() ? row.text + "\n" + row.code : row.text;
+    if (nextendo) {
+        const bool favorite = row.favorite;
+        m.actions.push_back({favorite ? t.unfavorite : t.favorite, Kind::Outline, true, [key, favorite] {
+                                 CloseModal(); // it moves in the list: the focus goes with it (its stop keeps its key)
+                                 Act("friendFavorite", Args({Str("key", key), std::string("\"favorite\":") + (favorite ? "false" : "true")}));
+                             }, ""});
+    }
+    m.actions.push_back({t.remove, Kind::Outline, true, [t, rows, key, name, cancel] {
+                             Ask(t.remove_title, FormatName(t.remove_body, name), t.remove_yes, cancel, [rows, key] {
+                                 FocusNextTo(rows, key);
+                                 Act("friendRemove", KeyArgs(key));
+                             });
+                         }, ""});
+    if (nextendo)
+        m.actions.push_back({t.block, Kind::Outline, true, [t, rows, key, name, cancel] {
+                                 Ask(t.block_title, FormatName(t.block_body, name), t.block, cancel, [rows, key] {
+                                     FocusNextTo(rows, key);
+                                     Act("friendBlock", KeyArgs(key));
+                                 });
+                             }, ""});
+    m.bottom = v.text.close;
+    m.on_bottom = [] { CloseModal(); };
+    ShowModal(std::move(m), "modal.bottom");
+}
+
+// A small button inside a line of the list (FriendsPanel.xaml's RowButton: 64 high, padding 24,0, 24 SemiBold, no MinWidth).
+ButtonSpec RowButton(const std::string &id, Kind kind, const std::string &label) {
+    ButtonSpec b;
+    b.id = id, b.kind = kind, b.label = label;
+    b.height = 64, b.pad = 24, b.min_width = 0, b.em = 24;
+    b.area = kPanel;
+    return b;
+}
+
+// The name and the line under it, centred on cy (30, then 22 in Text.Small: TextMuted).
+void NameAndNote(const std::string &name, const std::string &note, float x, float cy, float max, float a = 1) {
+    const OverlayPalette &p = g_p.pal;
+    const float block = 30 * kLine + 22 * kLine, ty = cy - block / 2;
+    TextFit(Weight::Regular, 30, x, ty, p.text, name, max, a);
+    TextFit(Weight::Regular, 22, x, ty + 30 * kLine, p.text_muted, note, max, a);
+}
+
+// One line of the list from lx0 to lx1 at y: its height.
+float DrawFriendRow(const OverlayView &v, const FriendRow &r, float lx0, float y, float lx1) {
+    const OverlayPalette &p = g_p.pal;
+    const FriendsPane &f = v.friends;
+    const std::vector<FriendRow> &rows = f.rows;
+    if (r.kind == "section") { // c:SectionHeader, margin 6,22,6,6 (its text 28: the template's own size)
+        y += 22;
+        const float line = 28 * kLine;
+        RectFill(lx0 + 6, y + (line - 34) / 2, lx0 + 6 + 5, y + (line + 34) / 2, p.bar, 1.5f);
+        TextFit(Weight::Regular, 28, lx0 + 6 + 5 + 16, y, p.text, r.text, lx1 - lx0 - 12 - 21);
+        RectFill(lx0 + 6, y + line + 16, lx1 - 6, y + line + 17.5f, p.rule);
+        return 22 + line + 17.5f + 6;
+    }
+    const std::string key = r.key;
+    if (r.kind == "friend" || r.kind == "nxFriend") {
+        // a CardButton (transparent, padding 16,10, margin 0,2; its ring r16 over 4 more each side): the avatar with the
+        // presence dot, the name; an MKWMP friend's state at the right (24 SemiBold), a Nextendo friend's under the name (22
+        // SemiBold) with the star of a favourite and the friend code at the right (19, TextFaint)
+        const std::string id = "fr.row:" + key;
+        const float top = y + 2, h = 92, cy = top + h / 2;
+        if (FocusedIn(id, kPanel)) FocusRing(lx0 - 4, top - 4, lx1 + 4, top + h + 4, 16, p.focus_fill);
+        Avatar(lx0 + 16 + 36, cy, 72, r.initials, r.disc, 1, PresenceOf(r.presence));
+        const uint32_t state = r.state == "playing" ? p.accent : r.state == "online" ? p.good : p.text_faint;
+        const float tx = lx0 + 16 + 72 + 20;
+        float right = lx1 - 16 - 6;
+        if (r.kind == "friend") {
+            const float sw = TextW(Weight::SemiBold, 24, r.text);
+            Text(Weight::SemiBold, 24, right - sw, cy - 24 * kLine / 2, state, r.text);
+            TextFit(Weight::Regular, 30, tx, cy - 30 * kLine / 2, p.text, r.name, std::max(10.0f, right - sw - 12 - tx));
+        } else {
+            const float cw = TextW(Weight::Regular, 19, r.code);
+            if (!r.code.empty()) Text(Weight::Regular, 19, right - cw, cy - 19 * kLine / 2, p.text_faint, r.code);
+            right -= cw + 12;
+            const float block = 30 * kLine + 22 * kLine, ty = cy - block / 2;
+            const float max = std::max(10.0f, std::min(290.0f, right - tx - (r.favorite ? 34 : 0)));
+            TextFit(Weight::Regular, 30, tx, ty, p.text, r.name, max);
+            if (r.favorite) Icon("star", tx + std::min(max, TextW(Weight::Regular, 30, r.name)) + 10, ty + (30 * kLine - 24) / 2 + 2, 24, p.warn, 2.2f);
+            TextFit(Weight::SemiBold, 22, tx, ty + 30 * kLine, state, r.text, std::max(10.0f, right - tx));
+        }
+        const FriendRow copy = r;
+        AddStop(id, lx0, top, lx1, top + h, kPanel, [&v, copy] { OpenFriendMenu(v, copy); });
+        return h + 4;
+    }
+    // a request (Accept / Decline), a request sent (Cancel), someone on Nextendo (faded; Add on a player met): margin 16,8,6,8
+    const float top = y + 8, cy = top + 36, rx0 = lx0 + 16, rx1 = lx1 - 6;
+    const bool faded = r.kind != "request";
+    Avatar(rx0 + 36, cy, 72, r.initials, r.disc, faded ? 0.7f : 1);
+    float right = rx1;
+    if (r.kind == "request") {
+        ButtonSpec decline = RowButton("fr.decline:" + key, Kind::Secondary, f.text.decline);
+        ButtonSpec accept = RowButton("fr.accept:" + key, Kind::Primary, f.text.accept);
+        const float dw = ButtonWidth(decline), aw = ButtonWidth(accept);
+        Button(accept, right - dw - 10 - aw, cy - 32, [rows, key] {
+            FocusNextTo(rows, key);
+            Act("friendAccept", KeyArgs(key));
+        });
+        Button(decline, right - dw, cy - 32, [rows, key] {
+            FocusNextTo(rows, key);
+            Act("friendDecline", KeyArgs(key));
+        });
+        right -= dw + 10 + aw;
+    } else if (r.kind == "sent" || !r.action.empty()) {
+        const bool sent = r.kind == "sent";
+        ButtonSpec b = RowButton((sent ? "fr.cancel:" : "fr.act:") + key, Kind::Secondary, sent ? f.text.cancel : r.action);
+        const float bw = ButtonWidth(b);
+        Button(b, right - bw, cy - 32, [rows, key, sent] {
+            FocusNextTo(rows, key);
+            Act(sent ? "friendCancel" : "friendAddMet", KeyArgs(key));
+        });
+        right -= bw;
+    }
+    const float tx = rx0 + 72 + 20;
+    NameAndNote(r.name, r.text, tx, cy, std::max(10.0f, right - 12 - tx));
+    return 8 + 72 + 8;
+}
+
+// c:Spinner (56 here): the Track ring and a quarter arc in TextMuted, a turn every 0.9 s.
+void Spinner(float cx, float cy, float size) {
+    const OverlayPalette &p = g_p.pal;
+    const float k = size / 44, r = 18 * k;
+    g_p.dl->AddCircle(P(cx, cy), r * g_p.s, C(p.track), 64, 4 * k * g_p.s);
+    const float a0 = static_cast<float>(NowMs() % 900) / 900.0f * 6.2831853f - 1.5707963f;
+    g_p.dl->PathArcTo(P(cx, cy), r * g_p.s, a0, a0 + 1.5707963f, 24);
+    g_p.dl->PathStroke(C(p.text_muted), 0, 4 * k * g_p.s);
+}
+
+// The field's text now: what was just typed until the launcher's next view, then what the launcher keeps there.
+std::string FieldText(const OverlayView &v) {
+    if (g_ui.typed_live && v.seq != g_ui.typed_seq) g_ui.typed_live = false;
+    return g_ui.typed_live ? g_ui.typed : v.friends.entry;
+}
+
+// A on the field: the on-screen keyboard, with the field's text, its title and its rule (TextEntry: the box's Title, Charset,
+// MaxLength); the focus on its first key (the digits' 1, or q).
+void OpenKeyboard(const OverlayView &v) {
+    Ui &u = g_ui;
+    const FriendsPane &f = v.friends;
+    const uint64_t now = NowMs();
+    u.kb = Keyboard{};
+    u.kb.open = true;
+    u.kb.at = now ? now : 1;
+    u.kb.text = FieldText(v);
+    u.kb.title = f.add_title;
+    u.kb.rule = f.entry_rule;
+    u.kb.digits = f.digits;
+    u.kb.max = f.entry_max;
+    if (static_cast<int>(u.kb.text.size()) > u.kb.max) u.kb.text.resize(static_cast<size_t>(u.kb.max));
+    u.kb.back = u.focus;
+    u.focus = f.digits ? "kb:0:0" : "kb:1:0";
+    u.focus_at = now;
+}
+
+// Current Lobby (FriendsPanel.xaml's Ghost button, LobbyViewModel.Show): the sidebar closes and the page shows the lobby.
+void FriendsToLobby() {
+    CloseFriends();
+    if (std::find(g_ui.nav_keys.begin(), g_ui.nav_keys.end(), "lobby") == g_ui.nav_keys.end()) return;
+    SelectEntry("lobby");
+    g_ui.focus = "pane.pending";
+    g_ui.focus_at = NowMs();
+}
+
+// The panel's horizontal shift now (0: in place; kPanelW: out of sight); <0: not drawn.
+float FriendsShift(uint64_t now) {
+    const Ui &u = g_ui;
+    if (!u.friends_at) return -1;
+    const float t = static_cast<float>(now - u.friends_at);
+    if (u.friends) return kPanelW * (1 - EaseOut(t / 240.0f));
+    if (t >= 180) return -1;
+    const float k = t / 180.0f;
+    return kPanelW * k * k * k; // CubicEase EaseIn
+}
+
+void DrawFriends(const OverlayView &v, float dt) {
+    const OverlayPalette &p = g_p.pal;
+    const FriendsPane &f = v.friends;
+    const float shift = FriendsShift(NowMs());
+    if (shift < 0 || !f.present) return;
+    if (g_ui.friends) {
+        RectFill(0, 0, g_p.W, g_p.H, p.dim); // FriendsScrim (collapsed at once when it closes)
+        g_ui.regions.clear();                // the wheel scrolls the panel's list only
+    }
+    const int vtx = VtxMark(), cmd = CmdMark();
+    const float x0 = g_p.W - kPanelW, x1 = g_p.W, bottom = g_p.H - kHintBar;
+    RectFill(x0, 0, x1, g_p.H, p.background, 30, 1, ImDrawFlags_RoundCornersLeft);
+    // the header (126 high, margin 44,0,44,0; its content margin 8,10,0,0): Icon.Friends 48, the title (Text.Title, Regular), the
+    // summary (Text.Caption, margin 0,14,8,0) at the right, the rule
+    const float sw = TextW(Weight::Regular, 25, f.summary);
+    Icon("friends", x0 + 52, 68 - 24, 48, p.text, 1.8f);
+    TextFit(Weight::Regular, 42, x0 + 118, 68 - 42 * kLine / 2, p.text, f.title, x1 - 52 - sw - 16 - (x0 + 118));
+    if (!f.summary.empty()) Text(Weight::Regular, 25, x1 - 52 - sw, 70 - 25 * kLine / 2, p.text_muted, f.summary);
+    RectFill(x0 + 44, kHeader - 1.5f, x1 - 44, kHeader, p.rule);
+    if (f.locked) {
+        // views/OnlineLocked (margin 64,0,64,70, centred): the title (Text.Heading), the line (Text.Caption 26, line height
+        // 38). Its picture and its "Configure Online" / "Sign in" are the launcher's window's: not in the game.
+        const float w = x1 - x0 - 128;
+        const auto title = Lines(Weight::SemiBold, 34, f.locked_title, w), text = Lines(Weight::Regular, 26, f.locked_text, w);
+        const float h = static_cast<float>(title.size()) * 34 * kLine + 12 + static_cast<float>(text.size()) * 38;
+        float y = kHeader + (bottom - 70 - kHeader - h) / 2;
+        for (const auto &line : title) {
+            Text(Weight::SemiBold, 34, x0 + 64 + (w - TextW(Weight::SemiBold, 34, line)) / 2, y, p.text, line);
+            y += 34 * kLine;
+        }
+        y += 12;
+        for (const auto &line : text) {
+            Text(Weight::Regular, 26, x0 + 64 + (w - TextW(Weight::Regular, 26, line)) / 2, y, p.text_muted, line);
+            y += 38;
+        }
+    } else {
+        const float cx0 = x0 + 56, cx1 = x1 - 56;
+        float y = kHeader + 26;
+        if (!f.my_code.empty()) { // margin 6,0,0,18: "Your friend code" (Text.Small 21), the code (30 SemiBold); Copy at the right
+            const float block = 21 * kLine + 30 * kLine, gh = std::max(block, 64.0f);
+            ButtonSpec copy = RowButton("fr.copy", Kind::Secondary, f.copy);
+            const float cw = ButtonWidth(copy);
+            Button(copy, cx1 - cw, y + (gh - 64) / 2, [] { Act("friendCopyCode"); });
+            const float ty = y + (gh - block) / 2, max = cx1 - cw - 12 - cx0 - 6;
+            TextFit(Weight::Regular, 21, cx0 + 6, ty, p.text_muted, f.my_code_label, max);
+            TextFit(Weight::SemiBold, 30, cx0 + 6, ty + 21 * kLine, p.text, f.my_code, max);
+            y += gh + 18;
+        }
+        // the field (a TextBox: Surface, Outline 2.5, r12; padding 72,0,22,0, 27; Icon.UserPlus 34 at 24, TextMuted) and Add
+        // (Primary, MinWidth 140, padding 26,0, margin-left 14); both greyed without a signed-in player
+        ButtonSpec add;
+        add.id = "fr.add", add.kind = Kind::Primary, add.label = f.add, add.min_width = 140, add.pad = 26, add.area = kPanel;
+        add.enabled = f.signed_in;
+        const float aw = ButtonWidth(add), fx0 = cx0, fx1 = cx1 - aw - 14;
+        const float fa = f.signed_in ? 1.0f : 0.45f;
+        RectFill(fx0, y, fx1, y + 88, p.surface, 12, fa);
+        RectLine(fx0, y, fx1, y + 88, p.outline, 12, 2.5f, fa);
+        if (f.signed_in && FocusedIn("fr.field", kPanel)) FocusRing(fx0, y, fx1, y + 88, 12, p.focus_fill);
+        const std::string shown = FieldText(v);
+        TextFit(Weight::Regular, 27, fx0 + 72 + 2, y + 44 - 27 * kLine / 2, shown.empty() ? p.text_faint : p.text, shown.empty() ? f.add_hint : shown,
+                fx1 - fx0 - 72 - 2 - 22, fa);
+        Icon("userPlus", fx0 + 24, y + 44 - 17, 34, p.text_muted, 2, fa);
+        if (f.signed_in) {
+            const OverlayView *vp = &v;
+            AddStop("fr.field", fx0, y, fx1, y + 88, kPanel, [vp] { OpenKeyboard(*vp); });
+        }
+        Button(add, fx1 + 14, y, [&v] {
+            const std::string text = FieldText(v);
+            Act("friendAdd", "{\"entry\":\"" + JsonText(text) + "\"}");
+        });
+        y += 88;
+        // Current Lobby (a Ghost RowButton with Icon.Friends, margin-top 12)
+        if (!f.lobby.empty() && std::find(g_ui.nav_keys.begin(), g_ui.nav_keys.end(), "lobby") != g_ui.nav_keys.end()) {
+            ButtonSpec lobby = RowButton("fr.lobby", Kind::Ghost, f.lobby);
+            lobby.icon = "friends";
+            y += 12;
+            Button(lobby, cx0, y, [] { FriendsToLobby(); });
+            y += 64;
+        }
+        // the one message line (Text.Caption 23, margin 6,14,6,0, MinHeight 62): bad / good / muted
+        y += 14;
+        const uint32_t tone = f.note_tone == "bad" ? p.bad : f.note_tone == "good" ? p.good : p.text_muted;
+        y += std::max(62.0f, TextWrap(Weight::Regular, 23, cx0 + 6, y, tone, f.note, cx1 - cx0 - 12, 36));
+        // the list
+        const float top = y;
+        if (f.loading) Spinner((x0 + x1) / 2, (top + bottom - 60) / 2, 56);
+        if (f.empty) { // the picture is the window's; its line (Text.Caption, centred, margin 70,0,70,60)
+            const float w = x1 - x0 - 140;
+            const auto lines = Lines(Weight::Regular, 25, f.empty_text, w);
+            float ty = (top + bottom - 60) / 2 - static_cast<float>(lines.size()) * 36 / 2;
+            for (const auto &line : lines) {
+                Text(Weight::Regular, 25, x0 + 70 + (w - TextW(Weight::Regular, 25, line)) / 2, ty, p.text_muted, line);
+                ty += 36;
+            }
+        }
+        Region r = BeginScroll("friends", top, bottom, x1 - 4, x0);
+        const float off = ScrollOffset("friends");
+        float ly = top - off;
+        for (const FriendRow &row : f.rows) ly += DrawFriendRow(v, row, x0 + 44, ly, x1 - 44);
+        EndScroll(r, ly + off - top + 18, dt);
+    }
+    // its hint bar (c:HintBar InPanel: no input picture, the rule inside 56, the hints inside 44,0,42,0 at 0.85): B Close, A OK;
+    // under a modal its B Back, A OK
+    const FriendsTexts &t = f.text;
+    std::vector<std::pair<char, std::string>> hints;
+    if (g_ui.modal.open) hints = {{'B', v.text.back}, {'A', v.text.ok}};
+    else hints = {{'B', t.close}, {'A', v.text.ok}};
+    DrawHintBar(x0 + 56, x1 - 56, 0, x1 - 42, hints, 0.85f, false, -1, g_ui.friends && !g_ui.modal.open && !g_ui.kb.open);
+    Slide(vtx, cmd, shift, 0);
+}
+
+// ---------------------------------------------------------------- the on-screen keyboard (Controls/OnScreenKeyboard.xaml)
+// A sheet from the bottom over everything (Background, corners 30,30,0,0; in 240 ms, out 180 ms): what is typed (its title,
+// the rule, the count; the text in an Accent box with the caret), ten columns of keys (132 a column, 8 between, 82 high,
+// Surface r12; OK in Accent; Shift lit in AccentSoft; a key the field does not take at 0.3 and no stop), its own hint bar.
+struct KbKeyDef {
+    enum Kind : uint8_t { Char, Shift, Backspace, Space, Accept } kind;
+    const char *lower, *upper;
+    int span;
+};
+
+const std::vector<std::vector<KbKeyDef>> &KbRows() {
+    static const std::vector<std::vector<KbKeyDef>> rows = [] {
+        std::vector<std::vector<KbKeyDef>> r(5);
+        static const char *const digits[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0"};
+        static const char *const shifted[] = {"!", "?", "'", "\"", "(", ")", "&", "+", "=", "%"};
+        for (int i = 0; i < 10; ++i) r[0].push_back({KbKeyDef::Char, digits[i], shifted[i], 1});
+        static const char *const q[] = {"q", "w", "e", "r", "t", "y", "u", "i", "o", "p"}, *Q[] = {"Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"};
+        for (int i = 0; i < 10; ++i) r[1].push_back({KbKeyDef::Char, q[i], Q[i], 1});
+        static const char *const a[] = {"a", "s", "d", "f", "g", "h", "j", "k", "l"}, *A[] = {"A", "S", "D", "F", "G", "H", "J", "K", "L"};
+        for (int i = 0; i < 9; ++i) r[2].push_back({KbKeyDef::Char, a[i], A[i], 1});
+        r[2].push_back({KbKeyDef::Char, "-", "-", 1});
+        r[3].push_back({KbKeyDef::Shift, "", "", 1});
+        static const char *const z[] = {"z", "x", "c", "v", "b", "n", "m"}, *Z[] = {"Z", "X", "C", "V", "B", "N", "M"};
+        for (int i = 0; i < 7; ++i) r[3].push_back({KbKeyDef::Char, z[i], Z[i], 1});
+        r[3].push_back({KbKeyDef::Char, "_", "_", 1});
+        r[3].push_back({KbKeyDef::Backspace, "", "", 1});
+        r[4] = {{KbKeyDef::Char, ".", ",", 1}, {KbKeyDef::Char, "/", "\\", 1}, {KbKeyDef::Char, ":", ";", 1}, {KbKeyDef::Char, "@", "#", 1},
+                {KbKeyDef::Space, "", "", 4}, {KbKeyDef::Accept, "", "", 2}};
+        return r;
+    }();
+    return rows;
+}
+
+float KbSheetHeight() { return 28 + 24 * kLine + 8 + 88 + 16 + 5 * 90 + 10 + kHintBar; }
+
+void DrawKeyboard(const OverlayView &v) {
+    const OverlayPalette &p = g_p.pal;
+    Keyboard &k = g_ui.kb;
+    const FriendsTexts &t = v.friends.text;
+    if (!k.at) return;
+    const float tm = static_cast<float>(NowMs() - k.at), sheet = KbSheetHeight();
+    if (!k.open && tm >= 180) return;
+    const float shift = k.open ? sheet * (1 - EaseOut(tm / 240.0f)) : sheet * (tm / 180.0f) * (tm / 180.0f) * (tm / 180.0f);
+    if (k.open) {
+        RectFill(0, 0, g_p.W, g_p.H, p.dim);
+        g_ui.regions.clear();
+        g_ui.hints.clear(); // its own bar's only
+    }
+    const int vtx = VtxMark(), cmd = CmdMark();
+    const float top = g_p.H - sheet;
+    g_kb_top = top;
+    RectFill(0, top, g_p.W, g_p.H, p.background, 30, 1, ImDrawFlags_RoundCornersTop);
+    const float cx0 = (g_p.W - 1392) / 2, cx1 = cx0 + 1392;
+    float y = top + 28;
+    // what is typed: its title (24 SemiBold), the rule in the middle, the count at the right (Warn when full)
+    const bool full = k.max > 0 && static_cast<int>(k.text.size()) >= k.max;
+    const std::string counter = k.max > 0 ? std::to_string(k.text.size()) + "/" + std::to_string(k.max) : "";
+    const float ctw = TextW(Weight::SemiBold, 24, counter);
+    Text(Weight::SemiBold, 24, cx1 - 6 - ctw, y, full ? p.warn : p.text_muted, counter);
+    if (k.title.empty()) TextFit(Weight::Regular, 24, cx0 + 6, y, p.text_muted, k.rule, cx1 - cx0 - 12 - ctw - 12);
+    else {
+        TextFit(Weight::SemiBold, 24, cx0 + 6, y, p.text_muted, k.title, 1392 / 2.0f - 6);
+        const float rw = TextW(Weight::Regular, 24, k.rule);
+        Text(Weight::Regular, 24, (cx0 + cx1 - rw) / 2, y, p.text_muted, k.rule);
+    }
+    y += 24 * kLine + 8;
+    // the text: 38 in a box 88 high (Surface, Accent 2.5, r12, padding 26,0), the caret (3 x 46, Accent) after it
+    RectFill(cx0, y, cx1, y + 88, p.surface, 12);
+    RectLine(cx0, y, cx1, y + 88, p.accent, 12, 2.5f);
+    const float tw = std::min(1392.0f - 52 - 7, TextW(Weight::Regular, 38, k.text));
+    TextFit(Weight::Regular, 38, cx0 + 26, y + 44 - 38 * kLine / 2, p.text, k.text, 1392 - 52 - 7);
+    RectFill(cx0 + 26 + tw + 4, y + 44 - 23, cx0 + 26 + tw + 7, y + 44 + 23, p.accent, 1.5f);
+    y += 88 + 16;
+    // the keys: ten columns (132 a column, 8 between; each key with a margin of 4), centred
+    const auto &rows = KbRows();
+    for (size_t ri = 0; ri < rows.size(); ++ri) {
+        float row_w = 0;
+        for (const KbKeyDef &key : rows[ri]) row_w += static_cast<float>(key.span) * 132 + static_cast<float>(key.span - 1) * 8 + 8;
+        float x = (g_p.W - row_w) / 2;
+        for (size_t ci = 0; ci < rows[ri].size(); ++ci) {
+            const KbKeyDef &key = rows[ri][ci];
+            const float w = static_cast<float>(key.span) * 132 + static_cast<float>(key.span - 1) * 8;
+            const float kx = x + 4, ky = y + 4;
+            x += w + 8;
+            const std::string label = key.kind == KbKeyDef::Char ? (k.shift > 0 ? key.upper : key.lower) : "";
+            const bool enabled = key.kind == KbKeyDef::Char ? KbAllowed(label) : key.kind == KbKeyDef::Space ? KbAllowed(" ")
+                                 : key.kind == KbKeyDef::Shift ? !k.digits : true;
+            const bool lit = key.kind == KbKeyDef::Shift && k.shift > 0;
+            const float a = enabled ? 1 : 0.3f;
+            const std::string id = "kb:" + std::to_string(ri) + ":" + std::to_string(ci);
+            RectFill(kx, ky, kx + w, ky + 82, key.kind == KbKeyDef::Accept ? p.accent : lit ? p.accent_soft : p.surface, 12, a);
+            if (enabled && FocusedIn(id, kKeys)) FocusRing(kx, ky, kx + w, ky + 82, 12, p.focus_fill);
+            const float cy = ky + 41;
+            char shortcut = 0;
+            switch (key.kind) {
+            case KbKeyDef::Char:
+                Text(Weight::SemiBold, 36, kx + (w - TextW(Weight::SemiBold, 36, label)) / 2, cy - 36 * kLine / 2 - 1.5f, p.text, label, a);
+                break;
+            case KbKeyDef::Space:
+                Text(Weight::SemiBold, 26, kx + (w - TextW(Weight::SemiBold, 26, t.space)) / 2, cy - 26 * kLine / 2 - 1.5f, p.text_muted, t.space, a);
+                shortcut = 'Y';
+                break;
+            case KbKeyDef::Accept:
+                Text(Weight::SemiBold, 36, kx + (w - TextW(Weight::SemiBold, 36, t.ok)) / 2, cy - 36 * kLine / 2 - 1.5f, p.on_accent, t.ok, a);
+                shortcut = 'S';
+                break;
+            case KbKeyDef::Shift:
+                Icon("shift", kx + (w - 42) / 2, cy - 21, 42, lit ? p.accent : p.text, 2, a);
+                shortcut = 'L';
+                break;
+            case KbKeyDef::Backspace:
+                Icon("backspace", kx + (w - 42) / 2, cy - 21, 42, p.text, 2, a);
+                shortcut = 'X';
+                break;
+            }
+            if (shortcut) { // the button that does the same from anywhere (a Viewbox 24 high at the top right, margin 0,7,8,0; 0.75)
+                const float gs = 24.0f / 42, gw = GlyphWidth(shortcut, gs), keep = g_p.alpha;
+                g_p.alpha = keep * 0.75f * a;
+                Glyph(shortcut, kx + w - 8 - gw, ky + 7 + 12, gs);
+                g_p.alpha = keep;
+            }
+            if (!enabled) continue;
+            const KbKeyDef def = key;
+            AddStop(id, kx, ky, kx + w, ky + 82, kKeys, [def, label] {
+                switch (def.kind) {
+                case KbKeyDef::Char: KbType(label); break;
+                case KbKeyDef::Space: KbType(" "); break;
+                case KbKeyDef::Backspace: KbBackspace(); break;
+                case KbKeyDef::Shift: KbShift(); break;
+                default: KbAccept(); break;
+                }
+            });
+        }
+        y += 90;
+    }
+    // its hint bar (the shell's, full size): a physical keyboard types here, so only B Cancel, A OK; the pad's shortcuts else
+    std::vector<std::pair<char, std::string>> hints;
+    if (g_ui.keyboard) {
+        hints = {{'B', t.cancel_typing}, {'A', t.ok}};
+    } else {
+        if (!k.digits) hints.push_back({'L', t.shift});
+        hints.push_back({'X', t.backspace});
+        hints.push_back({'B', t.cancel_typing});
+        hints.push_back({'S', t.ok});
+    }
+    DrawHintBar(72, g_p.W - 72, 98, g_p.W - 88, hints, 1, true, g_p.H - kHintBar, k.open);
+    Slide(vtx, cmd, 0, shift);
+}
+
 // ---------------------------------------------------------------- one frame
 void OnOpened(const OverlayView &v) {
     Ui &u = g_ui;
@@ -1695,6 +2410,10 @@ void OnOpened(const OverlayView &v) {
     u.focus_at = NowMs();
     u.pane_at = 0;
     u.modal = Modal{};
+    u.friends = false;
+    u.friends_at = 0;
+    u.kb = Keyboard{};
+    u.typed_live = false;
     u.scroll.clear();
     u.knobs.clear();
     u.remembered.clear();
@@ -1725,6 +2444,10 @@ void DrawCursor(float x, float y) {
 void OnClosed() {
     g_ui.modal = Modal{};
     g_ui.capturing = false;
+    // the sidebar and its keyboard go with the page (the launcher closes its side with the page's "show" "")
+    g_ui.friends = false;
+    g_ui.friends_at = 0;
+    g_ui.kb = Keyboard{};
 }
 
 } // namespace
@@ -1774,6 +2497,17 @@ void PagePointer(Pointer kind, float x, float y, int value) {
 
 void PagePad(bool present) { g_ui.pad_present = present; }
 
+bool PageTyping() { return g_open.load() && g_ui.kb.open; }
+
+bool PageKey(uint32_t code, bool shift) {
+    if (!PageTyping() || !KbTyping(code)) return false;
+    if (g_inputs.size() < 64) {
+        Input in{Input::TypeIn, static_cast<int>(code), shift};
+        g_inputs.push_back(in);
+    }
+    return true;
+}
+
 void SetGameTexture(uint32_t texture, unsigned width, unsigned height) {
     g_game_texture = texture;
     g_game_w = width;
@@ -1813,7 +2547,8 @@ void DrawPage(float width, float height, float dt) {
     g_p.H = height / s;
     g_p.alpha = EaseOut(alpha);
     g_p.pal = v.palette;
-    if (open) ProcessInputs();
+    if (open) ProcessInputs(); // (with the last frame's view: what its stops were made of)
+    g_frame_view = view;
     u.ring_angle = static_cast<float>(now % 5000) / 5000.0f * 6.2831853f;
     // under the mouse (while it shows): Brush.Hover on that stop or hint this frame
     u.hover.clear();
@@ -1862,15 +2597,33 @@ void DrawPage(float width, float height, float dt) {
         else FocusList();
     }
     DrawHints(v);
+    // the layers over the page, as the launcher's shell stacks them: the friends sidebar, a modal, the on-screen keyboard
+    if (!v.friends.present && u.friends) CloseFriends(false); // the launcher no longer sends it
+    if (!v.friends.present && u.kb.open) CloseKeyboard();
+    DrawFriends(v, dt);
+    if (u.friends && u.focus == "fr.pending") {
+        // the panel's default (FriendsPanelViewModel.ApplyDefault): the first request's Accept, else its first stop
+        const Stop *first = nullptr;
+        for (const FriendRow &r : v.friends.rows)
+            if (!first && r.kind == "request") first = FindStop("fr.accept:" + r.key);
+        if (!first) first = FirstStopOf(kPanel);
+        if (first) SetFocus(first->id, kPanel);
+    }
     if (u.modal.open) {
-        // the modal's stops and viewer only
-        u.stops.erase(std::remove_if(u.stops.begin(), u.stops.end(), [](const Stop &st) { return st.area != kModal; }), u.stops.end());
         u.regions.clear();
         DrawModal(dt);
     }
+    DrawKeyboard(v);
+    // the input is the top layer's: its stops only
+    const Area top = u.kb.open ? kKeys : u.modal.open ? kModal : u.friends ? kPanel : kPane;
+    u.stops.erase(std::remove_if(u.stops.begin(), u.stops.end(), [top](const Stop &st) {
+                      return top == kPane ? (st.area == kModal || st.area == kPanel || st.area == kKeys) : st.area != top;
+                  }), u.stops.end());
     // a focus that is no longer a stop (its line went): the first stop of the same place takes it
     if (!FindStop(u.focus) && u.focus.find("pending") == std::string::npos) {
-        if (u.modal.open) u.focus = "modal.bottom";
+        if (u.kb.open || (u.friends && !u.modal.open)) {
+            if (const Stop *first = FirstStopOf(u.kb.open ? kKeys : kPanel)) SetFocus(first->id, first->area);
+        } else if (u.modal.open) u.focus = "modal.bottom";
         else if (const Stop *first = FirstPaneStop(); first && u.focus.rfind("list:", 0) != 0) SetFocus(first->id, kPane);
         else FocusList();
     }
@@ -1884,7 +2637,8 @@ std::string PageState() {
     text += ",\"entry\":\"" + JsonText(g_ui.entry) + "\",\"focus\":\"" + JsonText(g_ui.focus) + "\",\"modal\":\"" +
             JsonText(g_ui.modal.open ? g_ui.modal.title : "") + "\",\"shown\":\"" + JsonText(g_ui.shown) + "\",\"input\":\"" +
             (g_ui.hands == Hands::Mouse ? "mouse" : g_ui.hands == Hands::Keyboard ? "keyboard" : "gamepad") + "\",\"capturing\":" +
-            (g_ui.capturing ? "true" : "false") + ",\"stops\":[";
+            (g_ui.capturing ? "true" : "false") + ",\"friends\":" + (g_ui.friends ? "true" : "false") + ",\"keyboard\":" +
+            (g_ui.kb.open ? "true" : "false") + ",\"typed\":\"" + JsonText(g_ui.kb.open ? g_ui.kb.text : std::string()) + "\",\"stops\":[";
     bool first = true;
     char buf[64];
     for (const Stop &s : g_ui.stops) {
@@ -1900,6 +2654,7 @@ namespace test {
 void ResetPage() {
     g_open = false;
     g_ui = Ui{};
+    g_frame_view.reset();
     g_inputs.clear();
     g_game_texture = 0;
     g_game_w = g_game_h = 0;

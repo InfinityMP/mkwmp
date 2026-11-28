@@ -312,6 +312,9 @@ void PadInput(const MkwPad *given, uint64_t now) {
     if (pressed & (kBit << MKW_PAD_X)) PageNav(Nav::X, false);
     if (pressed & (kBit << MKW_PAD_Y)) PageNav(Nav::Y, false);
     if (pressed & (kBit << MKW_PAD_B)) PageNav(Nav::Back, false);
+    if (pressed & (kBit << MKW_PAD_L)) PageNav(Nav::LB, false);
+    if (pressed & (kBit << MKW_PAD_R)) PageNav(Nav::RB, false);
+    if (pressed & (kBit << MKW_PAD_PLUS)) PageNav(Nav::Start, false);
     // the D-pad and the left stick, with repeat (380 ms, then every 110 ms)
     const Nav dir = Direction(pad);
     if (dir != g_held) {
@@ -340,6 +343,8 @@ void EventInput(const MkwOverlay *o, uint64_t now) {
         switch (e.type) {
         case MKW_EV_KEY:
             if (!e.down) break;
+            // the on-screen keyboard is up: the keys type into it (the arrows still move on its keys)
+            if (PageTyping() && PageKey(e.code, (e.mods & MKW_MOD_SHIFT) != 0)) break;
             switch (e.code) {
             case kKeyUp: PageNav(Nav::Up, true, e.repeat != 0); break;
             case kKeyDown: PageNav(Nav::Down, true, e.repeat != 0); break;
