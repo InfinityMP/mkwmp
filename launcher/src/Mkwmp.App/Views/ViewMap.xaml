@@ -42,6 +42,16 @@
   <DataTemplate DataType="{x:Type vm:LobbyPlayerViewModel}">
     <settings:LobbyPlayerPage />
   </DataTemplate>
+  <!-- Previous Races: the last 5 races kept on this PC (48 hours), one of them, one of its players -->
+  <DataTemplate DataType="{x:Type vm:PreviousRacesViewModel}">
+    <settings:PreviousRacesPage />
+  </DataTemplate>
+  <DataTemplate DataType="{x:Type vm:RaceViewModel}">
+    <settings:RacePage />
+  </DataTemplate>
+  <DataTemplate DataType="{x:Type vm:RacePlayerViewModel}">
+    <settings:RacePlayerPage />
+  </DataTemplate>
   <DataTemplate DataType="{x:Type vm:HiddenServersViewModel}">
     <settings:HiddenServersPage />
   </DataTemplate>

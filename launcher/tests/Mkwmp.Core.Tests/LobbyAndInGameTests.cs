@@ -23,7 +23,7 @@ internal sealed class StepClock : TimeProvider
 /// <summary>
 /// The current lobby and what the game draws (docs/contracts/LAUNCHER_API.md: "The current lobby", "In-game toasts",
 /// "In-game overlay"): the roster route, the lobby held in memory (the rename flag within an online session, "left"
-/// clears), that nothing is stored and what "Previous Races" left is deleted, the toast bridge and its routes, and
+/// clears), that a lobby alone stores nothing (Previous Races: RaceHistoryTests), the toast bridge and its routes, and
 /// the overlay page's view and actions, beside the older overlay routes.
 /// </summary>
 public sealed class LobbyAndInGameTests
@@ -153,7 +153,7 @@ public sealed class LobbyAndInGameTests
         Assert.Equal([(Ana, "Ana", true), (Cheat, "Turbo", false)], lobby.Members.Select(m => (m.Uid, m.Name, m.Local)));
         Assert.True(changes >= 1);
 
-        // IN MEMORY ONLY: no races\ folder, no file of any kind beside client.toml; the log has counts, never an id or a name
+        // IN MEMORY ONLY (a lobby is no race): no races\ folder, no file of any kind beside client.toml; the log has counts, never an id or a name
         Assert.False(Directory.Exists(Path.Combine(rig.Root, "races")));
         Assert.Equal(before, Directory.GetFileSystemEntries(rig.Root, "*", SearchOption.AllDirectories).Where(f => !f.Contains("logs", StringComparison.OrdinalIgnoreCase)).Order().ToList());
         var log = Log(rig.Launcher);
@@ -296,37 +296,6 @@ public sealed class LobbyAndInGameTests
         Assert.DoesNotContain(Ana, text, StringComparison.Ordinal); // nobody else is in it
         Assert.Equal($"Player ID {Cheat}. Names used: Turbo, xX_Drift_Xx", LobbyReport.Brief(player, 500));
         Assert.Equal(20, LobbyReport.Brief(player, 20).Length);
-    }
-
-    // ---- "Previous Races" is gone ---------------------------------------------------------
-
-    [Fact]
-    public async Task At_start_the_races_folder_of_the_old_history_is_deleted_and_only_a_count_is_logged()
-    {
-        await using var rig = new Rig(new FakeSeatServer(), prepare: path =>
-        {
-            var races = Path.Combine(Path.GetDirectoryName(path)!, "races");
-            Directory.CreateDirectory(Path.Combine(races, "sub"));
-            File.WriteAllText(Path.Combine(races, "lobby-2026-11-20-21-04-00.json"), $$"""{"v":1,"players":[{"uid":"{{Cheat}}","names":[{"name":"Turbo"}]}]}""");
-            File.WriteAllText(Path.Combine(races, "lobby-2026-11-21-21-04-00.json.tmp"), "{}");
-            File.WriteAllText(Path.Combine(races, "sub", "anything.txt"), "x");
-        });
-        var races = Path.Combine(rig.Root, "races");
-        Assert.True(Directory.Exists(races));
-        await rig.Launcher.StartAsync(CancellationToken.None);
-        Assert.False(Directory.Exists(races));
-        Assert.True(File.Exists(rig.ConfigPath)); // nothing else beside client.toml went
-        var log = Log(rig.Launcher);
-        Assert.Contains("the stored history of previous races was deleted (3 files)", log, StringComparison.Ordinal);
-        Assert.DoesNotContain(Cheat, log, StringComparison.Ordinal);
-        Assert.DoesNotContain("Turbo", log, StringComparison.Ordinal);
-
-        // no folder: nothing to do, nothing said; a file named races is not ours
-        Assert.Equal(0, CurrentLobby.RemoveLegacyHistory(rig.ConfigPath));
-        var other = Rig.NewFolder("races-file");
-        File.WriteAllText(Path.Combine(other, "races"), "a file");
-        Assert.Equal(0, CurrentLobby.RemoveLegacyHistory(Path.Combine(other, "client.toml")));
-        Assert.True(File.Exists(Path.Combine(other, "races")));
     }
 
     // ---- in-game toasts -------------------------------------------------------------------

@@ -51,8 +51,9 @@ internal sealed record LobbyOutcome(bool Changed, bool Started, bool Ended, bool
 /// lobby now, and for this online session (from the first roster to "left", the game's end or another network) the
 /// names each id used, so a player who renames mid-session is flagged.
 /// <para>
-/// IN MEMORY ONLY. Nothing is written to disk, logged (but counts) or sent anywhere; the player shares it by copying a
-/// report (<see cref="LobbyReport"/>). Every member is safe from any thread.
+/// IN MEMORY ONLY. Nothing of it is written to disk, logged (but counts) or sent anywhere; the player shares it by
+/// copying a report (<see cref="LobbyReport"/>). A race that starts is kept apart, by <see cref="RaceHistory"/> (the
+/// last 5, 48 hours). Every member is safe from any thread.
 /// </para>
 /// </summary>
 internal sealed class CurrentLobby(TimeProvider clock)
@@ -67,9 +68,6 @@ internal sealed class CurrentLobby(TimeProvider clock)
 
     /// <summary>Names kept per id.</summary>
     public const int MaxNames = 64;
-
-    /// <summary>The folder of the removed "Previous Races" history, beside client.toml.</summary>
-    public const string LegacyFolderName = "races";
 
     private readonly Lock _gate = new();
     private readonly Dictionary<string, Known> _known = new(StringComparer.Ordinal);
@@ -194,35 +192,6 @@ internal sealed class CurrentLobby(TimeProvider clock)
         lock (_gate)
         {
             return _open ? IdentitiesCore() : _lastIdentities;
-        }
-    }
-
-    /// <summary>
-    /// Deletes what the removed "Previous Races" left on this PC: the <c>races</c> folder beside client.toml, whole.
-    /// The number of files deleted (0: there was none). A folder that is a link is only unlinked. Never throws.
-    /// </summary>
-    public static int RemoveLegacyHistory(string configPath)
-    {
-        try
-        {
-            var folder = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(configPath)) ?? ".", LegacyFolderName);
-            var info = new DirectoryInfo(folder);
-            if (!info.Exists)
-            {
-                return 0;
-            }
-            if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
-            {
-                info.Delete(); // a link someone put there: the link goes, not what it points at
-                return 0;
-            }
-            var files = info.EnumerateFiles("*", SearchOption.AllDirectories).Count();
-            info.Delete(recursive: true);
-            return files;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            return 0; // the next start tries again
         }
     }
 }

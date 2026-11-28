@@ -268,6 +268,7 @@ public sealed class FriendsPanelViewModel : LayerViewModel
         ConfigureOnlineCommand = new RelayCommand(shell.ConfigureOnline);
         CopyCodeCommand = new RelayCommand(CopyCode);
         LobbyCommand = new RelayCommand(() => LobbyViewModel.Show(shell));
+        PreviousRacesCommand = new RelayCommand(() => PreviousRacesViewModel.Show(shell));
         Build();
     }
 
@@ -292,6 +293,9 @@ public sealed class FriendsPanelViewModel : LayerViewModel
 
     /// <summary>"Current Lobby": who is in the game's online lobby right now, in memory only (the panel closes; LobbyViewModel).</summary>
     public ICommand LobbyCommand { get; }
+
+    /// <summary>"Previous Races": who the player raced with, the last 5 races kept 48 hours on this PC (the panel closes; PreviousRacesViewModel).</summary>
+    public ICommand PreviousRacesCommand { get; }
 
     /// <summary>The locked state's button: Settings › Online (the panel closes).</summary>
     public ICommand ConfigureOnlineCommand { get; }

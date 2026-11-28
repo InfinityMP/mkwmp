@@ -39,6 +39,27 @@ public static class LobbyRules
         return lobby.OnNextendo ? Strings.T("nextendo.title")
             : lobby.Server.Length > 0 ? Strings.T("lobby.backend.mkwmp") + " · " + lobby.Server : Strings.T("lobby.backend.mkwmp");
     }
+
+    /// <summary>
+    /// The same for a player of a previous race (Previous Races): Report Abuse of the MKWMP server in use can name them
+    /// when they are someone else, met on that very server, under a name that server can know.
+    /// </summary>
+    public static bool CanReportToHost(ILauncher launcher, PreviousRace race, RacePlayer player)
+    {
+        ArgumentNullException.ThrowIfNull(launcher);
+        ArgumentNullException.ThrowIfNull(race);
+        ArgumentNullException.ThrowIfNull(player);
+        return !player.Local && !race.OnNextendo && launcher.OnlineEnabled && ReportAllowed(launcher)
+            && ClientConfig.ValidName(player.Name) && !string.Equals(player.Name, launcher.Settings.Name, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(race.Server, Launcher.HostOf(launcher.Settings.Server), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>"Nextendo Network", or "MKWMP server · mkw.example.net", for a previous race.</summary>
+    public static string Network(PreviousRace race)
+    {
+        ArgumentNullException.ThrowIfNull(race);
+        return Network(new LobbyView(true, race.OnNextendo, race.Server, []));
+    }
 }
 
 /// <summary>

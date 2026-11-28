@@ -36,7 +36,7 @@ public sealed partial class Launcher
         {
             Updater.CleanOld(exe); // the <exe>.old of an update by a launcher from before the helper
         }
-        RemoveLegacyRaceHistory(); // nothing about other players is stored: what 1.5.4 kept in races\ goes (Launcher.Lobby.cs)
+        PruneRaceHistory(); // Previous Races: the last 5 races, 48 hours; what 1.5.4 kept is held to that too (Launcher.Races.cs)
         if (_options.BindLocalApi)
         {
             await BindLocalApiAsync(s.LocalPort, cancel).ConfigureAwait(false);

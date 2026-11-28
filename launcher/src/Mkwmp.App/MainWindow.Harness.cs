@@ -12,7 +12,7 @@ namespace Mkwmp.App;
 
 /// <summary>
 /// The screenshot harness (see docs/DESIGN.md, "Checking your page"):
-/// <c>mkwmp --demo --shot out.png [--page home|settings|setup|gallery|privacy|whatsnew|connect|checklist|start] [--category key]
+/// <c>mkwmp --demo --shot out.png [--page home|settings|setup|gallery|privacy|whatsnew|connect|checklist|start|lobby|lobby/player|lobby/empty|races|races/race|races/player|races/empty] [--category key]
 /// [--modal update|available|ready|ready-game|confirm|message|progress|crash|crash-report|bug-report|gamework|gameupdate|install]
 /// [--state crashed|crashed-solo|crashed-exit|downloading|installing|download-failed|setting-up|setup-failed|need-dump|setup-again|runtime-update|install-fails|dev-package|uptodate|update-ready|no-policy
 ///  |ready|wrong-runtime|wrong-version|mod-broken|copy-changed (the checklist's)] [--friends] [--toast]
@@ -146,6 +146,25 @@ public partial class MainWindow
             if (page == "lobby/player")
             {
                 _vm.Navigate(new LobbyPlayerViewModel(_vm, DesignLauncher.DemoRenamedPlayer));
+            }
+        }
+        else if (page is "races" or "races/race" or "races/player" or "races/empty")
+        {
+            // Previous Races: the list; its newest race; the demo's player who used three names; no race kept
+            if (page == "races/empty")
+            {
+                _ = _vm.Launcher.ClearRaceHistoryAsync();
+            }
+            _vm.Nav.ResetTo(Routes.Home);
+            _vm.Navigate(new PreviousRacesViewModel(_vm));
+            var races = _vm.Launcher.PreviousRacesAsync();
+            if (page == "races/race" && races is { IsCompletedSuccessfully: true, Result.Count: > 0 })
+            {
+                _vm.Navigate(new RaceViewModel(_vm, races.Result[0].Id));
+            }
+            else if (page == "races/player")
+            {
+                _vm.Navigate(new RacePlayerViewModel(_vm, DesignLauncher.DemoRacesRenamedPlayer));
             }
         }
         else if (page == "connect")

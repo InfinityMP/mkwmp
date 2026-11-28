@@ -487,6 +487,27 @@ public interface ILauncher : IAsyncDisposable
     /// </summary>
     LobbyView Lobby => LobbyView.Empty;
 
+    // Previous Races (docs/contracts/LAUNCHER_API.md, POST /local/v1/roster; Launcher.Races.cs)
+
+    /// <summary>
+    /// The player's last online races, newest first: who was in each, by the id the server gave them next to the
+    /// names their game showed. Only the last 5, each kept 48 hours on this PC: nothing of it is ever sent or put in a
+    /// report. Held to that rule as it is read.
+    /// </summary>
+    Task<IReadOnlyList<PreviousRace>> PreviousRacesAsync() => Task.FromResult<IReadOnlyList<PreviousRace>>([]);
+
+    /// <summary>One of them by its <see cref="PreviousRace.Id"/>; null when it is gone.</summary>
+    Task<PreviousRace?> PreviousRaceAsync(string id) => Task.FromResult<PreviousRace?>(null);
+
+    /// <summary>Everything kept about one player id, across the stored races; null when none holds it.</summary>
+    Task<RacePlayerHistory?> RacePlayerAsync(string uid) => Task.FromResult<RacePlayerHistory?>(null);
+
+    /// <summary>"Clear History": every stored race is deleted.</summary>
+    Task ClearRaceHistoryAsync() => Task.CompletedTask;
+
+    /// <summary>Goes up each time the stored races changed (a race, one turning 48 hours old, a clear): a page that shows them reads them again.</summary>
+    int RaceHistoryRevision => 0;
+
 // The console-style overlay (launcher/docs/OVERLAY.md)
     /// <summary>The game asks for the launcher over it (<c>Requested</c>); the window answers with <c>ReturnToGame</c>.</summary>
     Overlay.OverlayBridge OverlayBridge { get; }
