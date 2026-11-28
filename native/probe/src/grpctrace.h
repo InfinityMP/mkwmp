@@ -21,6 +21,12 @@ void grpctrace_init(GrpcTraceLog log, int every_call);
 // else read by it (SSL_read, the bytes it got). Thread-safe.
 void grpctrace_data(const void *conn, int out, const uint8_t *buf, size_t n, uint64_t now_ms);
 
+// Nextendo names a Room ID "tenants/<t>/gameSessionShortAliases/<id>"; the game takes only "GameSessionShortAliases"
+// and aborts on anything else (1.8.0 0x1507f60, from the GameSessionShortAlias converter 0x14f9f10). Puts the capital
+// back in the server's plaintext, in place (same length: no frame, message or field length changes). Returns how many
+// it changed. A name split across two buffers is not seen (the answer is a ~100-byte message in one TLS record).
+int grpctrace_fix_alias(uint8_t *buf, size_t n);
+
 // The calls still waiting for an answer: logged once each when the server has not answered in 10 s. Called by
 // grpctrace_data too (at most once a second); thread-safe.
 void grpctrace_tick(uint64_t now_ms);

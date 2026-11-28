@@ -80,8 +80,75 @@ static void session(size_t piece, int every) {
     if (failures || (piece == 3 && every && getenv("SHOW"))) for (int i = 0; i < g_count; i++) printf("  piece %zu: %s\n", piece, g_lines[i]);
 }
 
+// HTTP/2 frame header + payload into b at *n
+static void frame(uint8_t *b, size_t *n, uint8_t type, uint8_t flags, uint32_t stream, const uint8_t *p, size_t len) {
+    uint8_t h[9] = {(uint8_t)(len >> 16), (uint8_t)(len >> 8), (uint8_t)len, type, flags,
+                    (uint8_t)(stream >> 24), (uint8_t)(stream >> 16), (uint8_t)(stream >> 8), (uint8_t)stream};
+    memcpy(b + *n, h, 9);
+    memcpy(b + *n + 9, p, len);
+    *n += 9 + len;
+}
+
+// The Room ID answer (GameSessionShortAlias) is logged with its name and game session, before the call ends.
+static void alias_body(const char *name, size_t piece, const char *want) {
+    grpctrace_reset();
+    g_count = 0;
+    grpctrace_init(sink, 0);
+    static const char path[] = "/nn.npln.matchmaking.v1.GameSessionService/CreateGameSessionShortAlias";
+    uint8_t req[256], out[512], msg[256], in[1024];
+    size_t r = 0, o = 0, m = 0, i = 0;
+    req[r++] = 0x04;   // literal without indexing, name = static 4 (:path), raw value
+    req[r++] = (uint8_t)(sizeof path - 1);
+    memcpy(req + r, path, sizeof path - 1);
+    r += sizeof path - 1;
+    frame(out, &o, 1, 4, 1, req, r);
+    static const char gs[] = "tenants/t/gameSessions/abc";
+    msg[m++] = 0;   // gRPC: not compressed, length below
+    m += 4;
+    msg[m++] = 0x0a, msg[m++] = (uint8_t)strlen(name);
+    memcpy(msg + m, name, strlen(name)), m += strlen(name);
+    msg[m++] = 0x12, msg[m++] = (uint8_t)(sizeof gs - 1);
+    memcpy(msg + m, gs, sizeof gs - 1), m += sizeof gs - 1;
+    msg[m++] = 0x1a, msg[m++] = 2, msg[m++] = 0x08, msg[m++] = 0x2a;   // Timestamp{seconds 42}
+    uint32_t len = (uint32_t)(m - 5);
+    msg[1] = (uint8_t)(len >> 24), msg[2] = (uint8_t)(len >> 16), msg[3] = (uint8_t)(len >> 8), msg[4] = (uint8_t)len;
+    static const uint8_t status200[] = {0x88};
+    static const uint8_t trailer[] = {0x00, 11, 'g', 'r', 'p', 'c', '-', 's', 't', 'a', 't', 'u', 's', 1, '0'};
+    frame(in, &i, 1, 4, 1, status200, sizeof status200);
+    frame(in, &i, 0, 0, 1, msg, m);
+    frame(in, &i, 1, 5, 1, trailer, sizeof trailer);
+    int conn;
+    feed(&conn, 1, out, o, piece, 1000);
+    feed(&conn, 0, in, i, piece, 1100);
+    CHECK(has(want));
+    CHECK(g_count == 1);   // the call itself worked: nothing else outside Debug mode
+    if (failures) for (int k = 0; k < g_count; k++) printf("  alias piece %zu: %s\n", piece, g_lines[k]);
+}
+
+static void fix_alias(void) {
+    char a[] = "\x0a\x35tenants/t-e96531c6-lp1/gameSessionShortAliases/2AL01P\x12\x05x";
+    CHECK(grpctrace_fix_alias((uint8_t *)a, sizeof a - 1) == 1);
+    CHECK(strstr(a, "tenants/t-e96531c6-lp1/GameSessionShortAliases/2AL01P") != NULL);
+    CHECK(grpctrace_fix_alias((uint8_t *)a, sizeof a - 1) == 0);   // already right: untouched
+    char b[] = "/gameSessionShortAliases/1 /gameSessionShortAliases/2 /gameSessions/3 gameSessionShortAliases/4";
+    CHECK(grpctrace_fix_alias((uint8_t *)b, sizeof b - 1) == 2);
+    CHECK(!strcmp(b, "/GameSessionShortAliases/1 /GameSessionShortAliases/2 /gameSessions/3 gameSessionShortAliases/4"));
+    char c[] = "/gameSessionShortAliases";   // no '/' after it: not a name's collection
+    CHECK(grpctrace_fix_alias((uint8_t *)c, sizeof c - 1) == 0);
+    CHECK(grpctrace_fix_alias(NULL, 10) == 0);
+}
+
 int main(void) {
     huffman();
+    fix_alias();
+    alias_body("tenants/t-e96531c6-lp1/gameSessionShortAliases/2AL01P", 7,
+               "answered name=\"tenants/t-e96531c6-lp1/gameSessionShortAliases/2AL01P\"");
+    for (size_t piece = 1; piece <= 64; piece = piece * 3 + 1) {
+        alias_body("tenants/t/GameSessionShortAliases/123456", piece,
+                   "CreateGameSessionShortAlias answered name=\"tenants/t/GameSessionShortAliases/123456\" "
+                   "game_session=\"tenants/t/gameSessions/abc\"");
+        alias_body("123456", piece, "answered name=\"123456\" game_session=");
+    }
     const size_t pieces[] = {1, 2, 3, 7, 9, 10, 64, 100000};
     for (size_t i = 0; i < sizeof pieces / sizeof pieces[0]; i++) {
         session(pieces[i], 0);

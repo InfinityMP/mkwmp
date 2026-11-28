@@ -315,7 +315,7 @@ static int hp_block(HpTable *t, const uint8_t *p, size_t n, HeaderFn fn, void *c
 // ---- HTTP/2 frames and the calls ----
 enum { F_DATA = 0, F_HEADERS = 1, F_RST = 3, F_GOAWAY = 7, F_CONT = 9 };
 enum { FL_END_STREAM = 1, FL_END_HEADERS = 4, FL_PADDED = 8, FL_PRIORITY = 0x20 };
-enum { CONNS = 8, CALLS = 64, KEEP_MAX = 1 << 20, STALL_MS = 10000, PATH_CAP = 128 };
+enum { CONNS = 8, CALLS = 64, KEEP_MAX = 1 << 20, BODY_MAX = 4096, STALL_MS = 10000, PATH_CAP = 128 };
 
 typedef struct {
     int seen;                 // bytes seen (the client preface is looked for at 0)
@@ -340,7 +340,16 @@ typedef struct {
     char path[PATH_CAP];
     uint64_t start;
     int answered, warned, used;
+    int body;   // the answer's message is logged (show_body)
 } Call;
+
+// Calls whose answer is logged: the Room ID (GameSessionShortAlias). Its name must be
+// "tenants/<t>/GameSessionShortAliases/<id>": the game aborts on anything else that is not empty (1.8.0 0x1507f60).
+static int show_body(const char *path) {
+    size_t n = strlen(path);
+    static const char tail[] = "GameSessionShortAlias";
+    return n >= sizeof tail - 1 && !strcmp(path + n - (sizeof tail - 1), tail);
+}
 
 typedef struct {
     const void *key;
@@ -432,6 +441,7 @@ static void call_start(Conn *c, uint32_t stream, const char *path, uint64_t now)
     slot->stream = stream;
     slot->start = now;
     snprintf(slot->path, sizeof slot->path, "%s", path);
+    slot->body = show_body(slot->path);
 }
 
 // The call on stream ends: ok (grpc-status 0), else how it failed (what). Unknown streams fail as "?".
@@ -525,6 +535,70 @@ static int append(uint8_t **buf, uint32_t *len, uint32_t *cap, const uint8_t *p,
 
 static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
 
+static int pb_varint(const uint8_t **p, const uint8_t *end, uint64_t *v) {
+    *v = 0;
+    for (int shift = 0; shift < 64 && *p < end; shift += 7) {
+        uint8_t b = *(*p)++;
+        *v |= (uint64_t)(b & 0x7f) << shift;
+        if (!(b & 0x80)) return 1;
+    }
+    return 0;
+}
+
+// A string field shown printable, quoted, at most 120 characters ("(none)" when absent).
+static void pb_show(char *out, size_t cap, const uint8_t *s, size_t n, int present) {
+    if (!present) {
+        snprintf(out, cap, "(none)");
+        return;
+    }
+    size_t k = 0;
+    if (k + 1 < cap) out[k++] = '"';
+    for (size_t i = 0; i < n && i < 120 && k + 2 < cap; i++)
+        out[k++] = s[i] >= 0x20 && s[i] < 0x7f && s[i] != '"' ? (char)s[i] : '?';
+    if (n > 120 && k + 4 < cap) out[k++] = '.', out[k++] = '.', out[k++] = '.';
+    if (k + 1 < cap) out[k++] = '"';
+    out[k] = 0;
+}
+
+// One DATA frame of a show_body call's answer: a gRPC message (1 byte compressed, 4 bytes length, the protobuf)
+// whose fields 1 and 2 are strings (GameSessionShortAlias: name, game session).
+static void on_body(Call *call, const uint8_t *p, uint32_t n, uint8_t flags) {
+    if (flags & FL_PADDED) {
+        if (n < 1 || p[0] >= n) return;
+        n -= 1u + p[0];
+        p++;
+    }
+    if (n == 0) return;
+    if (n < 5 || p[0] != 0 || be32(p + 1) != n - 5) {
+        say("grpc: %s answered %u bytes that are not one whole uncompressed message", call->path, n);
+        return;
+    }
+    const uint8_t *q = p + 5, *end = p + n, *f1 = NULL, *f2 = NULL;
+    size_t n1 = 0, n2 = 0;
+    while (q < end) {
+        uint64_t key, len;
+        if (!pb_varint(&q, end, &key)) break;
+        int wt = (int)(key & 7);
+        if (wt == 0) {
+            if (!pb_varint(&q, end, &len)) break;
+        } else if (wt == 1 || wt == 5) {
+            if ((size_t)(end - q) < (wt == 1 ? 8u : 4u)) break;
+            q += wt == 1 ? 8 : 4;
+        } else if (wt == 2) {
+            if (!pb_varint(&q, end, &len) || len > (uint64_t)(end - q)) break;
+            if ((key >> 3) == 1) f1 = q, n1 = (size_t)len;
+            else if ((key >> 3) == 2) f2 = q, n2 = (size_t)len;
+            q += len;
+        } else {
+            break;
+        }
+    }
+    char s1[160], s2[160];
+    pb_show(s1, sizeof s1, f1, n1, f1 != NULL);
+    pb_show(s2, sizeof s2, f2, n2, f2 != NULL);
+    say("grpc: %s answered name=%s game_session=%s%s", call->path, s1, s2, q < end ? " (the rest did not parse)" : "");
+}
+
 static void on_frame(Conn *c, int out, Dir *d, uint64_t now) {
     const uint8_t *p = d->buf;
     uint32_t n = d->buf_len;
@@ -578,6 +652,12 @@ static void on_frame(Conn *c, int out, Dir *d, uint64_t now) {
                     call_end(c, c->calls[i].stream, 0, "refused: the server closed the connection (GOAWAY)", now);
         }
         break;
+    case F_DATA: {
+        Call *call = out ? NULL : call_find(c, d->stream);
+        if (call && call->body) on_body(call, p, n, d->flags);
+        if (!out && (d->flags & FL_END_STREAM)) call_end(c, d->stream, 0, "ended without a status", now);
+        break;
+    }
     default:
         break;
     }
@@ -606,9 +686,15 @@ static void feed(Conn *c, int out, const uint8_t *buf, size_t n, uint64_t now) {
             d->stream = be32(d->hdr + 5) & 0x7fffffff;
             if (d->len > (1u << 24) - 1 || d->type > 9) { d->broken = 1; return; }
             d->keep = (d->type == F_HEADERS || d->type == F_CONT || d->type == F_RST || d->type == F_GOAWAY) && d->len <= KEEP_MAX;
+            if (d->type == F_DATA && !out && d->len <= BODY_MAX) {
+                Call *call = call_find(c, d->stream);
+                d->keep = call && call->body;
+            }
             d->buf_len = 0;
             d->need = d->len;
-            if (d->type == F_DATA && !out && (d->flags & FL_END_STREAM)) call_end(c, d->stream, 0, "ended without a status", now);
+            // a kept DATA frame ends its call in on_frame, after its message was logged
+            if (d->type == F_DATA && !out && !d->keep && (d->flags & FL_END_STREAM))
+                call_end(c, d->stream, 0, "ended without a status", now);
             if (d->need == 0) {
                 d->hdr_have = 0;
                 if (d->keep) on_frame(c, out, d, now);
@@ -656,6 +742,20 @@ void grpctrace_data(const void *conn, int out, const uint8_t *buf, size_t n, uin
     feed(conn_for(conn, now_ms), out ? 1 : 0, buf, n, now_ms);
     if (now_ms - g_last_tick >= 1000) tick_locked(now_ms);
     unlock();
+}
+
+int grpctrace_fix_alias(uint8_t *buf, size_t n) {
+    static const char want[] = "/gameSessionShortAliases/";
+    const size_t k = sizeof want - 1;
+    int fixed = 0;
+    for (size_t i = 0; buf && i + k <= n; i++) {
+        if (buf[i] == '/' && buf[i + 1] == 'g' && !memcmp(buf + i, want, k)) {
+            buf[i + 1] = 'G';
+            fixed++;
+            i += k - 1;
+        }
+    }
+    return fixed;
 }
 
 void grpctrace_tick(uint64_t now_ms) {
