@@ -1,6 +1,6 @@
-**mkwmp 1.6.0-rc.1** (Alpha test version): real-time cheat checks, the in-game page in the launcher's look with mkw-recomp's settings and Friends, Previous Races (last 5, 48 h), no cheating settings online.
+**mkwmp 1.6.0**: real-time cheat checks, the in-game page in the launcher's look with mkw-recomp's settings and Friends, Previous Races (last 5, 48 h), no cheating settings online.
 
-This is a test version for the Alpha channel (Settings › Updates › Update Channel). **Nextendo Network support in MKWMP is still experimental.** To go back, choose Stable: the launcher offers "Return to Stable".
+The launcher installs this update by itself from 1.4.4. From 1.4.3, accept the update when it offers it. **Nextendo Network support in MKWMP is still experimental.**
 
 - **In-game page** (Shift+Tab, your pad shortcut, F1 or Esc) over the running game: Game, Current Lobby, and mkw-recomp's Screen, Graphics, Sound, Controls, General and Advanced settings, drawn like the launcher. Notifications at the top right.
 - **Real-time cheat checks** in online races: too many Lightning, a Lightning too early, a speed far above the legal one held for seconds. A clear case is announced in the game, marked in Current Lobby and added to Copy Report. New checks: play with Debug mode on (Settings › Support) to help confirm them.
