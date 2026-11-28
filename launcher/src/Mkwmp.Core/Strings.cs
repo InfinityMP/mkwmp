@@ -443,6 +443,29 @@ public static class Strings
     /// <summary>The rename toast's text, with the name now.</summary>
     public static string LobbyRenamedBody(string now) => F("core.lobby.renamed_body", ("name", now));
 
+    /// <summary>A HIGH flag of the cheat checks: the toast's title, with the player's name.</summary>
+    public static string CheatTitle(string name) => F("core.cheat.title", ("name", name));
+
+    /// <summary>A LOW flag, shown only in Debug mode: the toast's title.</summary>
+    public static string CheatLowTitle(string name) => F("core.cheat.low_title", ("name", name));
+
+    /// <summary>What to do about it: "Report it on Discord with Copy Report in Current Lobby."</summary>
+    public static string CheatHint => T("core.cheat.hint");
+
+    /// <summary>What a flag says, in plain words and the player's language (the mod's English detail for the rules without words of their own).</summary>
+    public static string CheatLine(LobbyFlag flag)
+    {
+        ArgumentNullException.ThrowIfNull(flag);
+        static string N(int n) => n.ToString(CultureInfo.InvariantCulture);
+        return flag.Rule switch
+        {
+            "I3" when flag.Item == LobbyFlag.Lightning => F("core.cheat.thunder_many", ("count", N(flag.Count)), ("limit", N(flag.Limit)), ("seconds", N(flag.Seconds))),
+            "I5" when flag.Item == LobbyFlag.Lightning => F("core.cheat.thunder_early", ("count", N(flag.Count)), ("limit", N(flag.Limit))),
+            "S1" or "S2" => F("core.cheat.speed", ("seconds", N(Math.Max(1, flag.Seconds > 0 ? flag.Seconds : flag.Count / 60)))),
+            _ => F("core.cheat.other", ("detail", flag.Detail)),
+        };
+    }
+
     /// <summary>Online refused: mkw-recomp's Hacks settings (<paramref name="keys"/>) are on and could not be turned off (<paramref name="why"/>).</summary>
     public static string OnlineHacksRefused(string keys, string why) => F("core.online.hacks_refused", ("keys", keys), ("why", why));
     public static string GameSettingsOwnedFullscreen => T("core.gs.owned_fullscreen");

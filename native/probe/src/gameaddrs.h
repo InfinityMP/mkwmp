@@ -104,6 +104,31 @@ struct game_addrs {
     } rl;                                              // a string: char * at +0, capacity (u32) at +8
     uint64_t ro_match[2], ro_match_slots[2][6];
     struct game_guard ro_guard[24];
+    // achook.c: the cheat checks of online races (research ANTICHEAT-ITEMS-SPEED-1.8.0.md; LAUNCHER_API.md "Cheat
+    // checks"). 0 ac_use_slot: off for the build. Read only: nothing is written to the game.
+    //   ac_use_slot: the one slot (an address) that holds ac_use_fn(comp, event), the vehicle component's event
+    //     handler (the hooked one); kart = [comp + al.c_kart]; the event's name hash at event + al.ev_hash; after
+    //     Vehicle_ItemUse (ac_ev_item_use) the kind used (game::ItemSlotType) is at kart + al.k_item.
+    //   ac_owner_slot / ac_owner_fn(owner, event): the ItemOwner's handler, hooked only in Debug mode (obtains and
+    //     owner events for the trace); its player = [[[owner + own_actor] + own_comp] + own_info] + own_player.
+    //   The karts are sampled at kart_dispatch / kart_racing (below), the player table is kart_ptable_g / kl.t_*.
+    //   Identity (race player -> lobby member, research §1.3): the entry's net index (s32 +t_net) indexes the net
+    //     table [[[ac_net_g] + net_tab] + net_tab2] (count u32 +net_count, items +net_items of net_size bytes, aid u8
+    //     +0; an index out of range reads item 0); a member's aid is that of the station whose sid / lid are its
+    //     p2p_sid / p2p_lid: stations [[[ac_st_g] + st_a] + st_list] (count s32 +st_count, pointers +st_items;
+    //     station: sid u64 +st_sid, lid u8 +st_lid, aid u8 +st_aid).
+    //   ac_guard: instruction words and slots that pin all of it (0 at: end); ac_owner_guard: the owner hook's.
+    uint64_t ac_use_slot, ac_use_fn, ac_owner_slot, ac_owner_fn, ac_net_g, ac_st_g;
+    uint32_t ac_ev_item_use, ac_ev_get_item, ac_ev_slot_decide, ac_ev_use, ac_ev_thunder_use;
+    struct ac_layout {
+        uint16_t ev_hash, c_kart, k_player, k_evflags, k_item, k_vm;
+        uint16_t vm_pos, vm_vel, vm_flags, vm_action, vm_cc, vm_top, vm_top_mul;   // vm_pos: a pointer to the Vec3f
+        uint16_t act_flags, act_star, act_dash, dash_frames, dash_level;            // act_flags: a byte
+        uint16_t t_net, net_tab, net_tab2, net_count, net_items, net_size;
+        uint16_t st_a, st_list, st_count, st_items, st_sid, st_lid, st_aid;
+        uint16_t own_actor, own_comp, own_info, own_player;
+    } al;
+    struct game_guard ac_guard[48], ac_owner_guard[8];
 
     // ---------------------------------------------------------------- diagnostic (0 address = off)
     uint64_t pia_join_step[GAME_PIA_STEPS];         // JoinRandomSessionJob step functions
@@ -189,6 +214,9 @@ int game_guard_slot(const char *what, uint64_t vtable, int slot, uint64_t expect
 int game_guard_friends(const struct game_addrs *a);
 // Every guard of the row's lobby roster fields (ro_*), the same way.
 int game_guard_roster(const struct game_addrs *a);
+// The cheat checks' guards (ac_*, and the kart sampling's kart_dispatch / kart_racing): 1 when all hold. owner: the
+// ItemOwner hook's (ac_owner_guard) instead.
+int game_guard_anticheat(const struct game_addrs *a, int owner);
 // Read-only check of every functional guard of the running build, with one summary line in mkwmp.log (npln.c runs it
 // once, at the game's first gated SDK call, so an offline session already shows whether the row fits). Returns the
 // number of failed guards, -1 without a row. Only meaningful once main is mapped, and before any vtable is hooked.

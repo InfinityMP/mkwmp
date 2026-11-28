@@ -138,6 +138,56 @@ static const struct game_addrs kRows[] = {
             {M(0x240e570), 0xd503237f}, {M(0x240e574), 0xd10183ff}, {M(0x240e578), 0xa9017bfd}, {M(0x240e57c), 0xa90267fa},
             {M(0x2415e00), 0xd503237f}, {M(0x2415e04), 0xd10203ff}, {M(0x2415e08), 0xa9027bfd}, {M(0x2415e0c), 0xa9036ffc},
         },
+        // The cheat checks (ANTICHEAT-ITEMS-SPEED-1.8.0.md §1-§7: static reading of 2026-11-27/28; not proven live
+        // yet). main+0x76b020(comp, event) is held by the slot main+0x362fbd0 alone: it runs the vehicle's handler
+        // main+0x76b420([comp+0x48], event) first, which for Vehicle_ItemUse (0x23e1ee3f) sets kart+0x240 bit 14 and
+        // stores the kind at kart+0x48c (0x76bf04..0x76bf14). The fields are the ones the game's Player replica writer
+        // reads (0x122294 pos, 0x122310 vel, 0x122b3c action, 0x122c48 star, 0x253a680/0x253a690 dash frames / level,
+        // 0x2537750 Bullet Bill bit 4), the top speed 0x654360 (glide bit 1 of vm+0x190, act+0x40 bits 0/1/4,
+        // vm+0x3f8) and the cc index vm+0x1f0 (0xa63a28). Identity: 0x2107f80 (net index -> aid) and 0x20f57d0
+        // (station sid / lid -> aid), as the pause menu's player list 0x94d8c0 joins them.
+        .ac_use_slot = M(0x362fbd0), .ac_use_fn = M(0x76b020),
+        .ac_owner_slot = M(0x35aa038), .ac_owner_fn = M(0xa7fb80),
+        .ac_net_g = M(0x37c9830), .ac_st_g = M(0x37be190),
+        .ac_ev_item_use = 0x23e1ee3f, .ac_ev_get_item = 0x76b26562, .ac_ev_slot_decide = 0x3859aa22,
+        .ac_ev_use = 0x7bad8d20, .ac_ev_thunder_use = 0x409beac3,
+        .al = {
+            .ev_hash = 4, .c_kart = 0x48, .k_player = 0x10, .k_evflags = 0x240, .k_item = 0x48c, .k_vm = 0x88,
+            .vm_pos = 0x50, .vm_vel = 0x58, .vm_flags = 0x190, .vm_action = 0x158, .vm_cc = 0x1f0, .vm_top = 0x3f8,
+            .vm_top_mul = 0x220,
+            .act_flags = 0x40, .act_star = 0x190, .act_dash = 0x38, .dash_frames = 0x24, .dash_level = 0x30,
+            .t_net = 0x50, .net_tab = 0x98, .net_tab2 = 0x10, .net_count = 8, .net_items = 0x10, .net_size = 0x10,
+            .st_a = 0x50, .st_list = 0xe8, .st_count = 0x58, .st_items = 0x60, .st_sid = 0x10, .st_lid = 0x20,
+            .st_aid = 0x28,
+            .own_actor = 0x38, .own_comp = 0x248, .own_info = 0xc8, .own_player = 0x3c,
+        },
+        .ac_guard = {
+            {M(0x76b020), 0xd503237f}, {M(0x76b024), 0xd102c3ff}, {M(0x76b028), 0xa9087bfd}, {M(0x76b02c), 0xf9004bf5},
+            {M(0x76b03c), 0xf9402400},                                 // ldr x0, [x0, #0x48]: the kart
+            {M(0x76b044), 0x940000f7},                                 // bl 0x76b420: the vehicle's handler first
+            {M(0x76b048), 0xb9400688},                                 // ldr w8, [x20, #4]: the event's hash
+            {M(0x76bf04), 0xb9424268}, {M(0x76bf08), 0x32120108},     // kart+0x240 |= 0x4000
+            {M(0x76bf14), 0xb9048e68},                                 // str w8, [x19, #0x48c]: the kind used
+            {M(0x122294), 0xf9402ac1}, {M(0x122310), 0x910162c1},     // vm+0x50 position, vm+0x58 velocity
+            {M(0x122b3c), 0xf940aec0}, {M(0x122c48), 0xb9419108},     // vm+0x158 action, act+0x190 star
+            {M(0x253a680), 0xf9401c08}, {M(0x253a684), 0xb9402508},   // act+0x38 dash, dash+0x24 frames
+            {M(0x253a694), 0xb9403100},                                // dash+0x30 level
+            {M(0x2537750), 0xf940ac08}, {M(0x2537754), 0x39410108}, {M(0x2537758), 0x53041100},   // Bullet Bill
+            {M(0x654360), 0x39464008}, {M(0x654364), 0x37080c28},     // vm+0x190 bit 1: gliding
+            {M(0x654380), 0xb9404109}, {M(0x654434), 0xbd03f800},     // act+0x40, vm+0x3f8
+            {M(0xa63a28), 0xb901f269},                                 // vm+0x1f0: the cc index
+            {M(0x2107f94), 0xf9404d29}, {M(0x2107f98), 0xf9400929}, {M(0x2107f9c), 0xb940092a},
+            {M(0x2107fa0), 0xf9400929}, {M(0x2107fb0), 0x8b285128}, {M(0x2107fb4), 0x39400109},   // net table
+            {M(0x20f57dc), 0xf9402908}, {M(0x20f57e0), 0xf9407508}, {M(0x20f57e4), 0xb980590b},
+            {M(0x20f57ec), 0xf9403108}, {M(0x20f5800), 0xf940098d}, {M(0x20f5804), 0x3940818e},
+            {M(0x20f5828), 0x3940a180},                                // stations
+            {M(0x5bb220), 0xd503237f}, {M(0x5bb244), 0xa9422401}, {M(0x5bb264), 0x100320e8},   // kart dispatch
+            {M(0x5c1680), 0xd503237f}, {M(0x5c1684), 0xd10183ff},     // the racing update
+        },
+        .ac_owner_guard = {
+            {M(0xa7fb80), 0xd503237f}, {M(0xa7fb84), 0xa9ba7bfd}, {M(0xa7fbc4), 0xb9400668},   // ldr w8, [x19, #4]
+            {M(0xa7fd68), 0xf9401e88}, {M(0xa7fd6c), 0xf9412508}, {M(0xa7fd70), 0xf9406509}, {M(0xa7fd78), 0xb9403d29},
+        },
         // ---- diagnostic (§4; "high" or better only)
         .pia_join_step = {M(0x16a9230), M(0x16a9390), M(0x16a94b0), M(0x16a9cf0), M(0x16aa010), M(0x16aa0f0),
                           M(0x16aa800)},
@@ -266,6 +316,20 @@ int game_guard_roster(const struct game_addrs *a) {
     int n = 0;
     for (size_t i = 0; i < sizeof a->ro_guard / sizeof a->ro_guard[0] && a->ro_guard[i].at; i++, n++)
         if (!game_guard_words("lobby roster", a->ro_guard[i].at, &a->ro_guard[i].word, 1)) return 0;
+    return n > 0;
+}
+
+int game_guard_anticheat(const struct game_addrs *a, int owner) {
+    if (!a || !a->ac_use_slot || !a->ac_use_fn || !a->kart_dispatch || !a->kart_racing) return 0;
+    const struct game_guard *g = owner ? a->ac_owner_guard : a->ac_guard;
+    size_t cap = owner ? sizeof a->ac_owner_guard / sizeof a->ac_owner_guard[0]
+                       : sizeof a->ac_guard / sizeof a->ac_guard[0];
+    if (owner ? !a->ac_owner_slot || !game_guard_slot("cheat checks (item owner)", a->ac_owner_slot, 0, a->ac_owner_fn)
+              : !game_guard_slot("cheat checks", a->ac_use_slot, 0, a->ac_use_fn))
+        return 0;
+    int n = 0;
+    for (size_t i = 0; i < cap && g[i].at; i++, n++)
+        if (!game_guard_words(owner ? "cheat checks (item owner)" : "cheat checks", g[i].at, &g[i].word, 1)) return 0;
     return n > 0;
 }
 

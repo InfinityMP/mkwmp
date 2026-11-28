@@ -54,6 +54,25 @@ internal interface ILocalApiHost
     void Roster(Roster roster)
     {
     }
+
+    /// <summary>
+    /// A cheat check of the mod flagged a player of the race (<c>POST /local/v1/race/flag</c>, "Cheat checks"): held in
+    /// memory with the current lobby only, and never logged but as counts.
+    /// </summary>
+    void RaceFlag(RaceFlag flag)
+    {
+    }
+}
+
+/// <summary>
+/// A valid <c>POST /local/v1/race/flag</c>: who (the id the server gave them, the name their game shows), which rule
+/// ("I3", "S2", ...), how sure (<see cref="High"/>: what the game's own data makes impossible; else suspicious, shown
+/// only in Debug mode), the facts (item kind, count, limit, seconds, speed and bound), the mod's English detail, and
+/// the race it happened in (a referee key, or "local-N").
+/// </summary>
+internal sealed record RaceFlag(string Uid, string Name, string Rule, bool High, int Item, int Count, int Limit, int Seconds, double Speed, double Bound, string Detail, string Race)
+{
+    public const int MaxDetailBytes = 200;
 }
 
 /// <summary>A lobby member of a roster: the id the server gave them, the name their game shows, and whether it is this PC's player.</summary>
@@ -79,7 +98,7 @@ internal sealed record LocalResponse(int Status, string? Body = null, bool Retry
 /// HttpListener needs a URL reservation on Windows and is unreliable under Wine, and the only
 /// client is the game patch.
 /// </summary>
-internal sealed class LocalApi(ILocalApiHost host, TimeProvider clock) : IDisposable
+internal sealed partial class LocalApi(ILocalApiHost host, TimeProvider clock) : IDisposable
 {
     public const int MaxFriends = 100;
     private const int MaxText = 256;
@@ -105,6 +124,8 @@ internal sealed class LocalApi(ILocalApiHost host, TimeProvider clock) : IDispos
     private readonly TokenBucket _instance = new(5, 1, clock);
     // The lobby roster: at most one a second from the mod, and one per match.
     private readonly TokenBucket _roster = new(10, 1, clock);
+    // The cheat checks' flags: each rule fires once per player and race, so a race sends a handful at most.
+    private readonly TokenBucket _raceFlag = new(20, 2, clock);
     // The in-game toasts and overlay page (the mod's long polls, never more than ten a second; an action per button press).
     private readonly TokenBucket _toasts = new(20, 5, clock);
     private readonly TokenBucket _toastAction = new(10, 2, clock);
@@ -325,6 +346,7 @@ internal sealed class LocalApi(ILocalApiHost host, TimeProvider clock) : IDispos
             "/local/v1/instance/show" => ("POST", _instance),
             "/local/v1/instance/host" => ("POST", _instance),
             "/local/v1/roster" => ("POST", _roster),
+            "/local/v1/race/flag" => ("POST", _raceFlag),
             _ => null,
         };
         if (route is not { } r)
@@ -362,6 +384,7 @@ internal sealed class LocalApi(ILocalApiHost host, TimeProvider clock) : IDispos
             "/local/v1/voice" => new LocalResponse(200, VoiceJson(host.Config, off: host.Nextendo)),
             "/local/v1/voice/devices" => VoiceDevices(body),
             "/local/v1/roster" => RosterPost(body),
+            "/local/v1/race/flag" => RaceFlagPost(body),
             _ => VoiceMute(body),
         };
     }
@@ -660,6 +683,58 @@ internal sealed class LocalApi(ILocalApiHost host, TimeProvider clock) : IDispos
                 return null;
             }
             return name == Roster.Left ? new Roster(name, "", [], 0) : new Roster(name, name == Roster.Match ? key : "", members, dropped);
+        }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException)
+        {
+            return null; // a string that is not UTF-8
+        }
+    }
+
+    // ---- the cheat checks -----------------------------------------------------------------
+
+    private LocalResponse RaceFlagPost(ReadOnlyMemory<byte> body)
+    {
+        if (ParseRaceFlag(body.Span) is not { } flag)
+        {
+            return new LocalResponse(400, """{"state":"invalid"}""");
+        }
+        host.RaceFlag(flag);
+        return new LocalResponse(204);
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex("^[IST][0-9]$", System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex RuleName();
+
+    /// <summary>
+    /// <c>{"uid","name","rule":"I3","level":"high"|"low","item","count","limit","seconds","speed","bound","frame","detail","race"}</c>;
+    /// null when it is not that: no <c>uid</c> (or one over <see cref="CurrentLobby.MaxUidBytes"/> bytes), a rule that is
+    /// not a letter I / S / T and a digit, another level, a race key over <see cref="CurrentLobby.MaxKeyBytes"/> bytes.
+    /// Numbers that are missing are 0; texts lose what could not be shown (<see cref="Shown"/>).
+    /// </summary>
+    internal static RaceFlag? ParseRaceFlag(ReadOnlySpan<byte> body)
+    {
+        try
+        {
+            if (Json.Parse(body) is not { ValueKind: JsonValueKind.Object } parsed)
+            {
+                return null;
+            }
+            JsonElement? v = parsed;
+            var uid = v.At("uid").Str();
+            var rule = v.At("rule").Str();
+            var level = v.At("level").Str();
+            var race = v.At("race").Str() ?? "";
+            if (uid is not { Length: > 0 } || uid.Any(char.IsControl) || string.IsNullOrWhiteSpace(uid) || Encoding.UTF8.GetByteCount(uid) > CurrentLobby.MaxUidBytes
+                || rule is null || !RuleName().IsMatch(rule) || level is not ("high" or "low")
+                || Encoding.UTF8.GetByteCount(race) > CurrentLobby.MaxKeyBytes)
+            {
+                return null;
+            }
+            static int Int(JsonElement? e) => e is { ValueKind: JsonValueKind.Number } n && n.TryGetInt32(out var i) ? i : 0;
+            static double Real(JsonElement? e) => e is { ValueKind: JsonValueKind.Number } n && n.TryGetDouble(out var d) && double.IsFinite(d) ? d : 0;
+            return new RaceFlag(uid, Shown(v.At("name").Str() ?? "", CurrentLobby.MaxNameBytes), rule, level == "high",
+                Int(v.At("item")), Int(v.At("count")), Int(v.At("limit")), Int(v.At("seconds")), Real(v.At("speed")), Real(v.At("bound")),
+                Shown(v.At("detail").Str() ?? "", RaceFlag.MaxDetailBytes), Shown(race, CurrentLobby.MaxKeyBytes));
         }
         catch (Exception e) when (e is InvalidOperationException or ArgumentException)
         {

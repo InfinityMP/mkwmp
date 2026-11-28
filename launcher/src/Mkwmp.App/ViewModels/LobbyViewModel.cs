@@ -65,11 +65,14 @@ public sealed class LobbyPlayerRow : ObservableObject
 
     public ICommand OpenCommand { get; }
 
-    internal void Update(Strings s, LobbyMember member)
+    /// <param name="debug">Settings › Support › Debug mode: the cheat checks' LOW flags are shown too.</param>
+    internal void Update(Strings s, LobbyMember member, bool debug)
     {
         Name = member.Name.Length > 0 ? member.Name : s["lobby.no_name"];
         IsYou = member.Local;
-        Warning = member.Renamed ? s.Format("lobby.used_names", ("n", member.Names.Count.ToString(s.Culture))) : "";
+        // "Possible cheating" (the cheat checks flagged them) before "Used 3 names"
+        Warning = member.Shown(debug).Count > 0 ? s["lobby.cheat_flag"]
+            : member.Renamed ? s.Format("lobby.used_names", ("n", member.Names.Count.ToString(s.Culture))) : "";
         Names = member.Renamed ? string.Join(" · ", member.Names.Select(n => n.Name)) : "";
     }
 }
@@ -152,7 +155,7 @@ public sealed class LobbyViewModel : PageViewModel
             {
                 Rows.Move(at, i);
             }
-            Rows[i].Update(S, members[i]);
+            Rows[i].Update(S, members[i], Launcher.Settings.DebugMode);
         }
     }
 
@@ -201,8 +204,30 @@ public sealed class LobbyPlayerViewModel : PageViewModel
     /// <summary>The Player ID: the id the server gave this player.</summary>
     public string Uid => Member?.Uid ?? "";
 
-    /// <summary>"This player used 3 different names with the same Player ID."; "" for one name.</summary>
-    public string Warning => Member is { Renamed: true } m ? S.Format("lobby.player.warn", ("n", m.Names.Count.ToString(S.Culture))) : "";
+    /// <summary>
+    /// What the cheat checks flagged of this player in this online session (a heading, then one line each in plain
+    /// words), then "This player used 3 different names with the same Player ID."; "" when neither.
+    /// </summary>
+    public string Warning
+    {
+        get
+        {
+            if (Member is not { } m)
+            {
+                return "";
+            }
+            var lines = m.Shown(Launcher.Settings.DebugMode).Select(CoreStrings.CheatLine).ToList();
+            if (lines.Count > 0)
+            {
+                lines.Insert(0, S["lobby.player.cheat"]);
+            }
+            if (m.Renamed)
+            {
+                lines.Add(S.Format("lobby.player.warn", ("n", m.Names.Count.ToString(S.Culture))));
+            }
+            return string.Join("\n", lines);
+        }
+    }
 
     public string NamesHeader => S.Format("lobby.player.names", ("n", (Member?.Names.Count ?? 0).ToString(S.Culture)));
 

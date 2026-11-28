@@ -51,8 +51,9 @@ struct kart_snap {
     int tbl_ok;
     int32_t mode, t_local, t_a, t_b;
     uint8_t t_flags;
-    // the kart (kart_ok 0: lookup failed)
+    // the kart (kart_ok 0: lookup failed); its object and its actor (guest addresses), for achook.c
     int kart_ok;
+    uint64_t kart, actor;
     int32_t kstate, idle, pidx;
     uint8_t kobj_flags, kflags;
     float pos[2];   // the left stick of pad pidx, as rule 1 reads it (the default pad's when pidx is out of range)
@@ -76,6 +77,11 @@ size_t kart_pads(const struct kart_layout *L, uint64_t pos_g, struct kart_rd *rd
 // (cheap: the per-tick change check), 1 adds the LapChecker, the player table and the kart lookup. 0: ctrl unreadable.
 int kart_read(const struct kart_layout *L, uint64_t path_g, uint64_t ptable_g, uint64_t pos_g, struct kart_rd *rd,
               uint64_t ctrl, int full, uint64_t now_ms, struct kart_snap *s);
+
+// The controller a kart_dispatch call runs: x0 is the state entry (object +8, delegate +0x20, this-adjust +0x28); the
+// controller when the delegate is the racing update (not a virtual member), else 0. racing_pc: the call is the racing
+// update itself (x0 is the controller).
+uint64_t kart_ctrl_of_entry(struct kart_rd *rd, uint64_t x0, int racing_pc, uint64_t racing, uint64_t now_ms);
 
 // The watchdog evaluates its rules for this kart (the gates of 0x5c1680 that kart_read can see: a local player
 // whose table entry is valid, kart found and not in states 7..11, not a battle mode)
