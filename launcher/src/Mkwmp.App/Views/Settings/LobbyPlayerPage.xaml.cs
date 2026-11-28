@@ -3,7 +3,7 @@ using System.Windows.Controls;
 
 namespace Mkwmp.App.Views.Settings;
 
-public partial class RaceSessionPage : UserControl
+public partial class LobbyPlayerPage : UserControl
 {
-    public RaceSessionPage() => InitializeComponent();
+    public LobbyPlayerPage() => InitializeComponent();
 }
