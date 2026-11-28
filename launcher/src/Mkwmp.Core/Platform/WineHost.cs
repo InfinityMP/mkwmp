@@ -86,22 +86,47 @@ public static class WineHost
         }
     }
 
+    /// <summary>Programs every Wine and Proton prefix has in system32 (wineboot makes the prefix); never on Windows.</summary>
+    internal static readonly string[] WineSystemFiles = ["wineboot.exe", "winecfg.exe", "winemenubuilder.exe"];
+
     private static string? Detect()
     {
         var ntdll = GetModuleHandleW("ntdll.dll");
-        if (ntdll != IntPtr.Zero && GetProcAddress(ntdll, "wine_get_version") != IntPtr.Zero)
+        var export = ntdll != IntPtr.Zero && GetProcAddress(ntdll, "wine_get_version") != IntPtr.Zero;
+        return Detect(export, Environment.GetEnvironmentVariable, () =>
+        {
+            using var wine = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Wine");
+            return wine is not null;
+        }, name => File.Exists(Path.Combine(Environment.SystemDirectory, name)));
+    }
+
+    /// <summary>
+    /// <paramref name="ntdllExport"/> (ntdll's <c>wine_get_version</c>) is Wine's own and settles it. Proton can hide it,
+    /// so Wine's environment variables and its <c>HKCU\Software\Wine</c> key count as well, but only with Wine's programs in
+    /// system32: on Windows any program may leave that key or set those variables (a Windows 11 PC with an RTX 5070 had the key, and its
+    /// game was started as under Wine, with shadow storage at half the frame rate: issue #23).
+    /// </summary>
+    internal static string? Detect(bool ntdllExport, Func<string, string?> env, Func<bool> registryKey, Func<string, bool> systemFile)
+    {
+        if (ntdllExport)
         {
             return "ntdll wine_get_version";
         }
+        string? hint = null;
         foreach (var name in new[] { "WINEPREFIX", "WINELOADER", "WINEDLLOVERRIDES", "STEAM_COMPAT_DATA_PATH" })
         {
-            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable(name)))
+            if (!string.IsNullOrEmpty(env(name)))
             {
-                return "environment " + name;
+                hint = "environment " + name;
+                break;
             }
         }
-        using var wine = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Wine");
-        return wine is not null ? @"registry HKCU\Software\Wine" : null;
+        hint ??= registryKey() ? @"registry HKCU\Software\Wine" : null;
+        if (hint is null)
+        {
+            return null;
+        }
+        return WineSystemFiles.FirstOrDefault(systemFile) is { } file ? $"{hint}, system32\\{file}" : null;
     }
 
 #pragma warning disable SYSLIB1054 // plain DllImport, as Infinity's
