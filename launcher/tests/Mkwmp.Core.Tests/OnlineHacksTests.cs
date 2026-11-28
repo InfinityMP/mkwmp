@@ -6,7 +6,7 @@ using Mkwmp.Core.Targets.MkwRecomp;
 
 namespace Mkwmp.Core.Tests;
 
-/// <summary>mkw-recomp's Hacks tab and scripted input are off online (the user's rule, 2026-11-28): out of mkw.ini and the game's environment.</summary>
+/// <summary>mkw-recomp's cheat-capable settings are off online (the user's rule, 2026-11-28): out of mkw.ini and the game's environment.</summary>
 public sealed class OnlineHacksTests
 {
     private static readonly Func<string, string?> NoEnv = _ => null;
@@ -32,9 +32,9 @@ public sealed class OnlineHacksTests
     {
         var (target, install, path, _) = Game(Ini);
         var removed = RecompSettings.EnforceOnlineHacks(target, install, NoEnv);
-        Assert.Equal(["TURBO", "TURBO_SPEED", "FREEZE_KEYS", "SEED", "UNLOCK_ALL", "CLASSIC_VS", "SKIP_MOVIES", "INPUT_SCRIPT"], removed);
+        Assert.Equal(["TURBO", "TURBO_SPEED", "FREEZE_KEYS", "SEED", "INPUT_SCRIPT"], removed);
         var text = File.ReadAllText(path);
-        Assert.Equal("[display]\r\nfullscreen = 1\r\n[hacks]\r\n# freeze_keys = 1\r\n[performance]\r\n", text);
+        Assert.Equal("[display]\r\nfullscreen = 1\r\n[hacks]\r\n# freeze_keys = 1\r\nunlock_all = 1\r\nclassic_vs = 1\r\nskip_movies = 1\r\n[performance]\r\n", text); // what gives no edge stays
         // nothing left: the next start changes nothing
         Assert.Empty(RecompSettings.EnforceOnlineHacks(target, install, NoEnv));
     }

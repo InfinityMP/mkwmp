@@ -258,16 +258,14 @@ public static partial class RecompSettings
     }
 
     /// <summary>
-    /// mkw-recomp's Hacks tab (settings_tabs.cpp tab_hacks) and the scripted input, none of which a player online may use
-    /// (the user's rule, 2026-11-28: "lock everything up"): the whole game faster (TURBO; TURBO_SPEED does nothing without
-    /// it), frames frozen and stepped (FREEZE_KEYS), the same random numbers every session, "the same items" (SEED), the
-    /// save unlocked (UNLOCK_ALL), a race started by itself (QUICK_RACE), other courses than the room's (CLASSIC_GP,
-    /// CLASSIC_VS), movies skipped (SKIP_MOVIES), and input played from a file (INPUT_SCRIPT). Each one's default is
-    /// "off", so online they are simply taken out of mkw.ini and out of the game's environment. LOGIC_HZ is locked
-    /// already (MkwRecompTarget.OnlineOwnedSettings); the runtime and the mod hold the rest while the game runs.
+    /// mkw-recomp's settings a player could cheat with online (the user's rule, 2026-11-28: everything related to cheating
+    /// is locked online): the whole game faster (TURBO; TURBO_SPEED does nothing without it), frames frozen and stepped
+    /// (FREEZE_KEYS), the same random numbers every session, "the same items" (SEED), and input played from a file, a bot
+    /// (INPUT_SCRIPT). Each one's default is off, so online they are simply taken out of mkw.ini and out of the game's
+    /// environment. LOGIC_HZ is locked already (MkwRecompTarget.OnlineOwnedSettings). The Hacks tab's other rows (Skip
+    /// movies, Unlock everything, Straight to, Classic Grand Prix / VS) give no edge in a race and stay the player's.
     /// </summary>
-    internal static readonly string[] OnlineHacks =
-        ["TURBO", "TURBO_SPEED", "FREEZE_KEYS", "SEED", "UNLOCK_ALL", "QUICK_RACE", "CLASSIC_GP", "CLASSIC_VS", "SKIP_MOVIES", "INPUT_SCRIPT"];
+    internal static readonly string[] OnlineHacks = ["TURBO", "TURBO_SPEED", "FREEZE_KEYS", "SEED", "INPUT_SCRIPT"];
 
     /// <summary>
     /// Before an online start: every <see cref="OnlineHacks"/> line goes from mkw.ini. Returns the keys it took out (for
