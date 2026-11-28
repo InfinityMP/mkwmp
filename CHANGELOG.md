@@ -2,6 +2,14 @@
 
 What changed in each MKWMP release, newest first. The launcher shows this file on its What's New page.
 
+## 1.6.0-rc.1 — 2026-11-28
+
+- **Test version, Alpha channel only.** Nextendo Network support is still experimental in MKWMP.
+- **The in-game page, in the launcher's look.** Shift+Tab, your pad shortcut, F1 or Esc opens MKWMP's page over the running game, which keeps running behind it: Game (the live picture, Back to the Game, Quit Game), Current Lobby, and mkw-recomp's settings (Screen, Graphics, Sound, Controls, General, Advanced) drawn like the launcher's Settings. A change does what mkw-recomp's own menu does. Notifications appear at the top right of the game.
+- **Current Lobby replaces Previous Races.** The players in your lobby right now, every name each player ID used this session (a rename is flagged), and Report. Nothing is stored any more: the old history on this PC is deleted.
+- **No cheating settings online.** Turbo, Freeze keys, Same randomness, input scripts and a logic rate other than 60 are turned off before you go online, and online play is refused if one comes on.
+- **mkw-recomp 0.1.18-mkwmp.** MKWMP's build of mkw-recomp 0.1.18 adds what the in-game page needs; the launcher installs it (same game, nothing to set up again).
+- **"Found a Bug?"** shows the steps first and opens the issue only from its Open an Issue button.
 ## 1.5.4 — 2026-11-27
 
 - **Nextendo Network support is still experimental in MKWMP.**

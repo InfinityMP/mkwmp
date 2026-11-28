@@ -1,3 +1,14 @@
+**mkwmp 1.6.0-rc.1** (Alpha test version): the in-game page in the launcher's look, with mkw-recomp's settings; Current Lobby; no cheating settings online.
+
+This is a test version for the Alpha channel (Settings › Updates › Update Channel). **Nextendo Network support in MKWMP is still experimental.** To go back, choose Stable: the launcher offers "Return to Stable".
+
+- **In-game page** (Shift+Tab, your pad shortcut, F1 or Esc) over the running game: Game, Current Lobby, and mkw-recomp's Screen, Graphics, Sound, Controls, General and Advanced settings, drawn like the launcher. Notifications at the top right.
+- **Current Lobby** replaces Previous Races: the players in your lobby now, the names each player ID used this session, renames flagged, Report. Nothing stored.
+- **No cheating settings online**: Turbo, Freeze keys, Same randomness, input scripts and a logic rate other than 60 are turned off before going online; online play is refused if one comes on.
+- **mkw-recomp 0.1.18-mkwmp**, MKWMP's build of 0.1.18, installed by the launcher (same game, nothing to set up again).
+- **"Found a Bug?"** opens the issue only from its button.
+
+---
 **mkwmp 1.5.4**: Previous Races, and your Nextendo username everywhere.
 
 The launcher installs this update by itself from 1.4.4. From 1.4.3, accept the update when it offers it. **Nextendo Network support in MKWMP is still experimental.**
