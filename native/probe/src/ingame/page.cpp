@@ -2418,7 +2418,9 @@ void DrawKeyboard(const OverlayView &v) {
             const float a = enabled ? 1 : 0.3f;
             const std::string id = "kb:" + std::to_string(ri) + ":" + std::to_string(ci);
             RectFill(kx, ky, kx + w, ky + 82, key.kind == KbKeyDef::Accept ? p.accent : lit ? p.accent_soft : p.surface, 12, a);
-            if (enabled && FocusedIn(id, kKeys)) FocusRing(kx, ky, kx + w, ky + 82, 12, p.focus_fill);
+            // OK keeps its Accent under the focus (as a Primary button: its OnAccent label stays readable in either theme)
+            if (enabled && FocusedIn(id, kKeys))
+                FocusRing(kx, ky, kx + w, ky + 82, 12, key.kind == KbKeyDef::Accept ? p.accent : p.focus_fill);
             const float cy = ky + 41;
             char shortcut = 0;
             switch (key.kind) {
@@ -2544,7 +2546,8 @@ void DrawKeypad(const OverlayView &v) {
             const float a = enabled ? 1 : 0.3f;
             const std::string id = "kp:" + std::to_string(r) + ":" + std::to_string(c);
             RectFill(kx, ky, kx + side, ky + kh, ok ? p.accent : p.surface, 14, a);
-            if (enabled && FocusedIn(id, kKeys)) FocusRing(kx, ky, kx + side, ky + kh, 14, p.focus_fill);
+            // OK keeps its Accent under the focus (as a Primary button: its OnAccent label stays readable in either theme)
+            if (enabled && FocusedIn(id, kKeys)) FocusRing(kx, ky, kx + side, ky + kh, 14, ok ? p.accent : p.focus_fill);
             const float cy = ky + kh / 2;
             char shortcut = 0;
             if (del) {
