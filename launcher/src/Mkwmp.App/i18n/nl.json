@@ -347,6 +347,7 @@
   "crash.room_host": "Online, {n} spelers in de kamer (jij was de host)",
   "crash.earlier_one": "En 1 eerdere crash die nog niet is gerapporteerd",
   "crash.earlier_many": "En {n} eerdere crashes die nog niet zijn gerapporteerd",
+  "crash.out_of_memory": "Windows had geen geheugen meer: daardoor stopte het spel. Zet het wisselbestand aan (Instellingen › Systeem › Info › Geavanceerde systeeminstellingen › Prestaties › Instellingen › Geavanceerd › Virtueel geheugen: laat Windows het beheren), of sluit andere programma's voordat je speelt.",
   "crash.body": "Rapporteren slaat de logs op als zip op je bureaublad en opent een GitHub-issue. De launcher zelf verstuurt niets.",
   "crash.body_dump": "Rapporteren slaat de crashgegevens en de logs op als zip op je bureaublad (zonder PIN of ticket) en opent een GitHub-issue. De launcher zelf verstuurt niets.",
   "crash.report": "Rapporteren",

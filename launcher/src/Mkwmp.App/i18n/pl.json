@@ -347,6 +347,7 @@
   "crash.room_host": "Online, graczy w pokoju: {n} (jako host)",
   "crash.earlier_one": "Oraz 1 wcześniejsza, jeszcze niezgłoszona awaria",
   "crash.earlier_many": "Oraz wcześniejsze, jeszcze niezgłoszone awarie: {n}",
+  "crash.out_of_memory": "W systemie Windows zabrakło pamięci: to zamknęło grę. Włącz plik stronicowania (Ustawienia › System › Informacje › Zaawansowane ustawienia systemu › Wydajność › Ustawienia › Zaawansowane › Pamięć wirtualna: niech zarządza nią Windows) albo zamknij inne programy przed grą.",
   "crash.body": "„Zgłoś” zapisuje logi jako plik zip na pulpicie i otwiera zgłoszenie w serwisie GitHub. Sam launcher niczego nie wysyła.",
   "crash.body_dump": "„Zgłoś” zapisuje szczegóły awarii i logi jako plik zip na pulpicie (bez PIN-u i biletu) i otwiera zgłoszenie w serwisie GitHub. Sam launcher niczego nie wysyła.",
   "crash.report": "Zgłoś",

@@ -24,7 +24,8 @@ public sealed record BugReport(bool Crash, string Title, string Url, string Text
 /// <param name="Host">This player was the mesh host; null when not known.</param>
 /// <param name="HasDump">A minidump goes into the report.</param>
 /// <param name="Earlier">Other crashes not answered yet (answered together with this one).</param>
-public sealed record CrashView(string Id, string What, DateTimeOffset Time, int? Players, bool? Host, bool HasRecord, bool HasDump, int Earlier);
+/// <param name="OutOfMemory">mkw-recomp's log says Windows ran out of memory (<see cref="Diagnostics.OutOfMemory"/>): the screen says what to change.</param>
+public sealed record CrashView(string Id, string What, DateTimeOffset Time, int? Players, bool? Host, bool HasRecord, bool HasDump, int Earlier, bool OutOfMemory = false);
 
 /// <summary>Builds <see cref="BugReport"/>s: the texts are pure (tested as such), the zip is <see cref="SupportBundle"/>'s with the crash files added.</summary>
 public static class BugReportBuilder

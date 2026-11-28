@@ -347,6 +347,7 @@
   "crash.room_host": "Çevrimiçi, odada {n} oyuncu (oda sahibi sendin)",
   "crash.earlier_one": "Ve henüz raporlanmamış 1 önceki çökme",
   "crash.earlier_many": "Ve henüz raporlanmamış {n} önceki çökme",
+  "crash.out_of_memory": "Windows'un belleği tükendi: oyunu kapatan buydu. Disk belleği dosyasını açın (Ayarlar › Sistem › Hakkında › Gelişmiş sistem ayarları › Performans › Ayarlar › Gelişmiş › Sanal bellek: Windows yönetsin) ya da oynamadan önce diğer programları kapatın.",
   "crash.body": "Raporla, günlükleri zip olarak Masaüstüne kaydeder ve bir GitHub sorun kaydı açar. Başlatıcının kendisi hiçbir şey göndermez.",
   "crash.body_dump": "Raporla, çökme ayrıntılarını ve günlükleri zip olarak Masaüstüne kaydeder (PIN veya bilet olmadan) ve bir GitHub sorun kaydı açar. Başlatıcının kendisi hiçbir şey göndermez.",
   "crash.report": "Raporla",

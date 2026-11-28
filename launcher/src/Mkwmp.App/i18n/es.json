@@ -347,6 +347,7 @@
   "crash.room_host": "En línea, {n} jugadores en la sala (tú eras el anfitrión)",
   "crash.earlier_one": "Y 1 fallo anterior aún sin informar",
   "crash.earlier_many": "Y {n} fallos anteriores aún sin informar",
+  "crash.out_of_memory": "Windows se quedó sin memoria: eso es lo que cerró el juego. Activa el archivo de paginación (Configuración › Sistema › Información › Configuración avanzada del sistema › Rendimiento › Configuración › Opciones avanzadas › Memoria virtual: deja que Windows la administre), o cierra otros programas antes de jugar.",
   "crash.body": "Informar guarda los registros en un zip en tu Escritorio y abre una incidencia en GitHub. El launcher en sí no envía nada.",
   "crash.body_dump": "Informar guarda los detalles del fallo y los registros en un zip en tu Escritorio (sin PIN ni ticket) y abre una incidencia en GitHub. El launcher en sí no envía nada.",
   "crash.report": "Informar",

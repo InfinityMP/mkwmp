@@ -347,6 +347,7 @@
   "crash.room_host": "Online, {n} giocatori nella stanza (l'host eri tu)",
   "crash.earlier_one": "E 1 crash precedente non ancora segnalato",
   "crash.earlier_many": "E {n} crash precedenti non ancora segnalati",
+  "crash.out_of_memory": "Windows ha esaurito la memoria: è questo che ha chiuso il gioco. Attiva il file di paging (Impostazioni › Sistema › Informazioni › Impostazioni di sistema avanzate › Prestazioni › Impostazioni › Avanzate › Memoria virtuale: lascia che sia Windows a gestirla), oppure chiudi gli altri programmi prima di giocare.",
   "crash.body": "«Segnala» salva i log in uno zip sul Desktop e apre una issue su GitHub. Il launcher, da solo, non invia nulla.",
   "crash.body_dump": "«Segnala» salva i dettagli del crash e i log in uno zip sul Desktop (senza PIN né ticket) e apre una issue su GitHub. Il launcher, da solo, non invia nulla.",
   "crash.report": "Segnala",

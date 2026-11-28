@@ -66,7 +66,9 @@ public sealed partial class ShellViewModel
         {
             lines.Add(S.Format(crash.Earlier == 1 ? "crash.earlier_one" : "crash.earlier_many", ("n", crash.Earlier.ToString(culture))));
         }
-        return string.Join("\n", lines) + "\n\n" + S[crash.HasDump ? "crash.body_dump" : "crash.body"];
+        // mkw-recomp's log says Windows ran out of memory: what to change comes before the report (#21)
+        var memory = crash.OutOfMemory ? "\n\n" + S["crash.out_of_memory"] : "";
+        return string.Join("\n", lines) + memory + "\n\n" + S[crash.HasDump ? "crash.body_dump" : "crash.body"];
     }
 
     /// <summary>"Found a bug?": the same report, without a crash.</summary>

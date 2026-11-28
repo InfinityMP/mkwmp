@@ -347,6 +347,7 @@
   "crash.room_host": "線上，房間內有 {n} 位玩家（你是房主）",
   "crash.earlier_one": "另有 1 次較早的當機尚未回報",
   "crash.earlier_many": "另有 {n} 次較早的當機尚未回報",
+  "crash.out_of_memory": "Windows 記憶體不足，這就是遊戲停止的原因。請開啟分頁檔（設定 › 系統 › 關於 › 進階系統設定 › 效能 › 設定 › 進階 › 虛擬記憶體：讓 Windows 自動管理），或在遊戲前關閉其他程式。",
   "crash.body": "「回報」會把記錄檔存成 zip 放在桌面，並開啟一個 GitHub issue。啟動器本身不會傳送任何內容。",
   "crash.body_dump": "「回報」會把當機詳細資料和記錄檔存成 zip 放在桌面（不含 PIN 或票證），並開啟一個 GitHub issue。啟動器本身不會傳送任何內容。",
   "crash.report": "回報",

@@ -360,6 +360,7 @@
   "crash.room_host": "Online, {n} players in the room (you were the host)",
   "crash.earlier_one": "And 1 earlier crash not reported yet",
   "crash.earlier_many": "And {n} earlier crashes not reported yet",
+  "crash.out_of_memory": "Windows ran out of memory: that is what stopped the game. Turn on the page file (Settings › System › About › Advanced system settings › Performance › Settings › Advanced › Virtual memory: let Windows manage it), or close other programs before you play.",
   "crash.body": "Report saves the logs as a zip on your Desktop and opens a GitHub issue. The launcher itself sends nothing.",
   "crash.body_dump": "Report saves the crash details and the logs as a zip on your Desktop (no PIN or ticket) and opens a GitHub issue. The launcher itself sends nothing.",
   "crash.report": "Report",

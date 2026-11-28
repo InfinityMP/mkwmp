@@ -347,6 +347,7 @@
   "crash.room_host": "Online, {n} Spieler im Raum (du warst der Host)",
   "crash.earlier_one": "Und 1 früherer Absturz, der noch nicht gemeldet wurde",
   "crash.earlier_many": "Und {n} frühere Abstürze, die noch nicht gemeldet wurden",
+  "crash.out_of_memory": "Windows hatte keinen Speicher mehr frei: Das hat das Spiel beendet. Schalte die Auslagerungsdatei ein (Einstellungen › System › Info › Erweiterte Systemeinstellungen › Leistung › Einstellungen › Erweitert › Virtueller Arbeitsspeicher: von Windows verwalten lassen) oder schließe andere Programme, bevor du spielst.",
   "crash.body": "Melden speichert die Logs als Zip-Datei auf deinem Desktop und öffnet ein GitHub-Issue. Der Launcher selbst sendet nichts.",
   "crash.body_dump": "Melden speichert die Absturzdetails und die Logs als Zip-Datei auf deinem Desktop (ohne PIN oder Ticket) und öffnet ein GitHub-Issue. Der Launcher selbst sendet nichts.",
   "crash.report": "Melden",

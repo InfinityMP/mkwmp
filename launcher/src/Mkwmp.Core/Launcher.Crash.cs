@@ -41,13 +41,6 @@ public sealed partial class Launcher
         }
     }
 
-    /// <summary>The folder the game process writes its crash records in: mkw.exe's.</summary>
-    private string? CrashFolder()
-    {
-        var s = Settings;
-        return GameFinder.Detect(_targets.Get(s.Target), s.Game)?.Root;
-    }
-
     /// <summary>The game is being started (or waited for): what it leaves from now on is this session's.</summary>
     internal void GameStarting() => _gameStarted = _clock.GetUtcNow();
 
@@ -79,15 +72,18 @@ public sealed partial class Launcher
     internal void RefreshCrashes()
     {
         IReadOnlyList<CrashIncident> pending;
+        GameInstall? install = null;
         try
         {
-            pending = CrashStore.Pending(CrashFolder());
+            var s = Settings;
+            install = GameFinder.Detect(_targets.Get(s.Target), s.Game);
+            pending = CrashStore.Pending(install?.Root);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             pending = [];
         }
-        CrashView? view = pending.Count == 0 ? null : View(pending[0], pending.Count - 1);
+        CrashView? view = pending.Count == 0 ? null : View(pending[0], pending.Count - 1, install);
         bool changed;
         lock (_crashGate)
         {
@@ -100,8 +96,9 @@ public sealed partial class Launcher
         }
     }
 
-    private static CrashView View(CrashIncident crash, int earlier) =>
-        new(crash.Id, crash.What, crash.Time, crash.Record?.Players, crash.Record?.Host, crash.Record is not null, crash.Dump is not null, earlier);
+    private static CrashView View(CrashIncident crash, int earlier, GameInstall? install) =>
+        new(crash.Id, crash.What, crash.Time, crash.Record?.Players, crash.Record?.Host, crash.Record is not null, crash.Dump is not null, earlier,
+            install is not null && OutOfMemory.Detected([Mkwmp.Core.Targets.MkwRecomp.Recomp.DataDir(install.Root), install.DataRoot, install.Root], crash.Time));
 
     public Task DismissCrashAsync(string id) => Task.Run(() =>
     {

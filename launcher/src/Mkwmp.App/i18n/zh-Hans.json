@@ -347,6 +347,7 @@
   "crash.room_host": "联机中，房间内有 {n} 名玩家（你是房主）",
   "crash.earlier_one": "另有 1 次更早的崩溃尚未报告",
   "crash.earlier_many": "另有 {n} 次更早的崩溃尚未报告",
+  "crash.out_of_memory": "Windows 内存不足，这就是游戏停止的原因。请开启分页文件（设置 › 系统 › 系统信息 › 高级系统设置 › 性能 › 设置 › 高级 › 虚拟内存：让 Windows 自动管理），或在游戏前关闭其他程序。",
   "crash.body": "“报告”会把日志保存为 zip 放到桌面，并打开一个 GitHub issue。启动器本身不会发送任何内容。",
   "crash.body_dump": "“报告”会把崩溃详情和日志保存为 zip 放到桌面（不含 PIN 和票据），并打开一个 GitHub issue。启动器本身不会发送任何内容。",
   "crash.report": "报告",

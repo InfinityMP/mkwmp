@@ -347,6 +347,7 @@
   "crash.room_host": "Online, {n} jogadores na sala (eras o anfitrião)",
   "crash.earlier_one": "E mais 1 falha anterior ainda não comunicada",
   "crash.earlier_many": "E mais {n} falhas anteriores ainda não comunicadas",
+  "crash.out_of_memory": "O Windows ficou sem memória: foi isso que fechou o jogo. Ativa o ficheiro de paginação (Definições › Sistema › Acerca de › Definições avançadas do sistema › Desempenho › Definições › Avançadas › Memória virtual: deixa o Windows gerir), ou fecha outros programas antes de jogar.",
   "crash.body": "Comunicar guarda os registos num zip no Ambiente de trabalho e abre uma issue no GitHub. O launcher em si não envia nada.",
   "crash.body_dump": "Comunicar guarda os detalhes da falha e os registos num zip no Ambiente de trabalho (sem PIN nem ticket) e abre uma issue no GitHub. O launcher em si não envia nada.",
   "crash.report": "Comunicar",

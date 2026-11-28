@@ -347,6 +347,7 @@
   "crash.room_host": "En ligne, {n} joueurs dans le salon (tu étais l'hôte)",
   "crash.earlier_one": "Et 1 plantage plus ancien pas encore signalé",
   "crash.earlier_many": "Et {n} plantages plus anciens pas encore signalés",
+  "crash.out_of_memory": "Windows a manqué de mémoire : c'est ce qui a arrêté le jeu. Active le fichier d'échange (Paramètres › Système › Informations système › Paramètres avancés du système › Performances › Paramètres › Avancé › Mémoire virtuelle : laisse Windows la gérer), ou ferme d'autres programmes avant de jouer.",
   "crash.body": "Signaler enregistre les journaux dans un zip sur ton Bureau et ouvre une issue GitHub. Le launcher lui-même n'envoie rien.",
   "crash.body_dump": "Signaler enregistre les détails du plantage et les journaux dans un zip sur ton Bureau (sans PIN ni ticket) et ouvre une issue GitHub. Le launcher lui-même n'envoie rien.",
   "crash.report": "Signaler",

@@ -360,6 +360,7 @@
   "crash.room_host": "Online, {n} jogadores na sala (você era o host)",
   "crash.earlier_one": "E mais 1 travamento anterior ainda não relatado",
   "crash.earlier_many": "E mais {n} travamentos anteriores ainda não relatados",
+  "crash.out_of_memory": "O Windows ficou sem memória: foi isso que fechou o jogo. Ative o arquivo de paginação (Configurações › Sistema › Sobre › Configurações avançadas do sistema › Desempenho › Configurações › Avançado › Memória virtual: deixe o Windows gerenciar), ou feche outros programas antes de jogar.",
   "crash.body": "Relatar salva os logs em um zip na Área de Trabalho e abre uma issue no GitHub. O launcher em si não envia nada.",
   "crash.body_dump": "Relatar salva os detalhes do travamento e os logs em um zip na Área de Trabalho (sem PIN nem ticket) e abre uma issue no GitHub. O launcher em si não envia nada.",
   "crash.report": "Relatar",

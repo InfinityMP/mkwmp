@@ -315,4 +315,47 @@ public class CrashReportTests
         Assert.Null(l.PendingCrash);
         Assert.Empty(new CrashIncidentStore(Path.Combine(root, "launcher")).Pending(game));
     }
+
+    // mkw-recomp's last lines when Windows ran out of memory (issue #21's four runs), and lines that only look alike
+    [Theory]
+    [InlineData("FATAL: memory: commit heap 0x143200000+0x200000 failed (the system is out of memory: turn on the Windows page file or close other programs)\n[host] FATAL: memory: process 7911 MiB resident", true)]
+    [InlineData("FATAL: nvn: out of memory (queue order stream, 1078952 bytes)", true)]
+    [InlineData("[host] FATAL: nvn: command recording buffer of 1048576 bytes: the system is out of memory (turn on the Windows page file or close other programs)", true)]
+    [InlineData("[host] vk: heap 0 limited to 10927 MiB\n[host] FATAL: ACCESS_VIOLATION at host 0x1234 (mkw+0x55)", false)]
+    [InlineData("[host] mem: retried an allocation: out of memory for a moment", false)]
+    public void Out_of_memory_is_read_from_the_runtimes_fatal_line(string log, bool expected) =>
+        Assert.Equal(expected, OutOfMemory.InText(log));
+
+    [Fact]
+    public async Task The_crash_screen_says_windows_ran_out_of_memory()
+    {
+        var root = Rig.NewFolder("crash-oom");
+        var game = Path.Combine(root, "game");
+        Directory.CreateDirectory(Path.Combine(game, "logs"));
+        File.WriteAllBytes(Path.Combine(game, "mkw.exe"), Rig.TestExe);
+        var path = Path.Combine(root, "client.toml");
+        new ClientConfig { Settings = new LauncherSettings { Name = "Ana", Game = game, AutoUpdate = false } }.Save(path);
+        var target = new MkwRecompTarget("1.4.0") { RunningOverride = () => false };
+        await using var launcher = new Launcher(path, Path.Combine(root, "launcher"), new LauncherOptions
+        {
+            Version = "1.4.0", BindLocalApi = false, BackgroundLoops = false, NoUpdate = true, Headless = true, Targets = [target], UpdateApi = "http://github.test", DesktopFolder = root,
+        }, new FakeSeatServer());
+
+        // a crash with a log that ends well: not memory
+        var log = Path.Combine(game, "logs", "mkw.log");
+        File.WriteAllText(log, "[host] game: speed 0.98x over 5.0 s\n");
+        launcher.GameStarting();
+        launcher.GameEnded(target.Detect(game)!, 71);
+        Assert.False(launcher.PendingCrash!.OutOfMemory);
+        await launcher.DismissCrashAsync(launcher.PendingCrash.Id);
+
+        // the next one ran out of memory
+        File.WriteAllText(log, "[host] game: speed 0.98x\nFATAL: memory: commit heap 0x1cac00000+0x200000 failed (the system is out of memory: turn on the Windows page file or close other programs)\n");
+        launcher.GameEnded(target.Detect(game)!, 3); // another code: a record-less crash's id is its second and its code
+        Assert.True(launcher.PendingCrash!.OutOfMemory);
+
+        // an old log is not this crash's
+        File.SetLastWriteTimeUtc(log, DateTime.UtcNow.AddHours(-3));
+        Assert.False(OutOfMemory.Detected([game], DateTimeOffset.UtcNow));
+    }
 }
