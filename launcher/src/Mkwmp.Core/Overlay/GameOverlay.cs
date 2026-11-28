@@ -345,6 +345,7 @@ public sealed class GameOverlay
                 close = T("common.close"),
                 cancel = T("common.cancel"),
                 select = T("picker.hint.select"),
+                gameSettings = T("settings.gs.heading"), // the list's heading over the game's own settings (the runtime's tabs)
             },
             entries = new[]
             {

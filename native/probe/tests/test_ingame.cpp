@@ -419,7 +419,7 @@ static void TestModel() {
     CHECK(v.seq == 1 && v.start == "lobby" && v.shortcut == "guide_or_select_start" && v.clock == "10:21 PM");
     CHECK(v.entries.size() == 2 && v.entries[0].key == "game" && v.entries[1].key == "lobby" && v.entries[1].icon == "friends");
     CHECK(v.palette.background == 0xFFEBEBEB && v.palette.accent_soft == 0x1F1E64E6 && v.palette.dim == 0x73000000);
-    CHECK(v.text.title == "MKWMP" && v.text.back_to_game == "Back to the Game");
+    CHECK(v.text.title == "MKWMP" && v.text.back_to_game == "Back to the Game" && v.text.game_settings == "Game Settings");
     CHECK(v.game.name == "MKW" && v.game.quit.present && v.game.quit.title == "Quit MKW?");
     CHECK(v.lobby.in_lobby && v.lobby.network == "mkwmp" && v.lobby.players.size() == 6);
     CHECK(v.lobby.players[0].you && !v.lobby.players[0].can_report && v.lobby.players[0].disc == 0xFFC23B6B);
@@ -704,7 +704,12 @@ static void TestPage(const std::string &toasts, const std::string &view) {
     CHECK(g_out.vertices > 2000 && !g_out.bad_texture && !g_out.bad_index); // (the game's picture, texture 777, is one of the commands)
     CHECK(NEAR(g_out.min_x, 0, 1.5) && NEAR(g_out.min_y, 0, 1.5) && NEAR(g_out.max_x, 1920, 1.5) && NEAR(g_out.max_y, 1080, 1.5));
     // the pad: down the rows, A on another player opens them (the launcher's modal)
-    Press(MKW_PAD_A); // your own row: nothing to do to yourself
+    Press(MKW_PAD_A); // your own row opens too (the launcher's Current Lobby): your Player ID and names, no actions
+    {
+        float sx = 0, sy = 0;
+        CHECK(State("modal") == "Alex" && State("focus") == "modal.bottom" && !StopAt("modal.action:0", sx, sy));
+    }
+    Press(MKW_PAD_B);
     CHECK(State("modal") == "" && State("focus") == "lobby.row:p1");
     Press(MKW_PAD_DOWN);
     CHECK(State("focus") == "lobby.row:p2");
@@ -1003,7 +1008,7 @@ static void TestSettings(const std::string &toasts, const std::string &view) {
     CHECK(State("focus") == "row:3:BIND_JUMP#1");
     Press(MKW_PAD_X);
     CHECK(LastSet() == "3 BIND_JUMP=clear:1");
-    // Advanced (after a separator, under a heading): Reset all asks first (the launcher's modal), then the runtime resets
+    // Advanced (the last of the "Game Settings" group): Reset all asks first (the launcher's modal), then the runtime resets
     // without its own popup; its "press" is never sent
     Press(MKW_PAD_B), Press(MKW_PAD_DOWN), Press(MKW_PAD_DOWN);
     CHECK(State("entry") == "set:5");

@@ -101,6 +101,13 @@ struct ModalAction {
     Kind kind = Kind::Outline;
     bool enabled = true;
     std::function<void()> run;
+    std::string caption; // under the button (Text.Caption): what it does, or why it is greyed
+};
+// A paragraph of the body: the body's own look (27, line height 40, TextMuted) unless it says otherwise.
+struct ModalPara {
+    enum Tone : uint8_t { Muted, Plain, Warning }; // Brush.TextMuted, Brush.Text, Brush.Warn in SemiBold
+    std::string text;
+    Tone tone = Muted;
 };
 struct ModalChoice { // a line of the ChoiceList (Views/Settings/ChoiceList.xaml)
     std::string label, caption;
@@ -110,6 +117,7 @@ struct ModalChoice { // a line of the ChoiceList (Views/Settings/ChoiceList.xaml
 struct Modal {
     bool open = false;
     std::string title, body;
+    std::vector<ModalPara> paras;     // the body in paragraphs of their own colour (after `body`)
     std::vector<ModalChoice> choices; // the content: a selection (ChoiceList)
     std::vector<ModalAction> actions;
     std::string bottom;
@@ -747,6 +755,7 @@ void ShowModal(Modal m, const std::string &focus) {
     g_ui.focus = focus;
     g_ui.focus_at = now;
     g_ui.scroll.erase("modal");
+    g_ui.scroll.erase("modal.body");
 }
 
 // ConfirmAsync's modal: the question, the yes and the no (the bottom, focused first).
@@ -755,7 +764,7 @@ void Ask(const std::string &title, const std::string &body, const std::string &y
     Modal m;
     m.title = title;
     m.body = body;
-    m.actions.push_back({yes, kind, true, [on_yes] { CloseModal(); on_yes(); }});
+    m.actions.push_back({yes, kind, true, [on_yes] { CloseModal(); on_yes(); }, ""});
     m.bottom = no;
     m.on_bottom = [] { CloseModal(); };
     ShowModal(std::move(m), "modal.bottom");
@@ -983,7 +992,8 @@ void ProcessInputs() {
 }
 
 // ---------------------------------------------------------------- the header, the list, the hint bar
-// The header (c:PageHeader): Icon.Settings and the title; its rule.
+// The header (c:PageHeader): Icon.Settings and the title; its rule. Nothing at its right: the launcher's Settings page has
+// no header content there (the view's clock is Infinity's, unused).
 void DrawHeader(const OverlayView &v) {
     const OverlayPalette &p = g_p.pal;
     Icon("settings", 120, 68 - 25, 50, p.text, 1.8f);
@@ -997,8 +1007,7 @@ struct NavItem {
     bool separator = false, locked = false, soon = false;
 };
 
-// The launcher's entries, then (plugin API 6) the runtime's settings tabs after a separator, Advanced after another one under
-// a group heading.
+// The launcher's entries, then (plugin API 6) the runtime's settings tabs under the "Game Settings" group heading.
 std::vector<NavItem> NavItems(const OverlayView &v) {
     std::vector<NavItem> items;
     for (const OverlayEntry &e : v.entries) items.push_back({e.key, e.title, e.icon, "", e.separator, e.locked, e.soon});
@@ -1010,15 +1019,17 @@ std::vector<NavItem> NavItems(const OverlayView &v) {
     // The last tab, Hacks (Turbo, unlocking everything, the same randomness every time...), is left out on purpose: this page
     // is the one F1 opens in online lobbies and races too, where a hack is cheating. The simplest rule that cannot fail open:
     // never shown here (with menu_redirect the runtime's own menu only opens while this page cannot).
+    // As the launcher's own game settings (SettingsViewModel.SyncGameCategories): one group under the "Game Settings" heading
+    // (no rule before it), each tab with the icon of the launcher's category of the same name (RecompSettings.cs: Screen
+    // Fullscreen, Graphics Star, Sound Volume, Controls Gamepad, General Globe, Advanced Settings).
     const int shown = n >= 3 ? n - 1 : n, advanced = n >= 3 ? n - 2 : -1;
-    static const char *const icons[] = {"monitor", "card", "volume", "gamepad", "settings"};
+    static const char *const icons[] = {"fullscreen", "star", "volume", "gamepad", "globe"};
     for (int i = 0; i < shown; ++i) {
         NavItem it;
         it.key = "set:" + std::to_string(i);
         it.title = names[i] && *names[i] ? Cut(names[i]) : "#" + std::to_string(i + 1);
-        it.icon = i == advanced ? "program" : i < static_cast<int>(std::size(icons)) ? icons[i] : "settings";
-        it.separator = i == 0 || i == advanced;
-        if (i == advanced) it.heading = v.text.advanced;
+        it.icon = i != advanced && i < static_cast<int>(std::size(icons)) ? icons[i] : "settings";
+        if (i == 0) it.heading = v.text.game_settings;
         items.push_back(std::move(it));
     }
     return items;
@@ -1184,70 +1195,67 @@ void AskReport(const ReportTexts &r, const std::string &handle, const std::strin
     AskChoice(r.what, r.caption, std::move(choices), r.no);
 }
 
-// A player of the lobby (the launcher's Current Lobby player page, as a modal): their name; the warning when they used more
-// than one name, the names, the Player ID the server gave them; Report (to the server's host) and Copy Report.
+// A player of the lobby (the launcher's Current Lobby player page, LobbyPlayerPage.xaml, as a modal): their name; the
+// warning when they used more than one name (Warn, SemiBold); the Player ID the server gave them with its caption; every
+// name under "NAMES · n"; Report (to the server's host; greyed with why) and Copy Report with its caption.
 void OpenPlayer(const OverlayView &v, const LobbyPlayer &pl) {
     const LobbyPane &l = v.lobby;
     Modal m;
     m.title = pl.name;
-    std::string body;
-    auto add = [&body](const std::string &line) {
-        if (line.empty()) return;
-        if (!body.empty()) body += "\n";
-        body += line;
-    };
-    if (pl.renamed) add(pl.renamed_body);
-    if (pl.renamed && pl.names.size() > 1) add(JoinNames(pl));
-    if (!pl.player_id.empty()) add(l.id_label + ": " + pl.player_id);
+    if (pl.renamed && !pl.renamed_body.empty()) m.paras.push_back({pl.renamed_body, ModalPara::Warning});
+    if (!pl.player_id.empty()) {
+        m.paras.push_back({l.id_label + ": " + pl.player_id, ModalPara::Plain});
+        if (!l.id_caption.empty()) m.paras.push_back({l.id_caption, ModalPara::Muted});
+    }
+    if (!pl.names.empty()) {
+        m.paras.push_back({FormatCount(l.names_header, pl.names.size()), ModalPara::Plain});
+        m.paras.push_back({JoinNames(pl), ModalPara::Muted});
+    }
     const std::string handle = pl.id, name = pl.name;
     if (pl.can_report && v.report.present) {
         const ReportTexts texts = v.report;
         const bool enabled = v.report.enabled && !v.Busy("report");
-        if (!v.report.enabled) add(v.report.why);
-        m.actions.push_back({l.report, Kind::Outline, enabled, [texts, handle, name] { AskReport(texts, handle, name); }});
+        m.actions.push_back({l.report, Kind::Outline, enabled, [texts, handle, name] { AskReport(texts, handle, name); },
+                             v.report.enabled ? std::string() : v.report.why});
     }
     if (pl.can_copy_report)
         m.actions.push_back({l.copy_report, Kind::Outline, !v.Busy("copyReport"), [handle] {
                                  CloseModal();
                                  Act("copyReport", Args({Str("id", handle)}));
-                             }});
-    m.body = body;
+                             }, l.copy_report_caption});
     m.bottom = l.no;
     m.on_bottom = [] { CloseModal(); };
     ShowModal(std::move(m), "modal.bottom");
 }
 
-// One player of the lobby: a SettingsRow (104 high, its rule, hover and ring) with the Current Lobby page's content: the
+// One player of the lobby, as a row of the launcher's Current Lobby (LobbyPage.xaml): a CardButton (transparent, padding
+// 16,12, margin 0,2: 96 high, 100 apart, no rule between them, no hover; its ring r16 over 4 more each side) with the
 // avatar (72), the name (30) and every name used under it when there is more than one (22, muted); at the right the warning
-// mark with its label on a renamed one, the "You" pill on the player's own row, the chevron where A opens the player.
+// mark with its label on a renamed one, the "You" pill on the player's own row, and on every row the chevron (A opens the
+// player). Its height.
 float DrawPlayerRow(const OverlayView &v, const LobbyPlayer &pl, float x0, float y, float x1) {
     const OverlayPalette &p = g_p.pal;
     const LobbyPane &l = v.lobby;
     const std::string id = "lobby.row:" + pl.id;
-    const bool focused = Focused(id);
-    const float h = 104, cy = y + h / 2;
-    RectFill(x0, y + h - 1.5f + (focused ? 11 : 0), x1, y + h + (focused ? 11 : 0), p.rule);
-    HoverFill(id, x0 - 10, y + 2, x1 + 10, y + h - 2, 12);
-    if (focused) FocusRing(x0 - 10, y - 3, x1 + 10, y + h + 3, 12, p.focus_fill);
-    Avatar(x0 + 20 + 36, cy, 72, pl.initials, pl.disc);
-    float right = x1 - 20;
-    if (!pl.you) { // A opens this player
-        Icon("chevronRight", right - 30, cy - 15, 30, p.text_muted);
-        right -= 30 + 18;
-    }
-    if (pl.you) { // the Pill (AccentSoft, 42 high, padding 18) with "You", 22 SemiBold Accent
+    const float top = y + 2, h = 96, cy = top + h / 2;
+    if (Focused(id)) FocusRing(x0 - 4, top - 4, x1 + 4, top + h + 4, 16, p.focus_fill);
+    Avatar(x0 + 16 + 36, cy, 72, pl.initials, pl.disc);
+    float right = x1 - 16;
+    Icon("chevronRight", right - 30, cy - 15, 30, p.text_muted); // margin-left 18
+    right -= 30 + 18;
+    if (pl.you) { // the Pill (AccentSoft, 42 high, padding 18, margin-left 12) with "You", 22 SemiBold Accent
         const float w = TextW(Weight::SemiBold, 22, l.you) + 36;
         RectFill(right - w, cy - 21, right, cy + 21, p.accent_soft, 21);
         Text(Weight::SemiBold, 22, right - w + 18, cy - 22 * kLine / 2, p.accent, l.you);
         right -= w + 12;
     }
-    if (pl.renamed && !pl.renamed_label.empty()) {
+    if (pl.renamed && !pl.renamed_label.empty()) { // margin-left 12
         const float lw = TextW(Weight::SemiBold, 25, pl.renamed_label);
         Text(Weight::SemiBold, 25, right - lw, cy - 25 * kLine / 2, p.warn, pl.renamed_label);
         Icon("warning", right - lw - 10 - 30, cy - 15, 30, p.warn, 2.2f);
         right -= lw + 10 + 30 + 12;
     }
-    const float tx = x0 + 20 + 72 + 20, max = std::max(10.0f, right - 12 - tx);
+    const float tx = x0 + 16 + 72 + 20, max = std::max(10.0f, right - 12 - tx);
     const std::string names = pl.renamed ? JoinNames(pl) : std::string();
     if (names.empty()) {
         TextFit(Weight::Regular, 30, tx, cy - 30 * kLine / 2, p.text, pl.name, max);
@@ -1257,12 +1265,8 @@ float DrawPlayerRow(const OverlayView &v, const LobbyPlayer &pl, float x0, float
         TextFit(Weight::Regular, 22, tx, ty + 30 * kLine, p.text_muted, names, max);
     }
     const LobbyPlayer copy = pl;
-    const bool you = pl.you;
-    AddStop(id, x0, y, x1, y + h, kPane, [&v, copy, you] {
-        if (you) return; // nothing to do to yourself here
-        OpenPlayer(v, copy);
-    });
-    return h;
+    AddStop(id, x0, top, x1, top + h, kPane, [&v, copy] { OpenPlayer(v, copy); }); // yourself too: your ID and names
+    return h + 4;
 }
 
 void DrawLobby(const OverlayView &v, float dt) {
@@ -1373,15 +1377,29 @@ float SliderRow(const OverlayView &v, int tab, const SetRow &r, const std::strin
 // A binding's row (the runtime's remapping rows): the label, then its three cells (key 1, key 2, the controller), each a
 // stop of its own drawn as the launcher's text box (Surface, the Outline 2.5, r12); A captures the next key or button
 // for it, X clears it. The cell being captured is outlined in Accent.
+constexpr float kBindCell = 230, kBindGap = 14;
+float BindCellX(float x1, int i) { return x1 - 20 - 3 * kBindCell - 2 * kBindGap + static_cast<float>(i) * (kBindCell + kBindGap); }
+
+// The binding rows' column titles (the runtime's INFO row "##bind_header", its cells 0..2: Key 1, Key 2, Controller): each
+// centred over its column, as the game settings' group heading (25 SemiBold muted), margin 20 above, 6 below. Its height.
+float BindHeader(const SetRow &r, float y, float x1) {
+    y += 20;
+    for (int i = 0; i < 3; ++i) {
+        const float cx0 = BindCellX(x1, i), tw = std::min(kBindCell, TextW(Weight::SemiBold, 25, r.cells[i]));
+        TextFit(Weight::SemiBold, 25, cx0 + (kBindCell - tw) / 2, y, g_p.pal.text_muted, r.cells[i], kBindCell);
+    }
+    return 20 + 25 * kLine + 6;
+}
+
 float BindRow(const OverlayView &v, int tab, const SetRow &r, const std::string &sid, float x0, float y, float x1) {
     const OverlayPalette &p = g_p.pal;
-    const float h0 = 104, cy = y + h0 / 2, cw = 230, gap = 14, ch = 72;
+    const float h0 = 104, cy = y + h0 / 2, cw = kBindCell, ch = 72;
     RectFill(x0, y + h0 - 1.5f, x1, y + h0, p.rule);
-    const float cells_x0 = x1 - 20 - 3 * cw - 2 * gap;
+    const float cells_x0 = BindCellX(x1, 0);
     bool any_focus = false;
     for (int i = 0; i < 3; ++i) {
         const std::string cid = sid + "#" + std::to_string(i);
-        const float cx0 = cells_x0 + static_cast<float>(i) * (cw + gap), cx1 = cx0 + cw;
+        const float cx0 = BindCellX(x1, i), cx1 = cx0 + cw;
         const bool on = r.cell_enabled[i] && !r.Off();
         const bool focused = Focused(cid), capturing = r.Has(MKW_SETF_CAPTURE) && r.capture_cell == i;
         any_focus |= focused;
@@ -1507,6 +1525,10 @@ void DrawSettings(const OverlayView &v, int tab, float dt) {
             break;
         }
         case MKW_SET_INFO: {
+            if (r.id == "##bind_header") { // not a row: the titles of the binding rows' columns
+                y += BindHeader(r, y, x1);
+                break;
+            }
             RowSpec spec;
             spec.id = sid, spec.label = r.label, spec.value = r.value_text, spec.kind = RowKind::Value, spec.stop = false;
             spec.enabled = !off_row;
@@ -1523,8 +1545,9 @@ void DrawSettings(const OverlayView &v, int tab, float dt) {
 
 // ---------------------------------------------------------------- the modal (c:ModalHost)
 // The Dim backdrop (fading in 140 ms), the card 1080 wide (Modal fill, r14; opacity in 160 ms, scaled from 0.96 in 200 ms):
-// content margin 112,88,112,56, the title (34), the body (27, line height 40, at most 330), the content (a ChoiceList:
-// scrolling past 452, padding 14,4,22,4), the actions (630 wide, margin 0,8), the Bottom button (112 high).
+// content margin 112,88,112,56, the title (34), the body (27, line height 40, scrolling past 330), the content (a ChoiceList:
+// scrolling past 452, padding 14,4,22,4), the actions (630 wide, margin 0,8), the Bottom button (112 high). A card taller
+// than the screen allows gives up room in its list and its body (both scroll) so that it stays clear of the hint bar.
 void DrawModal(float dt) {
     const OverlayPalette &p = g_p.pal;
     Modal &m = g_ui.modal;
@@ -1536,23 +1559,55 @@ void DrawModal(float dt) {
     const float w = 1080, x0 = (g_p.W - w) / 2, x1 = x0 + w;
     const float inner = w - 224;
     const auto title = Lines(Weight::Regular, 34, m.title, inner);
-    auto body = Lines(Weight::Regular, 27, m.body, inner - 20);
-    if (body.size() > 8) body.resize(8); // MaxHeight 330 (its viewer scrolls in the launcher; eight lines here)
+    // the body: its text, then its paragraphs (each in its own tone), 27 with a line height of 40, wrapped 20 short of the edge
+    struct BodyLine {
+        std::string text;
+        ModalPara::Tone tone;
+    };
+    std::vector<BodyLine> body;
+    for (auto &line : Lines(Weight::Regular, 27, m.body, inner - 20)) body.push_back({std::move(line), ModalPara::Muted});
+    for (const ModalPara &para : m.paras) {
+        const Weight wt = para.tone == ModalPara::Warning ? Weight::SemiBold : Weight::Regular;
+        for (auto &line : Lines(wt, 27, para.text, inner - 20)) body.push_back({std::move(line), para.tone});
+    }
+    const float body_full = static_cast<float>(body.size()) * 40;
+    float body_view = std::min(330.0f, body_full); // MaxHeight 330: past it the body scrolls
     float choices_h = 0;
     for (const ModalChoice &c : m.choices) choices_h += 104 + (c.caption.empty() ? 0.0f : 14 + 36 * static_cast<float>(Lines(Weight::Regular, 25, c.caption, inner - 76).size()) + 20);
-    const float choices_view = m.choices.empty() ? 0.0f : std::min(452.0f, choices_h + 8);
-    float h = 88 + static_cast<float>(title.size()) * 34 * kLine;
-    if (!body.empty()) h += 12 + static_cast<float>(body.size()) * 40;
-    if (!m.choices.empty()) h += 24 + choices_view;
-    if (!m.actions.empty()) h += 40 + static_cast<float>(m.actions.size()) * (88 + 16);
-    h += 56;
+    float choices_view = m.choices.empty() ? 0.0f : std::min(452.0f, choices_h + 8);
+    // an action's caption (Text.Caption: 25, line height 36, muted) under its button, centred on the card's content
+    std::vector<std::vector<std::string>> captions;
+    float actions_h = m.actions.empty() ? 0.0f : 40;
+    for (const ModalAction &a : m.actions) {
+        captions.push_back(Lines(Weight::Regular, 25, a.caption, inner));
+        actions_h += 88 + 16 + (captions.back().empty() ? 0.0f : 36 * static_cast<float>(captions.back().size()) + 8);
+    }
     const float bottom_h = m.bottom.empty() ? 0.0f : 112.0f;
-    const float y0 = (g_p.H - h - bottom_h) / 2;
+    const auto height = [&] {
+        float h = 88 + static_cast<float>(title.size()) * 34 * kLine;
+        if (!body.empty()) h += 12 + body_view;
+        if (!m.choices.empty()) h += 24 + choices_view;
+        return h + actions_h + 56;
+    };
+    // The card stays on the screen, clear of the hint bar: 40 from the top, 16 above the hint bar at most. Taller, the
+    // option list and the body give way (each keeps two lines first, then one); both scroll.
+    const float room = g_p.H - kHintBar - 16 - 40;
+    const auto shrink = [&](float &view, float keep) {
+        const float over = height() + bottom_h - room;
+        if (over > 0 && view > keep) view = std::max(keep, view - over);
+    };
+    shrink(choices_view, std::min(choices_view, 2 * 104.0f + 8));
+    shrink(body_view, std::min(body_view, 2 * 40.0f));
+    shrink(choices_view, std::min(choices_view, 104.0f + 8));
+    shrink(body_view, std::min(body_view, 40.0f));
+    const float h = height(), total = h + bottom_h;
+    float y0 = (g_p.H - total) / 2; // centred (ModalHost), moved up off the hint bar
+    if (y0 + total > g_p.H - kHintBar - 16) y0 = std::max(std::min(40.0f, (g_p.H - total) / 2), g_p.H - kHintBar - 16 - total);
     const int v0 = VtxMark();
     const float page_alpha = g_p.alpha;
     g_p.alpha = page_alpha * card_a;
-    RectFill(x0, y0, x1, y0 + h + bottom_h, p.modal, 14);
-    g_ui.modal_x0 = x0, g_ui.modal_y0 = y0, g_ui.modal_x1 = x1, g_ui.modal_y1 = y0 + h + bottom_h; // a tap beside it dismisses it
+    RectFill(x0, y0, x1, y0 + total, p.modal, 14);
+    g_ui.modal_x0 = x0, g_ui.modal_y0 = y0, g_ui.modal_x1 = x1, g_ui.modal_y1 = y0 + total; // a tap beside it dismisses it
     float y = y0 + 88;
     for (const auto &line : title) {
         Text(Weight::Regular, 34, x0 + 112, y, p.text, line);
@@ -1560,10 +1615,17 @@ void DrawModal(float dt) {
     }
     if (!body.empty()) {
         y += 12;
-        for (const auto &line : body) {
-            Text(Weight::Regular, 27, x0 + 112, y, p.text_muted, line);
-            y += 40;
+        Region r = BeginScroll("modal.body", y, y + body_view, x1 - 112, x0 + 112, 48);
+        float ly = y - ScrollOffset("modal.body");
+        for (const BodyLine &line : body) {
+            if (ly + 40 > y && ly < y + body_view) {
+                const bool warn = line.tone == ModalPara::Warning;
+                Text(warn ? Weight::SemiBold : Weight::Regular, 27, x0 + 112, ly, warn ? p.warn : line.tone == ModalPara::Plain ? p.text : p.text_muted, line.text);
+            }
+            ly += 40;
         }
+        EndScroll(r, body_full, dt);
+        y += body_view;
     }
     if (!m.choices.empty()) {
         y += 24;
@@ -1594,6 +1656,13 @@ void DrawModal(float dt) {
             b.area = kModal;
             Button(b, (g_p.W - 630) / 2, y + 8, m.actions[i].run);
             y += 88 + 16;
+            if (!captions[i].empty()) {
+                for (const std::string &line : captions[i]) {
+                    Text(Weight::Regular, 25, (g_p.W - TextW(Weight::Regular, 25, line)) / 2, y, p.text_muted, line);
+                    y += 36;
+                }
+                y += 8;
+            }
         }
     }
     if (!m.bottom.empty()) {
@@ -1610,7 +1679,7 @@ void DrawModal(float dt) {
         Button(b, x0, y0 + h, [run] { if (run) run(); else CloseModal(); });
     }
     g_p.alpha = page_alpha;
-    VtxScale(v0, g_p.W / 2, y0 + (h + bottom_h) / 2, scale);
+    VtxScale(v0, g_p.W / 2, y0 + total / 2, scale);
 }
 
 // ---------------------------------------------------------------- one frame

@@ -338,7 +338,9 @@ struct OverlayTexts {
     std::string title = "MKWMP", ok = "OK", back = "Back", back_to_game = "Back to the Game", close = "Close", cancel = "Cancel",
                 select = "Select";
     // the runtime's settings panes (plugin API 6): optional keys of a later launcher, English until it sends them
-    std::string after_restart = "Takes effect after a restart", reset = "Reset", clear = "Clear", advanced = "For Experts";
+    std::string after_restart = "Takes effect after a restart", reset = "Reset", clear = "Clear";
+    // the category list's heading over the runtime's tabs (the launcher's "settings.gs.heading", over its own game settings)
+    std::string game_settings = "Game Settings";
 };
 
 struct OverlayEntry {
@@ -482,7 +484,7 @@ inline bool ParseView(const char *data, size_t size, OverlayView &out) {
         v.text.after_restart = S(t, "afterRestart", d.after_restart.c_str());
         v.text.reset = S(t, "reset", d.reset.c_str());
         v.text.clear = S(t, "clear", d.clear.c_str());
-        v.text.advanced = S(t, "advancedHeading", d.advanced.c_str());
+        v.text.game_settings = S(t, "gameSettings", d.game_settings.c_str());
     }
     for (const Json &e : entries->items) {
         if (e.type != Json::Type::Object || v.entries.size() >= 12) continue;
