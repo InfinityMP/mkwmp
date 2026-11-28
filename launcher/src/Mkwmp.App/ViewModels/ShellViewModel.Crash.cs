@@ -12,9 +12,9 @@ namespace Mkwmp.App.ViewModels;
 /// crashed a modal says so with two answers, <b>Report</b> and <b>Ignore</b>; either one answers
 /// the crash for good (Core remembers its id). Report, and "Found a bug?" in Settings › Support
 /// and the Power menu, run one flow: Core builds a zip on the Desktop and the GitHub issue's link
-/// and text; the text goes to the clipboard, the link to the browser, and a last card says where
-/// the zip is and to drag it into the issue. Under Wine the browser may not open (Game Mode) or
-/// open behind the launcher, so that card always shows the address and the file.
+/// and text; the text goes to the clipboard, and a last card says where the zip is, to drag it
+/// into the issue, and opens the issue only from its Open an Issue button. Under Wine the browser
+/// may not open (Game Mode) or open behind the launcher, so that card always shows the address.
 /// </summary>
 public sealed partial class ShellViewModel
 {
@@ -90,15 +90,18 @@ public sealed partial class ShellViewModel
             progress.Close();
         }
         var copied = open && Copy(report.Text);
-        var opened = open && Links.Open(report.Url);
         if (crashId is not null)
         {
             await Launcher.DismissCrashAsync(crashId).ConfigureAwait(true); // reported: answered
         }
-        ShowReport(report, opened || !open, copied || !open);
+        ShowReport(report, copied || !open);
     }
 
-    private void ShowReport(BugReport report, bool opened, bool copied)
+    /// <summary>
+    /// The card with the zip and the address. The browser opens only from its Open an Issue button,
+    /// never by itself (the player reads the steps first); the text goes to the clipboard again then.
+    /// </summary>
+    private void ShowReport(BugReport report, bool copied)
     {
         // what to do, in order; the address is the short one (the text to paste is on the clipboard and in the zip)
         var address = BugReportBuilder.NewIssue + "?template=" + (report.Crash ? "crash.yml" : "bug_report.yml");
@@ -110,7 +113,7 @@ public sealed partial class ShellViewModel
                 ? S[report.OnDesktop ? "report.step_zip_desktop" : "report.step_zip"] + "\n"
                     + (report.OnDesktop ? System.IO.Path.GetFileName(zip) : System.IO.Path.GetDirectoryName(zip) + System.IO.Path.DirectorySeparatorChar + "\n" + System.IO.Path.GetFileName(zip))
                 : S.Format("report.step_no_zip", ("why", report.ZipProblem ?? "")),
-            S[opened ? "report.step_issue" : "report.step_issue_closed"] + "\n" + address,
+            S["report.step_issue"] + "\n" + address,
             S[copied ? "report.step_text" : "report.step_text_failed"],
         };
         var modal = new ModalViewModel
@@ -119,17 +122,18 @@ public sealed partial class ShellViewModel
             Title = S[report.Crash ? "report.ready_crash" : "report.ready_bug"],
             Body = string.Join("\n", steps.Select((step, i) => string.Create(CultureInfo.InvariantCulture, $"{i + 1}. {step}"))),
         };
-        if (report.Zip is { } file)
-        {
-            modal.Actions.Add(new ModalAction(S["settings.support.open_folder"], () => Links.ShowInFolder(file), ButtonKind.Outline, isDefault: true));
-        }
         modal.Actions.Add(new ModalAction(S["report.open_again"], () =>
         {
+            Copy(report.Text);
             if (!Links.Open(report.Url))
             {
                 ShowToast(S["settings.link_failed"], address);
             }
-        }));
+        }, ButtonKind.Primary, isDefault: true));
+        if (report.Zip is { } file)
+        {
+            modal.Actions.Add(new ModalAction(S["settings.support.open_folder"], () => Links.ShowInFolder(file)));
+        }
         modal.Bottom = new ModalAction(S["common.close"], () => CloseModal(modal));
         ShowModal(modal);
     }
