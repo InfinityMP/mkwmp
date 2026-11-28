@@ -102,6 +102,7 @@ static volatile int32_t g_online_now;   // between going online and leaving (or 
 static void hacks_leave(void) {
     if (!plat_xchg(&g_online_now, 0)) return;
     plat_xchg(&g_active, 0);
+    ac_set_online(0);
     if (seat_keepalive_pause()) mlog("hacks: seat keepalive paused (the launcher frees the seat in 90 s)");
     crumb_state("online", "0");
     voice_offline();
@@ -119,6 +120,7 @@ static void hacks_thread(void *arg) {
 static void hacks_online(void) {
     static volatile int32_t started;
     plat_xchg(&g_online_now, 1);
+    ac_set_online(1);   // the cheat checks read the karts from here on (offline races cost the game nothing)
     if (!plat_xchg(&started, 1) && !plat_thread_start(hacks_thread, NULL)) mlog("hacks: no thread to watch the settings while online");
 }
 
@@ -200,6 +202,16 @@ static int tick_monotonic(Cpu *c, int64_t *out) {
 static void ov_clock_gettime(Cpu *c) {
     int id = (int)arg_x(c, 0);
     int64_t *out = arg_p(c, 1);
+    // Not online yet (dormant): the SDK's own answer, failures included, exactly as stock mkw-recomp gives it. Its fix
+    // below only matters to gRPC, and its tick-source repair changes every SDK timed wait of the game (they block where
+    // stock returns at once), which the game must not get offline (players saw 40 FPS with the mod, 60 without).
+    if (!g_active) {
+        uint64_t original = SYM("clock_gettime");
+        if (original) {
+            ret_x(c, g_rt.call(c, original, 2, (uint64_t)(unsigned)id, (uint64_t)(uintptr_t)out));
+            return;
+        }
+    }
     if (out && sdk_clock_gettime(c, id, out)) {
         ret_x(c, 0);
         return;
@@ -250,7 +262,7 @@ static void ov_cond_timedwait(Cpu *c) {
     uint64_t original = SYM("pthread_cond_timedwait");
     uint64_t clockwait = SYM("pthread_cond_clockwait");
     // Only the verified gRPC call site converts its deadline to clock ID 0.
-    uint64_t gate = grpc_timedwait_gate();
+    uint64_t gate = g_active ? grpc_timedwait_gate() : 0;   // dormant: the SDK's own wait, as stock mkw-recomp has it
     if (!gate || c->x[30] != gate || !clockwait || !deadline ||
         deadline[1] < 0 || deadline[1] >= 1000000000) {
         ret_x(c, original ? g_rt.call(c, original, 3, cond, mutex,
@@ -322,14 +334,33 @@ static void ov_show_error_variant(Cpu *c) {
 }
 // void nnosGetThreadCoreMask(int *ideal, uint64_t *mask, const ThreadType *t):
 // application cores 0-2, ideal core 0. nnosSetThreadCoreMask: keep the default.
+// Dormant (not online yet): the SDK's own, so the runtime spreads the game's threads over its cores as on stock
+// mkw-recomp (answering "core 0" to every thread and ignoring every move could crowd the work: players saw 40 FPS
+// with the mod, 60 without). The workaround stays from going online on, where runtime 0.1.10 aborted.
 static void ov_get_thread_core_mask(Cpu *c) {
+    if (!g_active) {
+        uint64_t original = SYM("nnosGetThreadCoreMask");
+        if (original) {
+            ret_x(c, g_rt.call(c, original, 3, arg_x(c, 0), arg_x(c, 1), arg_x(c, 2)));
+            return;
+        }
+    }
     int32_t *ideal = arg_p(c, 0);
     uint64_t *mask = arg_p(c, 1);
     if (ideal) *ideal = 0;
     if (mask) *mask = 0x7;
     ret_x(c, 0);
 }
-static void ov_set_thread_core_mask(Cpu *c) { ret_x(c, 0); }
+static void ov_set_thread_core_mask(Cpu *c) {
+    if (!g_active) {
+        uint64_t original = SYM("nnosSetThreadCoreMask");
+        if (original) {
+            ret_x(c, g_rt.call(c, original, 3, arg_x(c, 0), arg_x(c, 1), arg_x(c, 2)));
+            return;
+        }
+    }
+    ret_x(c, 0);
+}
 static void ov_nifm_is_network_available(Cpu *c) { ret_x(c, 1); }
 static GuestFn stock_handler(const char *name);
 // Going online may wait this long for the launcher's friend roster: the game reads its friend
@@ -371,6 +402,7 @@ static void ov_nifm_cancel(Cpu *c) {
     voice_offline();
     roster_left();   // Previous races: the launcher closes the session's lobbies (rosterhook.h)
     plat_xchg(&g_online_now, 0);
+    ac_set_online(0);
     hacks_offline();
 }
 // In-game player name: the launcher's `name` (mkw-recomp hardcodes "Local").
@@ -893,7 +925,18 @@ static void ov_sock_shutdown(Cpu *c) {
     if (s != PLAT_NO_SOCK) plat_sock_shutdown(s);
     ret_x(c, 0);
 }
-static void ov_errno_location(Cpu *c) { ret_x(c, (uintptr_t)&g_errno); }
+// The socket overrides' errno. Dormant: the SDK's own (the game reads errno after every libc call; offline none of
+// ours ran, so it is the SDK's that holds the answer, as on stock mkw-recomp).
+static void ov_errno_location(Cpu *c) {
+    if (!g_active) {
+        uint64_t original = SYM("__errno_location");
+        if (original) {
+            ret_x(c, g_rt.call(c, original, 0));
+            return;
+        }
+    }
+    ret_x(c, (uintptr_t)&g_errno);
+}
 
 // nnsocketPoll(pollfd* fds, nfds, timeout): poll the real sockets (WSAPoll on Windows). Console pollfd = {s32 fd; s16 events; s16 revents}.
 enum { G_POLLIN = 1, G_POLLOUT = 4, G_POLLERR = 8, G_POLLHUP = 0x10, G_POLLNVAL = 0x20 };

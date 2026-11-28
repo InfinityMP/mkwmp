@@ -250,6 +250,21 @@ int main(void) {
     assert(ac_install(&A) == 1 && g_hook_count == 1);   // once
     ac_kart(0, 1);                                         // nothing to read: nothing happens
 
+    // offline (Time Trials, Grand Prix): the game's handler runs every time, nothing is read, nothing goes out, even
+    // with Lightning spam and an over-the-bound speed
+    g_speed[3] = 1.2f;
+    frames(500);
+    for (int n = 0; n < 6; n++) {
+        use_item(1, 6, 0x23e1ee3f);
+        frames(20);
+    }
+    g_speed[3] = 0.65f;
+    plat_sleep_ms(1100);
+    frames(5);
+    assert(g_handler_calls == 6 && g_body_count == 0);
+    g_handler_calls = 0;
+    ac_set_online(1);   // npln.c: the player went online
+
     // a race: this PC's kart calibrates the units; Lightning spam by p1 (a member), the CPU p2 and this PC's p0
     uint8_t *snapshot = malloc(used);
     memcpy(snapshot, arena, used);

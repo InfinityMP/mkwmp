@@ -5,7 +5,8 @@
 //   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -o scratch\test_bridge.exe `
 //       native\probe\tests\test_bridge.c native\probe\tests\stub_coff.c $s\log.c $s\breadcrumbs.c $s\config.c $s\notify.c `
 //       $s\friends.c $s\lobby_ca.c $s\nextendo.c $s\seat.c $s\voice.c $s\guesthook.c $s\gameaddrs.c $s\nxfriends.c `
-//       $s\kartrace.c $s\roster.c $s\rosterhook.c $s\launcher.c $s\uuid5.c $s\plat_win.c $s\plat_net_win.c -lws2_32
+//       $s\kartrace.c $s\roster.c $s\rosterhook.c $s\launcher.c $s\uuid5.c $s\achook.c $s\anticheat.c $s\grpchook.c `
+//       $s\grpctrace.c $s\hacks.c $s\plat_win.c $s\plat_net_win.c -lws2_32
 //   scratch\test_bridge.exe
 #undef NDEBUG
 #include <assert.h>
@@ -86,6 +87,15 @@ int main(void) {
     assert(call2(ov_clock_gettime, 999, (uintptr_t)clock) == UINT64_MAX && g_errno == G_EINVAL);
     g_rt.guest_symbol = clock_symbol;
     g_rt.call = sdk_clock;
+    // Not online yet (dormant): the SDK's own answer, its CLOCK_REALTIME failure included, as on stock mkw-recomp; no
+    // repair, no fallback (they change every timed wait of the game)
+    sdk_clock_calls = 0;
+    assert(call2(ov_clock_gettime, 0, (uintptr_t)clock) == UINT32_MAX && sdk_clock_calls == 1);
+    sdk_mono_broken = 1;
+    assert(call2(ov_clock_gettime, 1, (uintptr_t)clock) == UINT32_MAX && sdk_clock_calls == 2);
+    sdk_mono_broken = 0;
+    // online from here: the fixed clock
+    g_active = 1;
     assert(call2(ov_clock_gettime, 1, (uintptr_t)clock) == 0 && clock[0] == 123 && clock[1] == 456);
     assert(call2(ov_clock_gettime, 0, (uintptr_t)clock) == 0 && clock[0] > 1700000000);
     // Game 1.8.0: the SDK's monotonic clock fails too. No repair without a known build (main is not mapped here), so

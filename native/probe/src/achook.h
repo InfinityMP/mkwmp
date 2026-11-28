@@ -26,5 +26,8 @@ int ac_install(const struct game_addrs *a);
 int ac_active(void);
 // After a kart controller's update: x0 as the call had it (the state entry, or the controller when racing_pc).
 void ac_kart(uint64_t x0, int racing_pc);
+// npln.c: the player went online (1) or left (0). Offline the hooks only pass the calls on: no kart is read, so an
+// offline race (Time Trials, Grand Prix) costs the game nothing more than the calls themselves.
+void ac_set_online(int on);
 
 #endif
