@@ -2,6 +2,16 @@
 
 What changed in each MKWMP release, newest first. The launcher shows this file on its What's New page.
 
+## 1.6.1 — 2026-11-28
+
+- **Nextendo private rooms.** Showing a private room's code on Nextendo closed the game at once; now the code shows.
+- **Room codes on the in-game page.** When the game asks for a room code, MKWMP's page takes it: a centred number pad on MKWMP servers (their codes are digits), the launcher's keyboard with letters on Nextendo. On your controller, keyboard or mouse, in the dark and light themes.
+- **mkw-recomp 0.1.19-mkwmp.** MKWMP's build of mkw-recomp 0.1.19; the launcher updates your install in place (same game, nothing to set up again). Its new settings are in Settings: Mute (Sound), Join left and right Joy-Con (Controls), Free textures between races (Advanced, for 8 GB graphics cards), and Vietnamese, Ukrainian, Indonesian, Arabic and Hindi as game and menu languages. The Logic rate setting is gone, as in mkw-recomp. Virtual core gate now says On when it is on: before, it said Off, and turning it "On" made the game crash at start.
+- **60 FPS offline again.** With the mod, offline games could run at 40 FPS where mkw-recomp alone ran at 60; offline, the game now runs as it does without the mod.
+- **The launcher comes back in front** when the game closes, instead of a flashing task bar button, and rests while its window is hidden behind the game.
+- **Out of memory, said plainly.** When the game stops because Windows ran out of memory, the crash screen says so and how to turn on the page file. Bug reports always fit GitHub's 25 MB limit.
+- **The right stick** always scrolls the pane in front on the in-game page.
+
 ## 1.6.1-rc.1 — 2026-11-28
 
 - **Test version, Alpha channel only.**
