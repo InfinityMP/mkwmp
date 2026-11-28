@@ -2,6 +2,10 @@
 
 What changed in each MKWMP release, newest first. The launcher shows this file on its What's New page.
 
+## 1.6.2 — 2026-11-28
+
+- **Full frame rate on some Windows PCs.** A Windows PC with leftovers of Wine installed (a registry key or a setting left behind) was taken for Linux (Proton), and the launcher started the game with Proton's settings: about half its frame rate. Now only a real Wine or Proton counts.
+
 ## 1.6.1 — 2026-11-28
 
 - **Nextendo private rooms.** Showing a private room's code on Nextendo closed the game at once; now the code shows.

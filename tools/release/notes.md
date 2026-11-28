@@ -1,3 +1,8 @@
+**mkwmp 1.6.2**: full frame rate on Windows PCs the launcher took for Linux.
+
+- **Full frame rate on some Windows PCs**: a Windows PC with leftovers of Wine installed was taken for Linux (Proton), and the game ran at half its frame rate there. Now only a real Wine or Proton counts.
+
+---
 **mkwmp 1.6.1**: Nextendo room codes, mkw-recomp 0.1.19-mkwmp, 60 FPS offline again.
 
 - **Nextendo private rooms**: showing a room's code no longer closes the game.
