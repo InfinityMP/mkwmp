@@ -52,6 +52,7 @@
 #include "seatapi.h"
 #include "seat.h"
 #include "seatd.h"
+#include "swkbdhook.h"
 #include "voice.h"
 
 #include <stdarg.h>
@@ -349,6 +350,7 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
     // Guide / Select+Start / Select held bring the launcher over the game (overlay.h); the launcher's toasts and, on
     // plugin API 5, its overlay page are drawn in the game's own frames (ingame.h)
     overlay_install(api);
+    swkbd_install();   // the game's codes (Room ID) on the overlay's keyboard: letters for Nextendo's (swkbdhook.h)
     overlay_menu_redirect(api, 1);   // plugin API 6: mkw-recomp's in-game menu never opens; its keys open the overlay
     // no online play with mkw-recomp's cheating hacks: its settings on every runtime, its hacks_lock on plugin API 6 (by the
     // table's size)

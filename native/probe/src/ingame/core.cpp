@@ -382,7 +382,7 @@ void EventInput(const MkwOverlay *o, uint64_t now) {
 void Hide() {
     Show(0);
     // a toast that arrived or a page that opened meanwhile turned it on before this turned it off: on again
-    if (!g_faulted.load() && (g_stack->Unseen() || PageOpen())) Show(1);
+    if (!g_faulted.load() && (g_stack->Unseen() || PageOpen() || EntryActive())) Show(1);
 }
 
 void Draw(const MkwOverlay *o, void *) {
@@ -427,25 +427,27 @@ void Draw(const MkwOverlay *o, void *) {
         const float dt = o->dt > 0.0001f ? (o->dt < 0.1f ? o->dt : 0.1f) : 0.0001f;
         io.DeltaTime = dt;
         ImGui::NewFrame();
-        const bool open = PageOpen();
+        const bool entry = EntryActive(); // the game's text entry has the input as the page does
+        const bool open = PageOpen() || entry;
         if (open && (o->flags & MKW_OV_INPUT)) {
             EventInput(o, now);
             PadInput(o->pad, now);
         } else if (!open) {
             g_pad_primed = false;
         }
-        Picture(open, o->height);
+        Picture(PageOpen(), o->height);
         const bool picture = OV_HAS(o, picture_h) && o->picture && o->picture_w > 0 && o->picture_h > 0;
         SetGameTexture(picture ? o->picture : 0, picture ? static_cast<unsigned>(o->picture_w) : 0, picture ? static_cast<unsigned>(o->picture_h) : 0);
         DrawPage(o->width, o->height, dt); // the page (when open), under the toasts: they keep showing over it
-        if (!PageOpen()) ReleaseInput(); // B, Esc, the shortcut, or the launcher went away: the game's input back
+        if (EntryShowing()) DrawEntry(o->width, o->height, dt); // the game's text entry: the keyboard alone, over the game
+        if (!PageOpen() && !EntryActive()) ReleaseInput(); // B, Esc, the shortcut, the answer, or the launcher went away
         g_stack->Tick(now);
         DrawToastsExact(*g_stack, o->width, o->height, top, now, &g_boxes);
         ImGui::Render();
         Submit(o, ImGui::GetDrawData());
     }
     g_cards = static_cast<int>(g_stack->Cards().size());
-    if (g_stack->Cards().empty() && !PageShowing() && !(waiting && g_stack->Unseen())) Hide();
+    if (g_stack->Cards().empty() && !PageShowing() && !EntryShowing() && !(waiting && g_stack->Unseen())) Hide();
 }
 
 // The runtime's fault guard caught a fault in Draw (plugin API 5): it turned the drawing off for good and gave the
@@ -773,8 +775,42 @@ int ingame_toast(const char *kind, const char *title, const char *body) {
 
 int ingame_page_open(void) { return !g_faulted.load() && PageOpen(); }
 
+int ingame_text_entry(const char *title, int min_len, int max_len, int digits_only, char *out, size_t cap) {
+    if (out && cap) out[0] = 0;
+    if (g_faulted.load() || g_tier.load() != INGAME_EXACT || !g_view_ok.load() || !View() || !API_HAS(g_api, overlay_capture)) return -1;
+    {
+        std::lock_guard<std::mutex> lock(g_font_lock);
+        if (g_font_done == 0 && !g_font_ready) return -1; // not baked yet (the very first seconds)
+    }
+    if (PageOpen()) { // (the game reads idle input while the page is open, so this is rare): the code comes first
+        Log("ingame: the page closes: the game asks for a code");
+        ClosePage();
+    }
+    if (!EntryStart(title ? title : "", min_len, max_len, digits_only != 0)) return -1;
+    Show(1);
+    if (!g_captured.load()) {
+        if (!g_api->overlay_capture(Draw, MKW_CAPTURE_INPUT)) {
+            Log("ingame: the game asks for a code, but the runtime did not give the keyboard the input");
+            std::string none;
+            EntryWait(&none, 0); // withdrawn (no frame can have taken it up with no input)
+            return -1;
+        }
+        g_captured = true;
+    }
+    std::string text;
+    const int r = EntryWait(&text, 3000);
+    if (r < 0) {
+        Log("ingame: no frame drew the keyboard within 3 s: the game's code goes to mkw-recomp's own entry");
+        ReleaseInput();
+        return -1;
+    }
+    if (out && cap) snprintf(out, cap, "%s", text.c_str());
+    return r;
+}
+
 int ingame_page_toggle(const char *by) {
     if (g_faulted.load() || g_tier.load() != INGAME_EXACT) return 0;
+    if (EntryActive()) return 1; // the keyboard of the game's code is up: the shortcut waits for it
     const uint64_t now = NowMs();
     if (PageOpen()) {
         CloseByShortcut(now, by ? by : "the shortcut");

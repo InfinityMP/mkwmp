@@ -55,6 +55,8 @@ POSIX_HTTP = ["plat_http_posix.c", "plat_tls_posix.c"]
 VERSION_SCRIPT = "{ global: mkw_plugin_init; local: *; };\n"
 # the controller under Wine / Proton (XInput asked at load; a no-op elsewhere, so in both builds)
 PLUGIN_ONLY = PLUGIN_ONLY + ["winepad.c"]
+# the game's codes (Room ID) on the overlay's keyboard: nn::swkbd::ShowKeyboard (swkbdhook.c)
+PLUGIN_ONLY = PLUGIN_ONLY + ["swkbdhook.c"]
 # the in-game overlay (src/ingame.h): its C part (the embedded fonts), its C++ parts, and the mod's own Dear ImGui
 INGAME = SRC / "ingame"
 IMGUI = HERE / "third_party" / "imgui"

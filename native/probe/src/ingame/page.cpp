@@ -38,7 +38,9 @@
 #include <algorithm>
 #include <atomic>
 #include <cfloat>
+#include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstdio>
 #include <cstring>
 #include <functional>
@@ -71,6 +73,30 @@ struct Input {
 };
 std::vector<Input> g_inputs;
 std::atomic<bool> g_open{false};
+
+// ================================================================ the game's text entry (EntryStart / EntryWait: the guest
+// thread that called nn::swkbd::ShowKeyboard; the rest: the present thread)
+enum EntryState : uint8_t { kIdle, kWaiting, kShown, kDone };
+struct EntryRequest {
+    EntryState state = kIdle;
+    std::string title, text;
+    int min = 0, max = 0, result = 0;
+    bool digits = false;
+};
+std::mutex g_elock;
+std::condition_variable g_ecv;
+EntryRequest g_entry;
+std::atomic<bool> g_entry_active{false}; // a request is waiting or being typed (the page's input gates let it through)
+
+// The present thread: the request is answered (1 OK with text, 0 cancelled); no-op once answered.
+void EntryFinish(int result, const std::string &text) {
+    std::lock_guard<std::mutex> lock(g_elock);
+    if (g_entry.state != kShown && g_entry.state != kWaiting) return;
+    g_entry.state = kDone;
+    g_entry.result = result;
+    g_entry.text = text;
+    g_ecv.notify_all();
+}
 
 // ================================================================ the page's state (the present thread)
 // kPanel: the friends sidebar over the page; kKeys: the on-screen keyboard over everything (the top layer takes the input)
@@ -143,13 +169,17 @@ struct Knob {
     uint64_t at = 0;
 };
 
-// The on-screen keyboard (Controls/OnScreenKeyboard.xaml, ViewModels/KeyboardViewModel.cs) of the friends sidebar's field.
+// The on-screen keyboard (Controls/OnScreenKeyboard.xaml, ViewModels/KeyboardViewModel.cs) of the friends sidebar's field,
+// and of the game's own text entry (a code it asks for: game = true, DrawEntry).
 struct Keyboard {
     bool open = false;
     uint64_t at = 0;      // its slide (in 240 ms, out 180 ms)
     std::string text, title, rule, back; // back: where the focus goes when it closes
     bool digits = false;  // KeyboardCharset.Digits (a friend code), else Gamertag
-    int max = 16;
+    bool code = false;    // a code of letters and digits (the game's download-code entry: A-Z 0-9, typed upper case)
+    bool game = false;    // the game's request (nn::swkbd): OK and Cancel answer it
+    bool pad = false;     // drawn as the centred number pad (the game's digits-only code), not the sheet
+    int max = 16, min = 0;
     int shift = 0;        // 0 off, 1 the next letter, 2 locked
 };
 
@@ -902,6 +932,7 @@ void CloseFriends(bool tell = true) {
 void CloseKeyboard() {
     Ui &u = g_ui;
     if (!u.kb.open) return;
+    if (u.kb.game) EntryFinish(0, ""); // B, Esc, a tap beside it: the game's request is cancelled (OK answered it already)
     const uint64_t now = NowMs();
     u.kb.open = false;
     u.kb.at = now ? now : 1;
@@ -909,21 +940,27 @@ void CloseKeyboard() {
     u.focus_at = now;
 }
 
-// KeyboardViewModel.Allowed: a gamertag's characters (A-Z a-z 0-9 _ -), or digits.
+// KeyboardViewModel.Allowed: a gamertag's characters (A-Z a-z 0-9 _ -), or digits; a code's A-Z 0-9 (after KbType's upper case).
 bool KbAllowed(const std::string &c) {
     if (c.size() != 1) return false;
     const char ch = c[0];
     const bool digit = ch >= '0' && ch <= '9';
     if (g_ui.kb.digits) return digit;
+    if (g_ui.kb.code) return digit || (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z');
     return digit || (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '_' || ch == '-';
 }
 
-void KbType(const std::string &c) {
+void KbType(const std::string &typed) {
     Keyboard &k = g_ui.kb;
+    std::string c = typed;
+    if (k.code && c.size() == 1 && c[0] >= 'a' && c[0] <= 'z') c[0] = static_cast<char>(c[0] - 'a' + 'A'); // codes are upper case
     if ((k.max > 0 && static_cast<int>(k.text.size()) >= k.max) || !KbAllowed(c)) return;
     k.text += c;
     if (k.shift == 1) k.shift = 0;
 }
+
+// OK can answer: the game's request wants at least min characters.
+bool KbCanAccept() { return !g_ui.kb.game || static_cast<int>(g_ui.kb.text.size()) >= g_ui.kb.min; }
 
 void KbBackspace() {
     std::string &t = g_ui.kb.text;
@@ -934,13 +971,19 @@ void KbBackspace() {
 }
 
 void KbShift() {
-    if (!g_ui.kb.digits) g_ui.kb.shift = (g_ui.kb.shift + 1) % 3;
+    if (!g_ui.kb.digits && !g_ui.kb.code) g_ui.kb.shift = (g_ui.kb.shift + 1) % 3;
 }
 
 // OK: the text goes to the field and is added (the box's Submitted: FriendsPanelViewModel.Submit); the launcher keeps it in
-// its view when it breaks a rule (the rule is the panel's line then).
+// its view when it breaks a rule (the rule is the panel's line then). The game's request: the text is its answer.
 void KbAccept() {
     const std::string text = g_ui.kb.text;
+    if (g_ui.kb.game) {
+        if (!KbCanAccept()) return;
+        EntryFinish(1, text);
+        CloseKeyboard();
+        return;
+    }
     CloseKeyboard();
     g_ui.typed = text;
     g_ui.typed_live = true;
@@ -1083,7 +1126,9 @@ float g_kb_top = 0;            // where the keyboard's sheet begins, as last dra
 
 // On the backdrop of the layer on top: beside the keyboard's sheet, beside the modal, beside the sidebar (MainWindow's
 // OnFriendsScrim, the keyboard's OnScrim, ModalHost's backdrop).
+float g_kp_x0 = 0, g_kp_y0 = 0, g_kp_x1 = 0, g_kp_y1 = 0; // the number pad's card, as last drawn (DrawKeypad)
 bool BesideLayer(float x, float y) {
+    if (g_ui.kb.open && g_ui.kb.pad) return x < g_kp_x0 || x >= g_kp_x1 || y < g_kp_y0 || y >= g_kp_y1;
     if (g_ui.kb.open) return y < g_kb_top;
     if (g_ui.modal.open) return BesideModal(x, y);
     return g_ui.friends && x < g_p.W - kPanelW;
@@ -2363,10 +2408,13 @@ void DrawKeyboard(const OverlayView &v) {
             const float w = static_cast<float>(key.span) * 132 + static_cast<float>(key.span - 1) * 8;
             const float kx = x + 4, ky = y + 4;
             x += w + 8;
-            const std::string label = key.kind == KbKeyDef::Char ? (k.shift > 0 ? key.upper : key.lower) : "";
+            // a code's keys: its letters in capitals, its digits as they are (not Shift's symbols)
+            const bool letter = key.lower[0] >= 'a' && key.lower[0] <= 'z';
+            const std::string label = key.kind != KbKeyDef::Char ? "" : k.code ? (letter ? key.upper : key.lower)
+                                      : (k.shift > 0 ? key.upper : key.lower);
             const bool enabled = key.kind == KbKeyDef::Char ? KbAllowed(label) : key.kind == KbKeyDef::Space ? KbAllowed(" ")
-                                 : key.kind == KbKeyDef::Shift ? !k.digits : true;
-            const bool lit = key.kind == KbKeyDef::Shift && k.shift > 0;
+                                 : key.kind == KbKeyDef::Shift ? !k.digits && !k.code : key.kind == KbKeyDef::Accept ? KbCanAccept() : true;
+            const bool lit = key.kind == KbKeyDef::Shift && k.shift > 0 && !k.code;
             const float a = enabled ? 1 : 0.3f;
             const std::string id = "kb:" + std::to_string(ri) + ":" + std::to_string(ci);
             RectFill(kx, ky, kx + w, ky + 82, key.kind == KbKeyDef::Accept ? p.accent : lit ? p.accent_soft : p.surface, 12, a);
@@ -2419,13 +2467,142 @@ void DrawKeyboard(const OverlayView &v) {
     if (g_ui.keyboard) {
         hints = {{'B', t.cancel_typing}, {'A', t.ok}};
     } else {
-        if (!k.digits) hints.push_back({'L', t.shift});
+        if (!k.digits && !k.code) hints.push_back({'L', t.shift});
         hints.push_back({'X', t.backspace});
         hints.push_back({'B', t.cancel_typing});
         hints.push_back({'S', t.ok});
     }
     DrawHintBar(72, g_p.W - 72, 98, g_p.W - 88, hints, 1, true, g_p.H - kHintBar, k.open);
     Slide(vtx, cmd, 0, shift);
+}
+
+// ---------------------------------------------------------------- the number pad (the game's digits-only code)
+// A card in the middle (the ModalHost's look: the Dim backdrop fading in 140 ms, the Modal fill r14, opacity in 160 ms,
+// scaled from 0.96 in 200 ms): the game's prompt (30, centred), one slot a digit (Surface r12, the next one in Accent 2.5),
+// the keys 1-9, Backspace, 0, OK in a 3 x 4 grid (150 x 104, 12 between, Surface r14; OK in Accent; a key with nothing to
+// do at 0.3 and no stop), Cancel under them (Outline), and the keyboard's hint bar at the bottom of the screen. The card's
+// place is kept in g_kp_* (BesideLayer: a tap beside it cancels).
+
+void DrawKeypad(const OverlayView &v) {
+    const OverlayPalette &p = g_p.pal;
+    Keyboard &k = g_ui.kb;
+    const FriendsTexts &t = v.friends.text;
+    if (!k.at) return;
+    const uint64_t now = NowMs();
+    const float tm = static_cast<float>(now - k.at);
+    if (!k.open && tm >= 140) return;
+    const float fade = k.open ? std::min(1.0f, tm / 140.0f) : 1 - tm / 140.0f;
+    const float card_a = k.open ? std::min(1.0f, tm / 160.0f) : fade, scale = k.open ? 0.96f + 0.04f * EaseOut(tm / 200.0f) : 1.0f;
+    RectFill(0, 0, g_p.W, g_p.H, p.dim, 0, fade);
+    constexpr float side = 150, kh = 104, gap = 12, pad = 64;
+    const float inner = side * 3 + gap * 2, w = inner + pad * 2;
+    const auto title = Lines(Weight::Regular, 30, k.title, inner);
+    const int n = std::max(1, k.max);
+    const bool slots = n <= 8; // one box a digit; a longer number is one box
+    const float slot_w = slots ? std::min(72.0f, (inner - static_cast<float>(n - 1) * 10) / static_cast<float>(n)) : inner;
+    const float total = 64 + static_cast<float>(title.size()) * 30 * kLine + 28 + 96 + 36 + 4 * kh + 3 * gap + 28 + 80 + 56;
+    const float x0 = (g_p.W - w) / 2, x1 = x0 + w;
+    float y0 = std::max(24.0f, (g_p.H - kHintBar - total) / 2);
+    g_kp_x0 = x0, g_kp_y0 = y0, g_kp_x1 = x1, g_kp_y1 = y0 + total;
+    const int v0 = VtxMark();
+    const float keep = g_p.alpha;
+    g_p.alpha = keep * card_a;
+    RectFill(x0, y0, x1, y0 + total, p.modal, 14);
+    float y = y0 + 64;
+    for (const auto &line : title) {
+        Text(Weight::Regular, 30, (g_p.W - TextW(Weight::Regular, 30, line)) / 2, y, p.text, line);
+        y += 30 * kLine;
+    }
+    y += 28;
+    // what is typed: a slot a digit (the next empty one lit), or one box with the caret
+    const int typed = static_cast<int>(k.text.size());
+    if (slots) {
+        float sx = (g_p.W - (slot_w * static_cast<float>(n) + static_cast<float>(n - 1) * 10)) / 2;
+        for (int i = 0; i < n; ++i, sx += slot_w + 10) {
+            RectFill(sx, y, sx + slot_w, y + 96, p.surface, 12);
+            if (i == std::min(typed, n - 1) && (typed < n || k.open)) RectLine(sx, y, sx + slot_w, y + 96, typed < n ? p.accent : p.rule, 12, 2.5f);
+            if (i < typed) {
+                const std::string d(1, k.text[static_cast<size_t>(i)]);
+                Text(Weight::SemiBold, 44, sx + (slot_w - TextW(Weight::SemiBold, 44, d)) / 2, y + 48 - 44 * kLine / 2, p.text, d);
+            }
+        }
+    } else {
+        RectFill(x0 + pad, y, x1 - pad, y + 96, p.surface, 12);
+        RectLine(x0 + pad, y, x1 - pad, y + 96, p.accent, 12, 2.5f);
+        const float tw = std::min(inner - 52 - 7, TextW(Weight::SemiBold, 44, k.text));
+        TextFit(Weight::SemiBold, 44, x0 + pad + 26, y + 48 - 44 * kLine / 2, p.text, k.text, inner - 52 - 7);
+        RectFill(x0 + pad + 26 + tw + 4, y + 48 - 25, x0 + pad + 26 + tw + 7, y + 48 + 25, p.accent, 1.5f);
+    }
+    y += 96 + 36;
+    // the keys
+    static const char *const grid[4][3] = {{"1", "2", "3"}, {"4", "5", "6"}, {"7", "8", "9"}, {nullptr, "0", nullptr}};
+    for (int r = 0; r < 4; ++r) {
+        for (int c = 0; c < 3; ++c) {
+            const float kx = x0 + pad + static_cast<float>(c) * (side + gap), ky = y + static_cast<float>(r) * (kh + gap);
+            const bool del = r == 3 && c == 0, ok = r == 3 && c == 2;
+            const bool enabled = del ? typed > 0 : ok ? KbCanAccept() : typed < n;
+            const float a = enabled ? 1 : 0.3f;
+            const std::string id = "kp:" + std::to_string(r) + ":" + std::to_string(c);
+            RectFill(kx, ky, kx + side, ky + kh, ok ? p.accent : p.surface, 14, a);
+            if (enabled && FocusedIn(id, kKeys)) FocusRing(kx, ky, kx + side, ky + kh, 14, p.focus_fill);
+            const float cy = ky + kh / 2;
+            char shortcut = 0;
+            if (del) {
+                Icon("backspace", kx + (side - 46) / 2, cy - 23, 46, p.text, 2, a);
+                shortcut = 'X';
+            } else if (ok) {
+                Text(Weight::SemiBold, 36, kx + (side - TextW(Weight::SemiBold, 36, t.ok)) / 2, cy - 36 * kLine / 2 - 1.5f, p.on_accent, t.ok, a);
+                shortcut = 'S';
+            } else {
+                Text(Weight::SemiBold, 44, kx + (side - TextW(Weight::SemiBold, 44, grid[r][c])) / 2, cy - 44 * kLine / 2 - 1.5f, p.text, grid[r][c], a);
+            }
+            if (shortcut) { // the button that does the same from anywhere, as on the keyboard's keys
+                const float gs = 24.0f / 42, gw = GlyphWidth(shortcut, gs), ga = g_p.alpha;
+                g_p.alpha = ga * 0.75f * a;
+                Glyph(shortcut, kx + side - 8 - gw, ky + 7 + 12, gs);
+                g_p.alpha = ga;
+            }
+            if (!enabled) continue;
+            const std::string digit = grid[r][c] ? grid[r][c] : "";
+            AddStop(id, kx, ky, kx + side, ky + kh, kKeys, [del, ok, digit] {
+                if (del) KbBackspace();
+                else if (ok) KbAccept();
+                else {
+                    KbType(digit);
+                    Keyboard &kb = g_ui.kb;
+                    if (static_cast<int>(kb.text.size()) >= kb.max && KbCanAccept()) { // full: the focus goes to OK
+                        g_ui.focus = "kp:3:2";
+                        g_ui.focus_at = NowMs();
+                    }
+                }
+            });
+        }
+    }
+    y += 4 * kh + 3 * gap + 28;
+    ButtonSpec b;
+    b.id = "kp:cancel";
+    b.label = t.cancel_typing;
+    b.kind = Kind::Outline;
+    b.width = inner;
+    b.height = 80;
+    b.area = kKeys;
+    Button(b, x0 + pad, y, [] { CloseKeyboard(); });
+    g_p.alpha = keep;
+    VtxScale(v0, g_p.W / 2, y0 + total / 2, scale);
+    // the keyboard's hint bar (the shell's, full size): a physical keyboard types here, so only B Cancel, A OK
+    std::vector<std::pair<char, std::string>> hints;
+    if (g_ui.keyboard) {
+        hints = {{'B', t.cancel_typing}, {'A', t.ok}};
+    } else {
+        hints.push_back({'X', t.backspace});
+        hints.push_back({'B', t.cancel_typing});
+        hints.push_back({'S', t.ok});
+    }
+    const float hk = g_p.alpha;
+    g_p.alpha = keep * fade;
+    if (k.open) RectFill(0, g_p.H - kHintBar, g_p.W, g_p.H, p.background, 0);
+    DrawHintBar(72, g_p.W - 72, 98, g_p.W - 88, hints, 1, true, g_p.H - kHintBar, k.open);
+    g_p.alpha = hk;
 }
 
 // ---------------------------------------------------------------- one frame
@@ -2507,14 +2684,14 @@ bool OpenPage() {
 void ClosePage() { g_open = false; }
 
 void PageNav(Nav nav, bool keyboard, bool repeat) {
-    if (!g_open.load() || nav == Nav::None || g_inputs.size() >= 64) return;
+    if ((!g_open.load() && !g_entry_active.load()) || nav == Nav::None || g_inputs.size() >= 64) return;
     Input in{Input::NavIn, static_cast<int>(nav), keyboard};
     in.repeat = repeat;
     g_inputs.push_back(in);
 }
 
 void PagePointer(Pointer kind, float x, float y, int value) {
-    if (!g_open.load()) return;
+    if (!g_open.load() && !g_entry_active.load()) return;
     Input in{Input::PointerIn, value, false};
     in.pointer = kind;
     in.x = x, in.y = y;
@@ -2530,7 +2707,120 @@ void PagePad(bool present) { g_ui.pad_present = present; }
 
 void PageStick(float tilt) { g_stick.store(std::clamp(tilt, -1.0f, 1.0f)); }
 
-bool PageTyping() { return g_open.load() && g_ui.kb.open; }
+bool PageTyping() { return (g_open.load() || g_entry_active.load()) && g_ui.kb.open; }
+
+// ---------------------------------------------------------------- the game's text entry
+bool EntryStart(const std::string &title, int min_len, int max_len, bool digits) {
+    std::lock_guard<std::mutex> lock(g_elock);
+    if (g_entry.state != kIdle) return false; // one at a time (the applet is modal too)
+    g_entry = EntryRequest{};
+    g_entry.state = kWaiting;
+    g_entry.title = title;
+    g_entry.max = std::clamp(max_len, 1, 64);
+    g_entry.min = std::clamp(min_len, 0, g_entry.max);
+    g_entry.digits = digits;
+    g_entry_active = true;
+    return true;
+}
+
+int EntryWait(std::string *text, uint32_t first_draw_ms) {
+    std::unique_lock<std::mutex> lock(g_elock);
+    const auto start = std::chrono::steady_clock::now();
+    while (g_entry.state != kDone) {
+        g_ecv.wait_for(lock, std::chrono::milliseconds(100));
+        if (g_entry.state == kWaiting && std::chrono::steady_clock::now() - start > std::chrono::milliseconds(first_draw_ms)) {
+            g_entry.state = kIdle; // no frame took it up: withdrawn, the caller answers it another way
+            g_entry_active = false;
+            return -1;
+        }
+    }
+    const int result = g_entry.result;
+    if (text) *text = result ? g_entry.text : std::string();
+    g_entry.state = kIdle;
+    g_entry_active = false;
+    return result;
+}
+
+bool EntryActive() { return g_entry_active.load(); }
+
+bool EntryShowing() {
+    const Keyboard &k = g_ui.kb;
+    return g_entry_active.load() || (k.game && k.at && (k.open || NowMs() - k.at < 180));
+}
+
+// One frame of the game's text entry: the on-screen keyboard alone over the game (its dim backdrop, the sheet from the
+// bottom), the same keys, look and input as the friends field's; its title is the game's prompt.
+void DrawEntry(float width, float height, float dt) {
+    (void)dt;
+    Ui &u = g_ui;
+    const uint64_t now = NowMs();
+    auto view = View();
+    {
+        std::lock_guard<std::mutex> lock(g_elock);
+        if (g_entry.state == kWaiting && view && Fonts()) { // taken up: the keyboard slides in
+            g_entry.state = kShown;
+            u.kb = Keyboard{};
+            u.kb.open = true;
+            u.kb.at = now ? now : 1;
+            u.kb.title = g_entry.title;
+            u.kb.digits = g_entry.digits;
+            u.kb.code = !g_entry.digits;
+            u.kb.game = true;
+            u.kb.pad = g_entry.digits; // digits only: the centred number pad; letters too: the keyboard's sheet
+            u.kb.max = g_entry.max;
+            u.kb.min = g_entry.min;
+            u.kb.shift = u.kb.code ? 2 : 0; // the keys show capitals
+            u.kb.back.clear();
+            u.focus = u.kb.pad ? "kp:0:0" : "kb:0:0";
+            u.focus_at = now;
+            u.hands = Hands::Gamepad;
+            u.keyboard = false;
+            u.mouse_known = u.pressed = u.dragged = false;
+            // the press that confirmed the game's menu is not a key of the keyboard (the mouse's place is kept)
+            g_inputs.erase(std::remove_if(g_inputs.begin(), g_inputs.end(),
+                                          [](const Input &in) { return in.kind != Input::PointerIn || in.pointer != Pointer::Move; }),
+                           g_inputs.end());
+            Log("ingame: the game asks for a code (\"%s\", %d-%d %s): the on-screen keyboard is up", g_entry.title.c_str(),
+                g_entry.min, g_entry.max, g_entry.digits ? "digits" : "letters and digits");
+        }
+    }
+    if (!u.kb.game || !u.kb.at) return;
+    if (!u.kb.open && now - u.kb.at >= 180) { // slid out
+        u.kb = Keyboard{};
+        return;
+    }
+    if (!view || !Fonts()) { // the launcher went away (or the fonts did): the request is cancelled
+        CloseKeyboard();
+        u.kb = Keyboard{};
+        return;
+    }
+    const float s = std::min(height / 1080.0f, width / 1600.0f);
+    g_p.dl = ImGui::GetBackgroundDrawList();
+    g_p.s = s;
+    g_p.W = width / s;
+    g_p.H = height / s;
+    g_p.alpha = 1;
+    g_p.pal = view->palette;
+    if (u.kb.open) ProcessInputs();
+    else g_inputs.clear();
+    g_frame_view = view;
+    u.ring_angle = static_cast<float>(now % 5000) / 5000.0f * 6.2831853f;
+    u.hover.clear();
+    u.hover_hint = 0;
+    if (u.kb.open && u.mouse_known && u.hands != Hands::Gamepad && !(u.pressed && u.dragged)) {
+        if (const Stop *hit = StopAt(u.mx, u.my)) u.hover = hit->id;
+        else u.hover_hint = HintAt(u.mx, u.my);
+    }
+    u.hints.clear();
+    u.regions.clear();
+    u.stops.clear();
+    if (u.kb.pad) DrawKeypad(*view);
+    else DrawKeyboard(*view);
+    u.stops.erase(std::remove_if(u.stops.begin(), u.stops.end(), [](const Stop &st) { return st.area != kKeys; }), u.stops.end());
+    if (u.kb.open && !FindStop(u.focus))
+        if (const Stop *first = FirstStopOf(kKeys)) SetFocus(first->id, kKeys);
+    if (u.kb.open && u.mouse_known && u.hands != Hands::Gamepad) DrawCursor(u.mx, u.my);
+}
 
 bool PageKey(uint32_t code, bool shift) {
     if (!PageTyping() || !KbTyping(code)) return false;
@@ -2568,7 +2858,7 @@ void DrawPage(float width, float height, float dt) {
     const float t = static_cast<float>(now - u.changed_at);
     const float alpha = open ? std::min(1.0f, t / 160.0f) : 1 - std::min(1.0f, t / 140.0f);
     if (!view || alpha <= 0 || !Fonts()) {
-        if (!open) g_inputs.clear();
+        if (!open && !g_entry_active.load()) g_inputs.clear(); // the game's text entry reads them after this (DrawEntry)
         return;
     }
     const OverlayView &v = *view;

@@ -57,6 +57,12 @@ int ingame_tier(void);   // now (INGAME_NONE after a fault)
 int ingame_page_toggle(const char *by);
 int ingame_page_open(void);   // 1 while the in-game page is open (the game reads an idle pad)
 
+// The game asks for a code (nn::swkbd::ShowKeyboard, swkbdhook.c): the launcher's on-screen keyboard over the game, the
+// centred number pad when digits_only, else the keyboard's sheet with A-Z 0-9 (typed upper case). Blocks the calling (guest)
+// thread until the player answers: 1 OK with the text in out, 0 cancelled, -1 not taken (no in-game page on this runtime,
+// no launcher view, fonts not baked, no frame within 3 s): the caller answers it another way.
+int ingame_text_entry(const char *title, int min_len, int max_len, int digits_only, char *out, size_t cap);
+
 // A toast of the mod's own (kind "info", "warning", "error"), drawn with the launcher's ones in the same card; any
 // thread. 1: it will show; 0: no in-game toasts on this runtime now (the caller has logged it).
 int ingame_toast(const char *kind, const char *title, const char *body);

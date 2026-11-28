@@ -11,8 +11,11 @@
 // display); the page's navigation by synthetic pad, key and mouse events; the actions it posts; the fault path.
 #include "../src/ingame/internal.h"
 
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdarg>
+#include <thread>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -1328,6 +1331,88 @@ static void TestFriendsNextendo(const std::string &toasts, const std::string &nx
     Settle(200);
 }
 
+// ================================================================ the game's code (nn::swkbd: ingame_text_entry)
+// The game's call runs on a thread of its own (it blocks, as the guest thread does); the frames, the pad and the keys here.
+static void AwaitAnswer(std::thread &t, const std::atomic<bool> &done) {
+    for (int i = 0; i < 400 && !done.load(); ++i) {
+        Settle(16);
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    if (t.joinable()) t.join();
+}
+
+static bool EntryUp() {
+    for (int i = 0; i < 400; ++i) {
+        if (g_shown && g_capture == MKW_CAPTURE_INPUT) return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    return false;
+}
+
+static void TestGameEntry(const std::string &toasts, const std::string &view) {
+    g_toasts_body = toasts, g_view_body = view;
+    // no launcher view yet: not taken (the caller falls back to the runtime's own entry), at once
+    CHECK(Install() == INGAME_EXACT);
+    char out[32] = "x";
+    CHECK(ingame_text_entry("Enter the group ID", 6, 6, 1, out, sizeof out) == -1 && out[0] == 0);
+    CHECK(Frame());
+    test::BuildFontsNow();
+    if (g_shown) Frame();
+    CHECK(test::ViewPollStep() == 50);
+
+    // digits (an MKWMP server's Room ID): the centred number pad, the focus on 1, OK greyed until six digits
+    std::atomic<bool> done{false};
+    int result = -2;
+    std::thread t([&] { result = ingame_text_entry("Enter the group ID", 6, 6, 1, out, sizeof out); done = true; });
+    CHECK(EntryUp());
+    Settle(300);
+    CHECK(State("keyboard") == "true" && State("open") == "false" && State("focus") == "kp:0:0");
+    CHECK(IsStop("kp:3:1") && IsStop("kp:cancel") && !IsStop("kp:3:2") && !IsStop("kp:3:0") && !IsStop("kb:1:0"));
+    CHECK(Logged("the game asks for a code (\"Enter the group ID\", 6-6 digits)"));
+    CHECK(ingame_page_toggle("guide") == 1 && !ingame_page_open()); // the shortcut waits for the answer
+    Press(MKW_PAD_A);                   // 1
+    Key(31), Key(32), Key(4), Key(33);  // 2 3, a letter (no key for it), 4
+    Press(MKW_PAD_X);                   // Backspace
+    Key(33), Key(34);                   // 4 5
+    Press(MKW_PAD_PLUS);                // OK with five: nothing
+    CHECK(State("typed") == "12345" && State("keyboard") == "true" && !done.load());
+    CHECK(Reach("kp:3:0", MKW_PAD_DOWN)); // 1 4 7 Backspace (the left column)
+    Press(MKW_PAD_RIGHT);
+    CHECK(State("focus") == "kp:3:1");
+    Press(MKW_PAD_A);                   // 0: full, the focus goes to OK
+    CHECK(State("typed") == "123450" && State("focus") == "kp:3:2" && IsStop("kp:3:2") && !IsStop("kp:0:0"));
+    Press(MKW_PAD_A);
+    AwaitAnswer(t, done);
+    CHECK(result == 1 && !strcmp(out, "123450"));
+    Settle(300);
+    CHECK(State("keyboard") == "false" && g_capture == 0 && g_page_closed == 1); // the game's input back, buttons up first
+
+    // letters and digits (Nextendo's): the keyboard's sheet, typed upper case; Enter answers
+    done = false, result = -2;
+    std::thread t2([&] { result = ingame_text_entry("Enter the group ID", 6, 6, 0, out, sizeof out); done = true; });
+    CHECK(EntryUp());
+    Settle(300);
+    CHECK(State("keyboard") == "true" && State("focus") == "kb:0:0" && IsStop("kb:1:0") && !IsStop("kb:3:0") && !IsStop("kb:2:9"));
+    Key(30), Key(4), Key(45), Key(44), Key(27, MKW_MOD_SHIFT), Key(28), Key(29), Key(31); // 1 a - space X y z 2
+    CHECK(State("typed") == "1AXYZ2");
+    Key(40);
+    AwaitAnswer(t2, done);
+    CHECK(result == 1 && !strcmp(out, "1AXYZ2"));
+    Settle(300);
+
+    // B cancels
+    done = false, result = -2;
+    std::thread t3([&] { result = ingame_text_entry("Enter the group ID", 6, 6, 1, out, sizeof out); done = true; });
+    CHECK(EntryUp());
+    Settle(300);
+    Press(MKW_PAD_A);
+    Press(MKW_PAD_B);
+    AwaitAnswer(t3, done);
+    CHECK(result == 0 && out[0] == 0);
+    Settle(300);
+    CHECK(State("keyboard") == "false" && g_capture == 0);
+}
+
 int main(int argc, char **argv) {
     const std::string data = argc > 1 ? argv[1] : "native/probe/tests/data";
     g_verbose = argc > 2 && !strcmp(argv[2], "-v");
@@ -1351,6 +1436,7 @@ int main(int argc, char **argv) {
     TestFriendsModel(view, nx);
     TestFriends(toasts, view);
     TestFriendsNextendo(toasts, nx);
+    TestGameEntry(toasts, view);
     printf("test_ingame: %d checks, %d failed\n", g_checks, g_failures);
     return g_failures ? 1 : 0;
 }

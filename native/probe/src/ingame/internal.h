@@ -72,6 +72,15 @@ void SetGameTexture(uint32_t texture, unsigned width, unsigned height);
 constexpr float kPictureHeight = 360;
 // One frame of the page on ImGui's background list (nothing while it is closed and faded out).
 void DrawPage(float width, float height, float dt);
+// The game's own text entry (nn::swkbd: a code it asks for), on the page's on-screen keyboard alone over the game.
+// EntryStart (the guest thread): false while another is up. EntryWait (the same thread) blocks: 1 OK with *text, 0
+// cancelled, -1 no frame took it up within first_draw_ms (withdrawn). EntryActive: waiting or being typed (any thread).
+// EntryShowing / DrawEntry: the present thread, after DrawPage.
+bool EntryStart(const std::string &title, int min_len, int max_len, bool digits);
+int EntryWait(std::string *text, uint32_t first_draw_ms);
+bool EntryActive();
+bool EntryShowing();
+void DrawEntry(float width, float height, float dt);
 // The page's state for the tests and the log: {"open","entry","focus","modal","shown","input","capturing","stops":[ids]}.
 std::string PageState();
 
