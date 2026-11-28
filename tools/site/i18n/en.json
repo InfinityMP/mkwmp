@@ -60,7 +60,7 @@
     "lead": "Point MKWMP at your own copy of MKW for the handheld console, version 1.8.0, as a .nup, an .nx or a folder. It does the rest.",
     "section": "What the launcher does",
     "s1": "Downloads mkw-recomp",
-    "s1c": "mkw-recomp 0.1.18, the official release, checked against its known hash. On a CPU without AVX2 it picks the build made for it.",
+    "s1c": "mkw-recomp 0.1.18-mkwmp, MKWMP's own build of the 0.1.18 release, checked against its known hash. On a CPU without AVX2 it picks the build made for it.",
     "s2": "Uses your copy",
     "s2c": "It reads your copy where it is, or copies it, as you choose. Nothing of the game is downloaded.",
     "s3": "Builds the game",
@@ -72,7 +72,7 @@
     "shot_alt": "The game setup in progress: a progress bar, the current step and the time left.",
     "shot_cap": "The first setup takes a while. After that the game starts in seconds.",
     "credit": "Thanks to mkw-recomp",
-    "creditc": "<a href=\"https://github.com/adriadam10/mkw-recomp\">mkw-recomp</a>, a static recompilation of MKW, is made by <a href=\"https://github.com/adriadam10\">Adrià</a> and released under the MIT License. MKWMP installs the official release and builds on it with permission of that license."
+    "creditc": "<a href=\"https://github.com/adriadam10/mkw-recomp\">mkw-recomp</a>, a static recompilation of MKW, is made by <a href=\"https://github.com/adriadam10\">Adrià</a> and released under the MIT License. MKWMP installs its own build of it, with the additions online play needs, and builds on it with permission of that license."
   },
   "offline": {
     "title": "Offline first, online when you want",
@@ -117,7 +117,7 @@
     "r1c": "B or Guide returns to the game where you left it.",
     "r2": "Friends without leaving",
     "r2c": "See who's online and answer requests from the overlay.",
-    "note": "The overlay needs mkw-recomp 0.1.18 with the MKWMP mod: the launcher sets up both.",
+    "note": "The overlay needs mkw-recomp 0.1.18-mkwmp with the MKWMP mod: the launcher sets up both.",
     "shot_alt": "The overlay: the paused game shrunk into the Home screen's Play tile."
   },
   "mods": {
@@ -209,7 +209,7 @@
     "hosting": "Hosting guide",
     "bug": "Report a bug",
     "legal": "MKWMP is an independent, open-source community project, not affiliated with or endorsed by the game's publisher. All trademarks belong to their owners. You need your own copy of the game. The art here is MKWMP's own.",
-    "credits": "Built on <a href=\"https://github.com/adriadam10/mkw-recomp\">mkw-recomp</a>, a static recompilation of MKW by <a href=\"https://github.com/adriadam10\">Adrià</a> (MIT License). MKWMP installs the official release."
+    "credits": "Built on <a href=\"https://github.com/adriadam10/mkw-recomp\">mkw-recomp</a>, a static recompilation of MKW by <a href=\"https://github.com/adriadam10\">Adrià</a> (MIT License). MKWMP installs its own build of it, with the additions online play needs."
   },
   "hints": {
     "move": "Move",

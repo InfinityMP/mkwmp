@@ -345,8 +345,8 @@ public class LauncherTests
         File.WriteAllBytes(Path.Combine(rig.Game, "mkw.exe"), "some other build"u8);
         await l.SaveSettingsAsync(l.Settings with { Slot = 2 });
         await l.FindGameAsync();
-        Assert.Equal("Unknown mkw-recomp: MKWMP needs 0.1.18", l.PlayProblem);
-        Assert.Equal((TargetStatus.Unsupported, "GET 0.1.18"), (l.Game.Check!.Status, l.Game.Check.FixLabel));
+        Assert.Equal("Unknown mkw-recomp: MKWMP needs 0.1.18-mkwmp", l.PlayProblem);
+        Assert.Equal((TargetStatus.Unsupported, "GET 0.1.18-mkwmp"), (l.Game.Check!.Status, l.Game.Check.FixLabel));
     }
 
     [Fact]

@@ -40,8 +40,9 @@ public static partial class RecompSettings
     /// The runtimes whose settings this table describes (others name or read some keys differently).
     /// 0.1.16-mkwmp is the fork's next build: upstream 0.1.16's menu, unchanged. 0.1.17 is upstream's next release:
     /// 0.1.16's menu and its own new rows (<see cref="Has017Rows"/>); 0.1.18 has those and its own (<see cref="Has018Rows"/>).
+    /// 0.1.18-mkwmp is the fork's build of 0.1.18: the same menu and mkw.ini keys (plugin API 5 and 6 add no setting).
     /// </summary>
-    public static readonly IReadOnlyList<string> Runtimes = ["0.1.15", "0.1.15-mkwmp", "0.1.16", "0.1.16-mkwmp", "0.1.16-mkwmp.1", "0.1.17", "0.1.18"];
+    public static readonly IReadOnlyList<string> Runtimes = ["0.1.15", "0.1.15-mkwmp", "0.1.16", "0.1.16-mkwmp", "0.1.16-mkwmp.1", "0.1.17", "0.1.18", "0.1.18-mkwmp"];
 
     /// <summary>
     /// The Logic rate row came right after upstream 0.1.15 (the fork's 0.1.15-mkwmp is built from
@@ -66,7 +67,7 @@ public static partial class RecompSettings
     /// (MKW_TEX_PRESSURE, #747) and the periodic VRAM line (MKW_VRAM_LOG). Not MKW_UDMABUF (#782: Linux's udmabuf) nor
     /// MKW_PASS_HAZARDS (#791: a renderer experiment, off by default, with no text for players).
     /// </summary>
-    internal static bool Has018Rows(string version) => version is "0.1.18";
+    internal static bool Has018Rows(string version) => version is "0.1.18" or "0.1.18-mkwmp";
 
     /// <summary>
     /// Where the setup puts the HDR tone mapper's programs (prepare.py <c>tonemap</c>, from 0.1.16).

@@ -6,13 +6,14 @@ namespace Mkwmp.Core.Targets.MkwRecomp;
 /// <summary>
 /// The mkw-recomp build this launcher installs. One entry per launcher version, changed by hand
 /// in a launcher release (the <c>bump-mkw-recomp</c> workflow): the values come from the release
-/// itself (<c>gh api repos/adriadam10/mkw-recomp/releases/tags/&lt;tag&gt;</c>: the asset's <c>size</c> and
+/// itself (<c>gh api repos/anarqz/mkw-recomp/releases/tags/&lt;tag&gt;</c>: the asset's <c>size</c> and
 /// <c>digest</c>) and from the zip (the SHA-256 of its mkw.exe, which must be the one in
 /// <see cref="Recomp.Known"/>; the sum of its entries' sizes).
 /// <para>
-/// mkw-recomp is Adrià's work (MIT, github.com/adriadam10/mkw-recomp). From 0.1.17 MKWMP installs its
-/// official release: everything the MKWMP mod needs (plugin API 4, the setup and the window under
-/// Wine / Proton) is upstream there. Up to 0.1.16-mkwmp.1 it installed its own fork (anarqz/mkw-recomp).
+/// mkw-recomp is Adrià's work (MIT, github.com/adriadam10/mkw-recomp). From 0.1.18-mkwmp MKWMP installs its
+/// own build again (fork anarqz/mkw-recomp): upstream 0.1.18 as released plus plugin API 5 (an overlay drawn by
+/// the plugin) and 6 (the in-game settings for a plugin's page, menu_redirect, hacks_lock), which the MKWMP mod's
+/// in-game page needs. 0.1.17 and 0.1.18 were the official releases; up to 0.1.16-mkwmp.1 it was the fork too.
 /// The zip holds the runtime and the tools its setup uses; it holds nothing of the game.
 /// </para>
 /// </summary>
@@ -47,7 +48,7 @@ public static class RecompRuntime
     /// <summary>What the window says wherever mkw-recomp is installed or named (About, the install step).</summary>
     public const string CreditSummary =
         "The game runs on mkw-recomp, a static recompilation of MKW by Adrià and its contributors (MIT License). "
-        + "MKWMP installs its official release. mkw-recomp builds the game from your own "
+        + "MKWMP installs its own build of it, with the additions online play needs. mkw-recomp builds the game from your own "
         + "copy, on your device; MKWMP is not affiliated with mkw-recomp or with Switch.";
 
     /// <summary>
@@ -61,38 +62,39 @@ public static class RecompRuntime
     public static RuntimeManifest For(bool v3) => v3 ? Main : NoAvx2;
 
     /// <summary>
-    /// The pinned build: the official mkw-recomp 0.1.18, the Windows zip (also what runs under Proton). It has
-    /// what the fork's 0.1.16-mkwmp.1 added (plugin API 4, upstream #743; the setup under Wine, #738; no SDL x11
-    /// driver under Proton, #739) and the same game id as 0.1.16 and 0.1.17 (c9bbcb75a9ac9a49), so an installed game
-    /// keeps its compiled code. 0.1.18 fixes the silent 0xC0000409 exit on Windows 11 at a guest thread's end (#751)
-    /// and downloads DLSS, FSR 3.1 and RenHDrum when they are picked (<see cref="RecompLibs"/>). Our fork's two
-    /// unreleased Wine fixes are done without it: shadow storage by the launcher (<see cref="RecompLaunchEnv"/>), the
-    /// early XInput ask by the mod (native/probe/src/winepad.c).
+    /// The pinned build: MKWMP's mkw-recomp 0.1.18-mkwmp (fork anarqz/mkw-recomp), the Windows zip (also what runs
+    /// under Proton). It is upstream 0.1.18 as released (the silent 0xC0000409 exit on Windows 11 fixed, #751; DLSS,
+    /// FSR 3.1 and RenHDrum downloaded when picked, <see cref="RecompLibs"/>) plus plugin API 5 (an overlay drawn by the
+    /// plugin) and 6 (the in-game settings for a plugin's page, menu_redirect, hacks_lock), which the mod's in-game page
+    /// uses. Nothing under runtime/cpu changes: the same game id as 0.1.16 to 0.1.18 (c9bbcb75a9ac9a49), so an installed
+    /// game keeps its compiled code. Our fork's two unreleased Wine fixes are still done without it: shadow storage by
+    /// the launcher (<see cref="RecompLaunchEnv"/>), the early XInput ask by the mod (native/probe/src/winepad.c).
     /// </summary>
     public static RuntimeManifest Main { get; } = new()
     {
         Name = "mkw-recomp",
-        Version = "0.1.18",
-        Repository = "adriadam10/mkw-recomp",
-        Tag = "v0.1.18",
-        Asset = "mkw-recomp-0.1.18-windows-x64.zip",
-        Size = 221_949_886,
-        Sha256 = "ff655d6dc566d315c9f33f96b9b94b7dc7e9c1b383091ed36c7f35921b6444c8",
+        Version = "0.1.18-mkwmp",
+        Repository = "anarqz/mkw-recomp",
+        Tag = "v0.1.18-mkwmp",
+        Asset = "mkw-recomp-0.1.18-mkwmp-windows-x64.zip",
+        Size = 222_047_750,
+        Sha256 = "0f6ac1cd97821176aa7dbf5eb3f88a992e41ba0b3a28addde6e525cc5eccc59a",
         Executable = Recomp.Exe,
-        ExecutableSha256 = "84874fe56ea156ee7e10095d9f1c70a3877a5c8f280feb43ecc5c9a94678ce06",
+        ExecutableSha256 = "5f411accafbc0f0026bfa018f35062e665f678492639f6ecd3cfe9581c296d8f",
         // 23,349 files under one "mkw-recomp/" folder; most of the size is setup/ (clang, zig, glslc, python).
-        InstalledSize = 741_365_270,
+        InstalledSize = 741_672_549,
         // Measured on an install of game 1.8.0 set up with "link" (the game's data is not copied):
         // spirv 1.80 GB, pipeline cache 0.49 GB, setup-work 0.37 GB, mkwgame.dll 0.23 GB, exefs,
         // sm86 and python's caches 0.07 GB: 2.96 GB, rounded up.
         SetupSpace = 3_500_000_000,
-        // The fork's builds this launcher installed before (0.1.15-mkwmp ... 0.1.16-mkwmp.1): an install of one is
-        // updated in place to the official release, keeping the game, its setup and the player's saves (Preserved).
+        // The fork's builds (0.1.15-mkwmp ... 0.1.16-mkwmp.1, this one and its point releases): an install of one is
+        // updated in place, keeping the game, its setup and the player's saves (Preserved).
         LineageSuffix = "-mkwmp",
-        // An official release installed by hand that the MKWMP mod ran on (0.1.15 to 0.1.17) is updated in place too:
-        // players who picked their own install were left on 0.1.17 (fixed in MKWMP 1.4.7). All three have 0.1.18's
-        // game id (c9bbcb75a9ac9a49): the game code stays. Older releases have no plugin API and are left alone.
-        UpdatesFrom = ["0.1.15", "0.1.16", "0.1.17"],
+        // An official release that the MKWMP mod ran on is updated in place too: 0.1.15 to 0.1.17 installed by hand
+        // (players who picked their own install were left on 0.1.17, fixed in MKWMP 1.4.7), and 0.1.18, which this
+        // launcher installed itself before this pin. All four have this build's game id (c9bbcb75a9ac9a49): the game
+        // code stays. Older releases have no plugin API and are left alone.
+        UpdatesFrom = ["0.1.15", "0.1.16", "0.1.17", "0.1.18"],
         FolderName = "mkw-recomp",
         Preserved =
         [
@@ -116,7 +118,7 @@ public static class RecompRuntime
             CreditSummary,
             "mkw-recomp",
             new Uri("https://github.com/adriadam10/mkw-recomp"),
-            new Uri("https://github.com/adriadam10/mkw-recomp/tree/v0.1.18"),
+            new Uri("https://github.com/anarqz/mkw-recomp/tree/v0.1.18-mkwmp"),
             "MIT",
             Notice,
             "licenses")
@@ -137,12 +139,12 @@ public static class RecompRuntime
     /// </summary>
     public static RuntimeManifest NoAvx2 { get; } = Main with
     {
-        Asset = "mkw-recomp-0.1.18-windows-x64-noavx2.zip",
-        Size = 221_839_821,
-        Sha256 = "7ce3148d23a2fe255ee36536bd24e027bc4313c54eff50a590e73cb33fa32ccc",
-        ExecutableSha256 = "38b545ce7f017183c8919f958311e3d6b6083c61326f27b95d4a6fcff4513f83",
+        Asset = "mkw-recomp-0.1.18-mkwmp-windows-x64-noavx2.zip",
+        Size = 221_939_874,
+        Sha256 = "98f459d13906e964efc6e5a16c1c1d7c886a66c0ebea10f366b1b0726cc4958e",
+        ExecutableSha256 = "a9e0b73760220d480ebf7e20073f50dcbed7877346c3c5859606a86bc8f22613",
         // 23,350 files: the main zip's, its own mkw.exe, and setup/cpu-level.
-        InstalledSize = 741_077_529,
+        InstalledSize = 741_382_248,
         Variant = "no AVX2",
         VariantKey = "core.runtime.variant_noavx2",
         // The main zip's mkw.exe needs AVX2: it would not start here.

@@ -62,8 +62,8 @@
 
 // The one mkw-recomp the mod runs on (launcher/src/Mkwmp.Core/Targets/MkwRecomp/Recomp.cs, Supported): its plugin API's
 // port_version, exactly; or MKWMP's own build of that release (the fork's tags: "0.1.18-mkwmp", "0.1.18-mkwmp.1", as
-// 0.1.15-mkwmp and 0.1.16-mkwmp.1 were), which adds plugin API 5 to it. What the runtime can do is never read from
-// this string: every entry is taken by the size of its table (overlay.c, ingame.h, camera.c).
+// 0.1.15-mkwmp and 0.1.16-mkwmp.1 were), which adds plugin API 5 and 6 to it. What the runtime can do is never read
+// from this string: every entry is taken by the size of its table (overlay.c, ingame.h, camera.c).
 #define MKWMP_RECOMP_VERSION "0.1.18"
 #define MKWMP_RECOMP_FORK "-mkwmp"
 

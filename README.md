@@ -368,7 +368,7 @@ Requests that help obtain or copy games, keys or firmware, unlock paid content o
 
 ## Credits and license
 
-- Built on **[mkw-recomp](https://github.com/adriadam10/mkw-recomp)**, a static recompilation of MKW by [Adrià](https://github.com/adriadam10), released under the MIT License. MKWMP installs the official release.
+- Built on **[mkw-recomp](https://github.com/adriadam10/mkw-recomp)**, a static recompilation of MKW by [Adrià](https://github.com/adriadam10), released under the MIT License. MKWMP installs its own build of it ([anarqz/mkw-recomp](https://github.com/anarqz/mkw-recomp), 0.1.18-mkwmp: the 0.1.18 release with the additions online play needs).
 - Third-party components and their licenses: [NOTICE.md](NOTICE.md). The art in this repository is MKWMP's own.
 
 MKWMP is free software under the **GNU General Public License, version 3 or later**. See [LICENSE](LICENSE).

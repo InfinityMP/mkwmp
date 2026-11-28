@@ -45,7 +45,7 @@ public static class RecompLaunchEnv
 
     /// <summary>
     /// Set for a developer's mkw.exe the launcher accepts as the pinned one (<c>[dev] recomp_exe_sha256</c>): the mod runs only
-    /// on mkw-recomp 0.1.18 by the version the runtime reports, and a test build may report another (backend_plugin.c).
+    /// on mkw-recomp 0.1.18 or MKWMP's 0.1.18-mkwmp[.N] by the version the runtime reports, and a test build may report another (backend_plugin.c).
     /// </summary>
     public const string DevRecomp = "MKWMP_DEV_RECOMP";
 

@@ -99,7 +99,7 @@ public class GameSettingsTests
     {
         var (_, install, ini, _) = Game();
         GameSettingsSchema For(string version) => RecompSettings.Schema(install with { Version = version }, NoEnv)!;
-        Assert.Equal(["0.1.15", "0.1.15-mkwmp", "0.1.16", "0.1.16-mkwmp", "0.1.16-mkwmp.1", "0.1.17", "0.1.18"], RecompSettings.Runtimes);
+        Assert.Equal(["0.1.15", "0.1.15-mkwmp", "0.1.16", "0.1.16-mkwmp", "0.1.16-mkwmp.1", "0.1.17", "0.1.18", "0.1.18-mkwmp"], RecompSettings.Runtimes);
         string[] rows016 = ["hdr_tonemap", "hdr_peak", "hdr_white", "keyboard_mouse", "gb_mature"];
 
         // upstream 0.1.15: no Logic rate (it came right after that release) and none of 0.1.16's rows
@@ -112,14 +112,15 @@ public class GameSettingsTests
         Assert.All(rows016, id => Assert.Null(fork15.Find(id)));
         Assert.Equal(v15.Settings.Count() + 1, fork15.Settings.Count());
 
-        foreach (var version in new[] { "0.1.16", "0.1.16-mkwmp", "0.1.16-mkwmp.1", "0.1.17", "0.1.18" })
+        foreach (var version in new[] { "0.1.16", "0.1.16-mkwmp", "0.1.16-mkwmp.1", "0.1.17", "0.1.18", "0.1.18-mkwmp" })
         {
             var s = For(version);
             Assert.NotNull(s.Find("logic_hz"));
-            var has017 = version is "0.1.17" or "0.1.18";
-            Assert.Equal(fork15.Settings.Count() + rows016.Length + (has017 ? Rows017.Length : 0) + (version == "0.1.18" ? Rows018.Length : 0), s.Settings.Count());
+            var has017 = version is "0.1.17" or "0.1.18" or "0.1.18-mkwmp";
+            var has018 = version is "0.1.18" or "0.1.18-mkwmp";
+            Assert.Equal(fork15.Settings.Count() + rows016.Length + (has017 ? Rows017.Length : 0) + (has018 ? Rows018.Length : 0), s.Settings.Count());
             Assert.All(Rows017, id => Assert.Equal(has017, s.Find(id) is not null));
-            Assert.All(Rows018, id => Assert.Equal(version == "0.1.18", s.Find(id) is not null));
+            Assert.All(Rows018, id => Assert.Equal(has018, s.Find(id) is not null));
             // cfg.c metas: defaults, and what is read only at start
             var tonemap = s.Find("hdr_tonemap")!;
             Assert.Equal((GameSettingKind.Choice, "vanilla", true, "HDR tone mapper"), (tonemap.Kind, tonemap.Default, tonemap.RequiresRestart, tonemap.Label));

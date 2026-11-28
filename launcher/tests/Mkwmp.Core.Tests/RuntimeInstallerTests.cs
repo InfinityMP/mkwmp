@@ -12,7 +12,7 @@ namespace Mkwmp.Core.Tests;
 /// <summary>A release host inside the test: one file at one address, with Range, and the ways a download goes wrong.</summary>
 internal sealed class FakeReleaseHost : HttpMessageHandler
 {
-    public const string Url = "http://runtime.test/adriadam10/mkw-recomp/releases/download/v0.1.18/runtime.zip";
+    public const string Url = "http://runtime.test/anarqz/mkw-recomp/releases/download/v0.1.18-mkwmp/runtime.zip";
 
     public byte[] File { get; set; } = [];
 
@@ -101,7 +101,7 @@ internal sealed class FakeReleaseHost : HttpMessageHandler
 /// <summary>A folder, a fake release and an installer on it. The "runtime" is a few small files; mkw.exe stand-ins are known to <see cref="Recomp"/> by hash.</summary>
 internal sealed class RuntimeRig : IDisposable
 {
-    public const string Pinned = "0.1.18";
+    public const string Pinned = "0.1.18-mkwmp";
 
     /// <summary>The pin before this one, whose manifest kept setup\ whole on an update.</summary>
     public const string PreviousPin = "0.1.15-mkwmp";
@@ -279,25 +279,25 @@ internal sealed class RuntimeRig : IDisposable
 public class RuntimeManifestTests
 {
     [Fact]
-    public void The_pinned_runtime_is_one_official_release_and_never_the_latest()
+    public void The_pinned_runtime_is_one_fork_release_and_never_the_latest()
     {
         var m = RecompRuntime.For(v3: true);
         Assert.Same(RecompRuntime.Main, m);
         Assert.Null(m.Variant);
-        Assert.Equal("0.1.18", m.Label);
+        Assert.Equal("0.1.18-mkwmp", m.Label);
         Assert.Empty(m.Unsuitable);
-        Assert.Equal("0.1.18", m.Version);
-        Assert.Equal("adriadam10/mkw-recomp", m.Repository);
-        Assert.Equal("v0.1.18", m.Tag);
-        Assert.Equal("mkw-recomp-0.1.18-windows-x64.zip", m.Asset);
-        Assert.Equal(221_949_886, m.Size);
-        Assert.Equal("ff655d6dc566d315c9f33f96b9b94b7dc7e9c1b383091ed36c7f35921b6444c8", m.Sha256);
-        Assert.Equal("84874fe56ea156ee7e10095d9f1c70a3877a5c8f280feb43ecc5c9a94678ce06", m.ExecutableSha256);
-        Assert.Equal(741_365_270, m.InstalledSize);
+        Assert.Equal("0.1.18-mkwmp", m.Version);
+        Assert.Equal("anarqz/mkw-recomp", m.Repository);
+        Assert.Equal("v0.1.18-mkwmp", m.Tag);
+        Assert.Equal("mkw-recomp-0.1.18-mkwmp-windows-x64.zip", m.Asset);
+        Assert.Equal(222_047_750, m.Size);
+        Assert.Equal("0f6ac1cd97821176aa7dbf5eb3f88a992e41ba0b3a28addde6e525cc5eccc59a", m.Sha256);
+        Assert.Equal("5f411accafbc0f0026bfa018f35062e665f678492639f6ecd3cfe9581c296d8f", m.ExecutableSha256);
+        Assert.Equal(741_672_549, m.InstalledSize);
         Assert.Equal(3_500_000_000, m.SetupSpace);
-        Assert.Equal("https://github.com/adriadam10/mkw-recomp/tree/v0.1.18", m.Credit.SourceUrl.ToString());
+        Assert.Equal("https://github.com/anarqz/mkw-recomp/tree/v0.1.18-mkwmp", m.Credit.SourceUrl.ToString());
         // The address names the tag and the file: no "latest", no API that lists releases.
-        Assert.Equal("https://github.com/adriadam10/mkw-recomp/releases/download/v0.1.18/mkw-recomp-0.1.18-windows-x64.zip", m.Url.ToString());
+        Assert.Equal("https://github.com/anarqz/mkw-recomp/releases/download/v0.1.18-mkwmp/mkw-recomp-0.1.18-mkwmp-windows-x64.zip", m.Url.ToString());
         Assert.DoesNotContain("latest", m.Url.ToString(), StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("api.github.com", m.Url.ToString(), StringComparison.OrdinalIgnoreCase);
     }
@@ -309,16 +309,16 @@ public class RuntimeManifestTests
         var main = RecompRuntime.Main;
         Assert.Same(RecompRuntime.NoAvx2, m);
         Assert.Equal((main.Version, main.Repository, main.Tag), (m.Version, m.Repository, m.Tag));
-        Assert.Equal("mkw-recomp-0.1.18-windows-x64-noavx2.zip", m.Asset);
-        Assert.Equal(221_839_821, m.Size);
-        Assert.Equal("7ce3148d23a2fe255ee36536bd24e027bc4313c54eff50a590e73cb33fa32ccc", m.Sha256);
-        Assert.Equal("38b545ce7f017183c8919f958311e3d6b6083c61326f27b95d4a6fcff4513f83", m.ExecutableSha256);
-        Assert.Equal(741_077_529, m.InstalledSize);
-        Assert.Equal("https://github.com/adriadam10/mkw-recomp/releases/download/v0.1.18/mkw-recomp-0.1.18-windows-x64-noavx2.zip", m.Url.ToString());
+        Assert.Equal("mkw-recomp-0.1.18-mkwmp-windows-x64-noavx2.zip", m.Asset);
+        Assert.Equal(221_939_874, m.Size);
+        Assert.Equal("98f459d13906e964efc6e5a16c1c1d7c886a66c0ebea10f366b1b0726cc4958e", m.Sha256);
+        Assert.Equal("a9e0b73760220d480ebf7e20073f50dcbed7877346c3c5859606a86bc8f22613", m.ExecutableSha256);
+        Assert.Equal(741_382_248, m.InstalledSize);
+        Assert.Equal("https://github.com/anarqz/mkw-recomp/releases/download/v0.1.18-mkwmp/mkw-recomp-0.1.18-mkwmp-windows-x64-noavx2.zip", m.Url.ToString());
         // Both builds' mkw.exe are this version to the launcher; the main one does not run where this one is pinned.
         Assert.Contains((m.Version, m.ExecutableSha256), Recomp.Known);
         Assert.Equal([main.ExecutableSha256], m.Unsuitable);
-        Assert.Equal("0.1.18 (no AVX2)", m.Label);
+        Assert.Equal("0.1.18-mkwmp (no AVX2)", m.Label);
         Assert.Equal((main.Preserved, main.Credit, main.FolderName, main.SetupSpace), (m.Preserved, m.Credit, m.FolderName, m.SetupSpace));
         Assert.True(m.SameLineage("0.1.16-mkwmp"));
     }
@@ -335,9 +335,13 @@ public class RuntimeManifestTests
         Assert.Same(m, new MkwRecompTarget("1.4.0").Runtime);
         Assert.True(m.SameLineage("0.1.15-mkwmp"));
         Assert.True(m.SameLineage("0.1.16-mkwmp"));
-        // the fork's last build, which this launcher installed before: updated in place to the official release
+        // the fork's earlier builds, which this launcher installed before: updated in place
         Assert.True(m.SameLineage("0.1.16-mkwmp.1"));
+        Assert.True(m.SameLineage("0.1.18-mkwmp"));
+        Assert.True(m.SameLineage("0.1.18-mkwmp.1"));
+        // the official 0.1.18, the launcher's pin before this one: updated in place to the fork's build of it
         Assert.True(m.SameLineage("0.1.18"));
+        Assert.True(RecompRuntime.NoAvx2.SameLineage("0.1.18"));
         // an official release the mod ran on, installed by hand, is updated in place too: the launcher runs only the pinned one
         Assert.True(m.SameLineage("0.1.15"));
         Assert.True(m.SameLineage("0.1.16"));
@@ -912,7 +916,7 @@ public class RuntimeInstallerTests
     {
         using var main = new RuntimeRig();
         using var rig = RuntimeRig.NoAvx2Rig();
-        Assert.Equal("0.1.18 (no AVX2)", rig.Manifest.Label);
+        Assert.Equal("0.1.18-mkwmp (no AVX2)", rig.Manifest.Label);
         // Installed on a processor with AVX2, then brought here.
         await main.Installer.InstallAsync(rig.Folder, null, null, default);
         rig.Put("profile/save.bin", "save");
@@ -1006,7 +1010,7 @@ public class LauncherRuntimeTests
         view = home.Launcher.Runtime;
         Assert.Equal(RuntimeState.Installed, view.State);
         Assert.Equal((RuntimeRig.Pinned, home.Files.Folder, false), (view.InstalledVersion, view.Folder, view.Foreign));
-        Assert.Equal("mkw-recomp 0.1.18 installed", view.Note);
+        Assert.Equal("mkw-recomp 0.1.18-mkwmp installed", view.Note);
         Assert.False(view.Busy);
         // The window was shown each phase, with bytes.
         var seen = home.States.Select(s => s.State).Distinct().ToList();
@@ -1060,7 +1064,7 @@ public class LauncherRuntimeTests
         await home.Launcher.InstallRuntimeAsync(null, default);
 
         view = home.Launcher.Runtime;
-        Assert.Equal((RuntimeState.Installed, RuntimeRig.Pinned, "mkw-recomp updated to 0.1.18"), (view.State, view.InstalledVersion, view.Note));
+        Assert.Equal((RuntimeState.Installed, RuntimeRig.Pinned, "mkw-recomp updated to 0.1.18-mkwmp"), (view.State, view.InstalledVersion, view.Note));
         Assert.Equal(mine, home.Launcher.Settings.Game);
         Assert.Equal("new python",File.ReadAllText(Path.Combine(mine, "setup", "python", "python.exe")));
         Assert.Equal("save", File.ReadAllText(Path.Combine(mine, "profile", "save.bin")));
@@ -1076,11 +1080,11 @@ public class LauncherRuntimeTests
         Assert.Null(RuntimeInstaller.ManagedVersion(theirs));
         var view = home.Launcher.Runtime;
         Assert.Equal((RuntimeState.UpdateAvailable, "0.1.17", RuntimeRig.Pinned, theirs, false), (view.State, view.InstalledVersion, view.PinnedVersion, view.Folder, view.Foreign));
-        // MKWMP runs on 0.1.18 only: PLAY is refused, and the checklist's way out is the update in place, not a second install
+        // MKWMP runs on 0.1.18-mkwmp only: PLAY is refused, and the checklist's way out is the update in place, not a second install
         Assert.NotNull(home.Launcher.PlayProblem);
         Assert.Equal(TargetStatus.Unsupported, home.Launcher.Game.Check!.Status);
         var row = home.Launcher.Checklist.Find(CheckId.Runtime)!;
-        Assert.Equal((CheckState.Needed, Strings.RuntimeUpdateNeeded("mkw-recomp", "0.1.18")), (row.State, row.Status));
+        Assert.Equal((CheckState.Needed, Strings.RuntimeUpdateNeeded("mkw-recomp", "0.1.18-mkwmp")), (row.State, row.Status));
         Assert.Equal(CheckActionKind.InstallRuntime, row.Action!.Kind);
         Assert.Contains("Update", row.Action.Label, StringComparison.Ordinal);
         Assert.False(home.Launcher.Checklist.Ready);
@@ -1088,7 +1092,7 @@ public class LauncherRuntimeTests
         await home.Launcher.InstallRuntimeAsync(null, default);
 
         view = home.Launcher.Runtime;
-        Assert.Equal((RuntimeState.Installed, RuntimeRig.Pinned, "mkw-recomp updated to 0.1.18"), (view.State, view.InstalledVersion, view.Note));
+        Assert.Equal((RuntimeState.Installed, RuntimeRig.Pinned, "mkw-recomp updated to 0.1.18-mkwmp"), (view.State, view.InstalledVersion, view.Note));
         Assert.Equal(theirs, home.Launcher.Settings.Game);
         Assert.Equal(RuntimeRig.NewExe, File.ReadAllBytes(Path.Combine(theirs, "mkw.exe")));
         Assert.Equal("save", File.ReadAllText(Path.Combine(theirs, "profile", "save.bin")));
@@ -1117,7 +1121,7 @@ public class LauncherRuntimeTests
     {
         await using var home = new Home(f => f.ExistingInstall(RuntimeRig.NoAvx2Exe, Path.Combine(f.Root, "mine")), game: "mine");
         var view = home.Launcher.Runtime;
-        Assert.Equal((RuntimeState.Installed, RuntimeRig.Pinned, "0.1.18", (string?)null), (view.State, view.InstalledVersion, view.PinnedLabel, view.PinnedVariant));
+        Assert.Equal((RuntimeState.Installed, RuntimeRig.Pinned, "0.1.18-mkwmp", (string?)null), (view.State, view.InstalledVersion, view.PinnedLabel, view.PinnedVariant));
     }
 
     [Fact]
@@ -1126,12 +1130,12 @@ public class LauncherRuntimeTests
         await using var home = new Home(f => f.ExistingInstall(RuntimeRig.NewExe, Path.Combine(f.Root, "mine")), game: "mine", files: RuntimeRig.NoAvx2Rig);
         var mine = Path.Combine(home.Files.Root, "mine");
         var view = home.Launcher.Runtime;
-        Assert.Equal((RuntimeState.UpdateAvailable, RuntimeRig.Pinned, "0.1.18 (no AVX2)", mine), (view.State, view.InstalledVersion, view.PinnedLabel, view.Folder));
+        Assert.Equal((RuntimeState.UpdateAvailable, RuntimeRig.Pinned, "0.1.18-mkwmp (no AVX2)", mine), (view.State, view.InstalledVersion, view.PinnedLabel, view.Folder));
 
         await home.Launcher.InstallRuntimeAsync(null, default);
 
         view = home.Launcher.Runtime;
-        Assert.Equal((RuntimeState.Installed, RuntimeRig.Pinned, "mkw-recomp updated to 0.1.18 (no AVX2)"), (view.State, view.InstalledVersion, view.Note));
+        Assert.Equal((RuntimeState.Installed, RuntimeRig.Pinned, "mkw-recomp updated to 0.1.18-mkwmp (no AVX2)"), (view.State, view.InstalledVersion, view.Note));
         Assert.Equal(RuntimeRig.NoAvx2Exe, File.ReadAllBytes(Path.Combine(mine, "mkw.exe")));
         Assert.Equal("save", File.ReadAllText(Path.Combine(mine, "profile", "save.bin")));
     }
