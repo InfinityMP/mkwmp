@@ -86,8 +86,12 @@ public static class WineHost
         }
     }
 
-    /// <summary>Programs every Wine and Proton prefix has in system32 (wineboot makes the prefix); never on Windows.</summary>
-    internal static readonly string[] WineSystemFiles = ["wineboot.exe", "winecfg.exe", "winemenubuilder.exe"];
+    /// <summary>
+    /// Programs every Wine and Proton prefix has in system32 (wineboot makes the prefix); never on Windows. A property, not a
+    /// field: <see cref="How"/> is set by the type initializer above any field below it, and 1.6.2 read this list as null there
+    /// (the launcher closed at start on every PC with the registry key, #23).
+    /// </summary>
+    internal static IReadOnlyList<string> WineSystemFiles => ["wineboot.exe", "winecfg.exe", "winemenubuilder.exe"];
 
     private static string? Detect()
     {

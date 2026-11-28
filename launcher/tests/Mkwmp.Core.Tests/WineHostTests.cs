@@ -19,6 +19,18 @@ public sealed class WineHostTests
     }
 
     [Fact]
+    public void The_type_initializer_reaches_the_system_files_check()
+    {
+        // 1.6.2: How = Detect() ran in the type initializer before the list of Wine programs was set; with the registry key
+        // present (any hint), Detect read it as null and the launcher closed at start. Every static the check uses must be
+        // ready while the initializer runs: none may be a field initialized after How.
+        var fields = typeof(WineHost).GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+        Assert.DoesNotContain(fields, f => f.Name.Contains("WineSystemFiles", StringComparison.Ordinal));
+        Assert.Equal(3, WineHost.WineSystemFiles.Count);
+        _ = WineHost.Detected; // the real initializer, on this machine
+    }
+
+    [Fact]
     public void Windows_with_a_wine_variable_set_is_not_wine()
     {
         Assert.Null(WineHost.Detect(false, Env(("WINEDLLOVERRIDES", "d3d11=n")), () => false, NoFiles));
