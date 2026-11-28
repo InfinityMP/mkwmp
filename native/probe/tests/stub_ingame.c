@@ -6,3 +6,4 @@ int ingame_install(const IngameHost *host) { (void)host; return INGAME_NONE; }
 int ingame_tier(void) { return INGAME_NONE; }
 int ingame_page_toggle(const char *by) { (void)by; return 0; }
 int ingame_page_open(void) { return 0; }
+int ingame_toast(const char *kind, const char *title, const char *body) { (void)kind; (void)title; (void)body; return 0; }

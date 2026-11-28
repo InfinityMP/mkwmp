@@ -97,6 +97,12 @@ void overlay_gate_set_combo(OverlayGate *g, OverlayCombo combo);
 // an idle pad until every button is up (L3 or R3 alone, LB, RB, Start alone stay the game's).
 OverlayTrigger overlay_gate(OverlayGate *g, OverlayPad *pad, uint64_t now_ms, int armed, int open);
 
+// mkw-recomp's own menu shortcut (MKW_MENU_SHORTCUT: Minus and Plus together, or the Guide button with guide_mode) taken
+// out of the pad before the runtime's shortcut reads it, as the runtime latches it: from the reading where it goes down
+// until neither button is down, both are kept from the game. Returns 1 in the reading where it went down. Plugin API 4
+// and 5 (the pad filter runs first); F1 cannot be kept from the runtime this way. *held: the latch, 0 at first.
+int overlay_menu_swallow(int *held, OverlayPad *pad, int guide_mode);
+
 // The overlay closed (or a trigger was refused): idle until every button is up, so the B that closed it stays there.
 void overlay_gate_closed(OverlayGate *g);
 
@@ -119,5 +125,10 @@ struct MkwPluginApi;
 // From mkw_plugin_init, when the game is set up for a launcher (mkwmp.toml names one): registers the pad filter where
 // the runtime has one and starts the overlay's thread. Without a launcher configured it does nothing.
 void overlay_install(const struct MkwPluginApi *api);
+// Plugin API 6 (menu_redirect, by the table's size): on 1, mkw-recomp's in-game menu never opens; F1, Esc and its pad
+// shortcut open the overlay instead (the in-game page, else the launcher's window), also after a fault of the in-game
+// drawing. Set at load, cleared (0) when the game ends. Without the entry: nothing (the pad filter swallows the pad
+// shortcut there, overlay_menu_swallow).
+void overlay_menu_redirect(const struct MkwPluginApi *api, int on);
 
 #endif

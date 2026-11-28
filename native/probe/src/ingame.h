@@ -5,8 +5,9 @@
 // reads no guest memory and runs no guest code. Implemented in C++ (src/ingame/); this is what the C core calls.
 //
 // Tiers, chosen by what the runtime's tables hold (their sizes, never its version string):
-//   INGAME_EXACT  plugin API 5 (MkwOverlay.triangles, texture_create, overlay_capture): Infinity's exact look, by the
-//                 mod's own Dear ImGui with Nunito; the toasts and the overlay page, the game running on behind it.
+//   INGAME_EXACT  plugin API 5 (MkwOverlay.triangles, texture_create, overlay_capture): the launcher's exact look, by
+//                 the mod's own Dear ImGui with Nunito; the toasts and the overlay page, the game running on behind it.
+//                 Plugin API 6 (settings_tabs / settings_rows / settings_set) adds the runtime's settings tabs as panes.
 //   INGAME_BASIC  plugin API 1 to 4 (mkw-recomp 0.1.18): the toasts with the runtime's rect and text, the same layout
 //                 and timing; the overlay page stays the launcher's window (overlay.c: POST /local/v1/overlay/open).
 //   INGAME_NONE   no overlay entry, or the drawing faulted: nothing is drawn and nothing is asked, so the launcher
@@ -55,6 +56,10 @@ int ingame_tier(void);   // now (INGAME_NONE after a fault)
 // opens the launcher's window overlay as before.
 int ingame_page_toggle(const char *by);
 int ingame_page_open(void);   // 1 while the in-game page is open (the game reads an idle pad)
+
+// A toast of the mod's own (kind "info", "warning", "error"), drawn with the launcher's ones in the same card; any
+// thread. 1: it will show; 0: no in-game toasts on this runtime now (the caller has logged it).
+int ingame_toast(const char *kind, const char *title, const char *body);
 
 #ifdef __cplusplus
 }

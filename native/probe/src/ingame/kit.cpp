@@ -32,16 +32,24 @@ std::vector<std::pair<const char *, const char *>> Wrap(ImFont *font, float size
     std::vector<std::pair<const char *, const char *>> lines;
     const char *at = text.c_str(), *end = at + text.size();
     const float scale = size / font->FontSize;
-    while (at < end) {
-        const char *cut = font->CalcWordWrapPositionA(scale, at, end, width);
-        if (cut == at) cut = at + 1; // a glyph wider than the line: one per line
-        const char *line_end = cut;
-        while (line_end > at && (line_end[-1] == ' ' || line_end[-1] == '\n')) --line_end;
-        lines.emplace_back(at, line_end);
-        at = cut;
-        while (at < end && (*at == ' ' || *at == '\n')) ++at;
+    // each paragraph (a line break of the text) on lines of its own; ImGui's word wrap does not break at '\n' itself
+    while (at <= end) {
+        const char *para_end = static_cast<const char *>(memchr(at, '\n', static_cast<size_t>(end - at)));
+        if (!para_end) para_end = end;
+        if (para_end == at) lines.emplace_back(at, at); // an empty paragraph: an empty line
+        while (at < para_end) {
+            const char *cut = font->CalcWordWrapPositionA(scale, at, para_end, width);
+            if (cut <= at) cut = at + 1; // a glyph wider than the line: one per line
+            const char *line_end = cut;
+            while (line_end > at && line_end[-1] == ' ') --line_end;
+            lines.emplace_back(at, line_end);
+            at = cut;
+            while (at < para_end && *at == ' ') ++at;
+        }
+        if (para_end == end) break;
+        at = para_end + 1;
     }
-    if (lines.empty()) lines.emplace_back(at, at);
+    if (lines.empty()) lines.emplace_back(text.c_str(), text.c_str());
     return lines;
 }
 
@@ -197,6 +205,13 @@ Icon g_icons[] = {
                  "M9.9,10 H10 M13.9,10 H14 M17.9,10 H18 M7.5,14 H16.5", {}},
     // MKWMP's own (not in Infinity's set): two sheets, for Copy Report
     {"copy", "M9,8.5 H19.5 V20.5 H9 Z M5.5,15.5 H4.5 V3.5 H15 V5", {}},
+    // the launcher's, for the runtime's settings tabs (Icons.xaml: Monitor, Card, Volume, Program, Shield)
+    {"monitor", "M4,4.5 H20 A1.5,1.5 0 0 1 21.5,6 V15 A1.5,1.5 0 0 1 20,16.5 H4 A1.5,1.5 0 0 1 2.5,15 V6 A1.5,1.5 0 0 1 4,4.5 Z M12,16.5 V20 M8,20 H16", {}},
+    {"card", "M7,3 H14.5 L18.5,7 V19.5 A1.5,1.5 0 0 1 17,21 H7 A1.5,1.5 0 0 1 5.5,19.5 V4.5 A1.5,1.5 0 0 1 7,3 Z M9,6.5 V10 M12,6.5 V10 M15,8 V10", {}},
+    {"volume", "M3,9.5 H7 L12,5 V19 L7,14.5 H3 Z M15.5,9 A4.5,4.5 0 0 1 15.5,15 M18,6 A8.5,8.5 0 0 1 18,18", {}},
+    {"program", "M4,4.5 H20 A1.5,1.5 0 0 1 21.5,6 V18 A1.5,1.5 0 0 1 20,19.5 H4 A1.5,1.5 0 0 1 2.5,18 V6 A1.5,1.5 0 0 1 4,4.5 Z M2.5,8.5 H21.5 "
+                "M7,12 L10,14.25 L7,16.5 M12.5,16.5 H16.5", {}},
+    {"shield", "M12,3 L20,6 V11.5 C20,16.5 16.5,19.8 12,21.5 C7.5,19.8 4,16.5 4,11.5 V6 Z", {}},
     // solid ones (IconFill.*): the first figure is the shape, the others are its holes
     {"fill.gamepad", "M7,5.5 H17 C20,5.5 21.6,8 22.1,11.5 L22.9,16.8 C23.2,19.4 20.4,20.6 18.9,18.7 L16.7,16 H7.3 L5.1,18.7 C3.6,20.6 0.8,19.4 1.1,16.8 "
                      "L1.9,11.5 C2.4,8 4,5.5 7,5.5 Z M6.6,8.4 H8.4 V9.8 H9.8 V11.6 H8.4 V13 H6.6 V11.6 H5.2 V9.8 H6.6 Z M15.6,9.2 A0.95,0.95 0 1 0 17.5,9.2 "
@@ -292,30 +307,51 @@ FontSet *BuildFonts(float scale) {
     set->atlas->Flags |= ImFontAtlasFlags_NoMouseCursors; // the page draws its own cursor
     set->nunito = true;
     const float s = scale < 0.5f ? 0.5f : scale;
-    // the toasts: Latin with Latin-1 and Extended-A, the Romanian and Cyrillic letters, the general punctuation (… – — “ ” •), € and ™
-    static const ImWchar ranges[] = {0x0020, 0x017F, 0x0218, 0x021B, 0x0400, 0x045F, 0x2010, 0x2027, 0x2030, 0x203A, 0x20AC, 0x20AC, 0x2122, 0x2122, 0};
-    // the overlay page: the launcher's own texts (English, Portuguese: Latin-1, the general punctuation). MKWMP's page also shows
-    // the names of the lobby's players, so the two bakes they are drawn with (Regular 32, SemiBold 42) have the toasts' letters
+    // the toasts, and every text of the page that is not the launcher's own (the runtime's settings in its menu language, the
+    // lobby's player names): Latin with Latin-1 and Extended-A (Polish, Turkish, Czech...), the Romanian letters, Cyrillic
+    // with the Ukrainian Ґ, the general punctuation (… – — “ ” •), €, ™ and the arrows. Not CJK nor Thai (Nunito has neither;
+    // a runtime in Japanese, Korean, Chinese or Thai shows its settings' labels with ImGui's fallback glyph).
+    static const ImWchar ranges[] = {0x0020, 0x017F, 0x0218, 0x021B, 0x0400, 0x045F, 0x0490, 0x0491, 0x2010, 0x2027, 0x2030, 0x203A,
+                                     0x20AC, 0x20AC, 0x2122, 0x2122, 0x2190, 0x2193, 0};
+    // the launcher's own texts (English, Portuguese: Latin-1, the general punctuation)
     static const ImWchar page[] = {0x0020, 0x00FF, 0x0152, 0x0153, 0x2010, 0x2027, 0x2030, 0x203A, 0x20AC, 0x20AC, 0x2122, 0x2122, 0x2190, 0x2193, 0};
     static const ImWchar initials[] = {0x0020, 0x005F, 0x00C0, 0x00DE, 0x0400, 0x042F, 0};
     set->toast.regular = EmbeddedFont(*set, Weight::Regular, Px(24, s), ranges);
     set->toast.semibold = EmbeddedFont(*set, Weight::SemiBold, Px(25, s), ranges);
     set->toast.bold = EmbeddedFont(*set, Weight::Bold, Px(28, s), ranges);
     set->toast.extrabold = EmbeddedFont(*set, Weight::ExtraBold, Px(30, s), ranges);
-    // the overlay page: a few sizes each, drawn at the nearest larger one; baked at most for 1.5x (a 1620-line screen), so 4K
-    // stays small in memory
+    // the overlay page: every size and weight the launcher's Settings page uses, each baked at its own size (none is drawn
+    // scaled down from a larger bake); baked at most for 1.5x (a 1620-line screen), so 4K stays small in memory
     const float ps = s > 1.5f ? 1.5f : s;
     set->scale = s;
     set->page_scale = ps;
-    set->bakes = {{Weight::Regular, 24, Px(24, s), set->toast.regular},     {Weight::SemiBold, 25, Px(25, s), set->toast.semibold},
-                  {Weight::Bold, 28, Px(28, s), set->toast.bold},           {Weight::ExtraBold, 30, Px(30, s), set->toast.extrabold},
-                  {Weight::Regular, 32, Px(32, ps), nullptr}, {Weight::Regular, 42, Px(42, ps), nullptr}, {Weight::SemiBold, 34, Px(34, ps), nullptr},
-                  {Weight::SemiBold, 42, Px(42, ps), nullptr}, {Weight::Bold, 22, Px(22, ps), nullptr}, {Weight::ExtraBold, 60, Px(60, ps), nullptr}};
-    for (FontSet::Bake &b : set->bakes) {
-        if (b.font) continue;
-        const bool names = (b.weight == Weight::Regular && b.em == 32) || (b.weight == Weight::SemiBold && b.em == 42);
-        b.font = EmbeddedFont(*set, b.weight, b.px, b.weight == Weight::ExtraBold ? initials : names ? ranges : page);
-        if (ps < s) b.px = Px(b.em, s); // drawn as if baked at the scale (upscaled a little on a large screen)
+    set->bakes = {{Weight::Regular, 24, Px(24, s), set->toast.regular}, {Weight::SemiBold, 25, Px(25, s), set->toast.semibold},
+                  {Weight::Bold, 28, Px(28, s), set->toast.bold}, {Weight::ExtraBold, 30, Px(30, s), set->toast.extrabold}};
+    struct Want { Weight weight; float em; const ImWchar *glyphs; };
+    static const Want wants[] = {
+        // the runtime's texts and the players' names
+        {Weight::Regular, 22, ranges},   // a lobby row's names, the Player ID's caption
+        {Weight::Regular, 25, ranges},   // Text.Caption: a row's caption, a note, the runtime's paragraphs
+        {Weight::Regular, 27, ranges},   // the modal's body
+        {Weight::Regular, 28, ranges},   // SectionHeader
+        {Weight::Regular, 30, ranges},   // a lobby row's name, a binding's cell
+        {Weight::Regular, 32, ranges},   // SettingsRow's label and value, the category list
+        {Weight::Regular, 34, ranges},   // the modal's title (Text.Heading, Regular), its Bottom button, the hint labels
+        // the launcher's own texts
+        {Weight::Regular, 42, page},     // PageHeader's title (Text.Title, Regular)
+        {Weight::SemiBold, 22, page},    // the "You" pill
+        {Weight::SemiBold, 23, page},    // the category list's group heading
+        {Weight::SemiBold, 30, page},    // ConsoleButton
+        {Weight::SemiBold, 42, ranges},  // Text.Title (the Game pane's name)
+        {Weight::ExtraBold, 22, page},   // a key cap of the hint bar
+        {Weight::ExtraBold, 26, page},   // a pad button's letter of the hint bar
+        {Weight::ExtraBold, 60, initials}, // an avatar's initials (a Viewbox in the launcher: drawn scaled)
+    };
+    // (Regular 24, SemiBold 25 (a settings group's heading, the renamed flag), Bold 28 and ExtraBold 30 are the toasts' bakes above)
+    for (const Want &w : wants) {
+        const float px = Px(w.em, ps);
+        ImFont *font = EmbeddedFont(*set, w.weight, px, w.glyphs);
+        set->bakes.push_back({w.weight, w.em, ps < s ? Px(w.em, s) : px, font}); // drawn as if baked at the scale (upscaled a little on a large screen)
     }
     if (!set->atlas->Build()) {
         FreeFonts(set);
@@ -338,13 +374,14 @@ const ToastFonts &Toasts() { return g_fonts ? g_fonts->toast : g_no_fonts; }
 
 ImFont *FontFor(Weight weight, float em) {
     if (!g_fonts) return nullptr;
-    const float want = Px(em, g_fonts->scale) * 0.98f;
+    // the bake of that very size first; else the nearest larger one (a size the page does not use), else the largest
     ImFont *best = nullptr, *largest = nullptr;
-    float best_px = FLT_MAX, largest_px = 0;
+    float best_em = FLT_MAX, largest_em = 0;
     for (const FontSet::Bake &b : g_fonts->bakes) {
         if (b.weight != weight || !b.font) continue;
-        if (b.px >= want && b.px < best_px) { best = b.font; best_px = b.px; }
-        if (b.px > largest_px) { largest = b.font; largest_px = b.px; }
+        if (std::fabs(b.em - em) < 0.01f) return b.font;
+        if (b.em >= em && b.em < best_em) { best = b.font; best_em = b.em; }
+        if (b.em > largest_em) { largest = b.font; largest_em = b.em; }
     }
     return best ? best : largest ? largest : g_fonts->toast.regular;
 }

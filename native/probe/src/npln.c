@@ -18,6 +18,7 @@
 #include "friends.h"
 #include "gameaddrs.h"
 #include "guesthook.h"
+#include "hacks.h"
 #include "kartrace.h"
 #include "nextendo.h"
 #include "nnssl.h"
@@ -91,6 +92,33 @@ static void net_init(void);
 static int g_nextendo;
 static int nextendo_net(void);
 static volatile int32_t g_active;   // the probe answers (see "dormant until Online")
+
+// ---- no online play with mkw-recomp's cheating hacks (hacks.h): checked when going online, then once a second
+static volatile int32_t g_online_now;   // between going online and leaving (or being made to leave)
+// A hack came on while online: the session ends as if the player left, and the probe goes dormant (the game sees no
+// network); opening Online Play again is refused while the hack stays on.
+static void hacks_leave(void) {
+    if (!plat_xchg(&g_online_now, 0)) return;
+    plat_xchg(&g_active, 0);
+    if (seat_keepalive_pause()) mlog("hacks: seat keepalive paused (the launcher frees the seat in 90 s)");
+    crumb_state("online", "0");
+    voice_offline();
+    roster_left();
+    hacks_offline();
+}
+static void hacks_thread(void *arg) {
+    (void)arg;
+    for (;;) {
+        plat_sleep_ms(1000);
+        if (g_online_now && hacks_watch()) hacks_leave();
+    }
+}
+// Now online (seated, or Nextendo's session ready): watched from here on.
+static void hacks_online(void) {
+    static volatile int32_t started;
+    plat_xchg(&g_online_now, 1);
+    if (!plat_xchg(&started, 1) && !plat_thread_start(hacks_thread, NULL)) mlog("hacks: no thread to watch the settings while online");
+}
 
 // Guest symbols never move once the modules are loaded, but ldr_symbol is a linear strcmp scan over every symbol:
 // overrides on hot paths (1.8.0's SDK calls pthread_cond_timedwait and clock_gettime constantly) must not pay it per
@@ -309,8 +337,14 @@ enum { FRIENDS_WAIT_MS = 1000 };
 // keepalives stopped; with a live seat this is just an immediate POST).
 static void ov_nifm_submit_wait(Cpu *c) {
     (void)c;
+    if (!g_active) return;   // dormant (a hack ended the last session): Online Play opens through the gate again
+    if (hacks_going_online()) {   // a hack is on: no session (the probe goes dormant: the game sees no network)
+        plat_xchg(&g_online_now, 1);
+        hacks_leave();
+        return;
+    }
     roster_online();   // the lobby that comes is a new one (rosterhook.h)
-    if (g_nextendo) { crumb_state("online", "1"); return; }   // no seat to take back: the token load asks for a session
+    if (g_nextendo) { crumb_state("online", "1"); hacks_online(); return; }   // no seat to take back: the token load asks for a session
     if (seat_keepalive_paused()) {
         SeatReply r;
         if (seat_acquire(&r, 10 * 60 * 1000) == SEAT_SEATED) {
@@ -319,6 +353,7 @@ static void ov_nifm_submit_wait(Cpu *c) {
             voice_online(g_lobby_host);
         }
     }
+    hacks_online();
 }
 // The player left online: stop the seat keepalive so the launcher frees the seat.
 static void ov_nifm_cancel(Cpu *c) {
@@ -333,6 +368,8 @@ static void ov_nifm_cancel(Cpu *c) {
     crumb_room(NULL, 0, NULL, 0, 0);
     voice_offline();
     roster_left();   // Previous races: the launcher closes the session's lobbies (rosterhook.h)
+    plat_xchg(&g_online_now, 0);
+    hacks_offline();
 }
 // In-game player name: the launcher's `name` (mkw-recomp hardcodes "Local").
 static void ov_nickname(Cpu *c) {
@@ -2118,7 +2155,9 @@ static int nextendo_online(void) {
 static void try_activate(void) {
     static PlatLock lock = PLAT_LOCK_INIT;
     plat_lock(&lock);
-    if (!g_active) {
+    if (!g_active && hacks_going_online()) {
+        mlog("online requested: mkw-recomp's hacks are on, staying offline (stock no-network)");
+    } else if (!g_active) {
         const MkwmpConfig *cfg = mkwmp_config();
         SeatReply r;
         if (g_nextendo) {
@@ -2144,6 +2183,8 @@ static void try_activate(void) {
         } else {
             mlog("online requested: no seat, staying offline (stock no-network)");
         }
+        if (g_active) hacks_online();
+        else hacks_offline();
     }
     plat_unlock(&lock);
 }
@@ -2156,7 +2197,12 @@ static void eager_seat(void) {
     static PlatLock lock = PLAT_LOCK_INIT;
     if (!g_eager || seated || g_nextendo) return;   // Nextendo: no seat; ov_nsa_load_token asks for the session itself
     plat_lock(&lock);
-    if (!seated) {
+    if (!seated && g_active && hacks_going_online()) {
+        // a hack is on: no seat, and the probe goes dormant (active from boot, so the game would otherwise be online)
+        mlog("eager sign-in: mkw-recomp's hacks are on, going dormant (stock no-network)");
+        plat_xchg(&g_active, 0);
+    } else if (!seated && g_active) {
+        hacks_online();
         const MkwmpConfig *cfg = mkwmp_config();
         SeatReply r;
         if (!mkwmp_config_has_seat(cfg)) {

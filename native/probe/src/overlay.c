@@ -126,6 +126,22 @@ OverlayTrigger overlay_gate(OverlayGate *g, OverlayPad *pad, uint64_t now_ms, in
     return t;
 }
 
+int overlay_menu_swallow(int *held, OverlayPad *pad, int guide_mode) {
+    const uint64_t combo = OVERLAY_BTN_MINUS | OVERLAY_BTN_PLUS;
+    int edge = 0;
+    if (guide_mode) {
+        if (*held) *held = pad->guide != 0;
+        else if (pad->guide) *held = edge = 1;
+        if (*held) pad->guide = 0;
+        return edge;
+    }
+    const uint64_t raw = pad->buttons & combo;
+    if (*held) *held = raw != 0;
+    else if (raw == combo) *held = edge = 1;
+    if (*held) pad->buttons &= ~combo;
+    return edge;
+}
+
 void overlay_gate_closed(OverlayGate *g) {
     g->idle = 1;
     g->replay_until = 0;
@@ -181,6 +197,9 @@ static int (*g_focus_set)(int in_focus, int suspend);   // the game behind the o
 static void (*g_quit)(void);                            // the runtime's own clean end (API 4, later)
 static int g_suspend = 1;    // the mod's setting overlay_pause: 0 keeps the game running behind the overlay
 static int g_filtered;       // the runtime calls pad_filter (plugin API 4)
+static int g_swallow;        // plugin API 4 / 5: the filter keeps mkw-recomp's pad menu shortcut from the runtime
+static volatile int g_menu_guide;   // its MKW_MENU_SHORTCUT is "guide" (read by the overlay's thread)
+static int g_menu_held;      // overlay_menu_swallow's latch (the game's input thread)
 
 static PlatEvent *g_wake;    // a trigger: the thread looks now
 static PlatEvent *g_framed;  // the picture arrived
@@ -227,6 +246,12 @@ static void pad_filter(MkwPad *pad, void *user) {
     overlay_gate_set_combo(&g_gate, (OverlayCombo)plat_load(&g_combo));
     OverlayPad p = {pad->buttons, pad->lx, pad->ly, pad->rx, pad->ry, pad->guide};
     OverlayTrigger t = overlay_gate(&g_gate, &p, plat_ms(), armed, open);
+    // mkw-recomp's own menu is not opened from the pad: its shortcut opens the overlay instead (the launcher's shortcut
+    // may be another one)
+    if (g_swallow) {
+        const int guide = plat_load(&g_menu_guide);
+        if (overlay_menu_swallow(&g_menu_held, &p, guide) && armed && !t) t = guide ? OVERLAY_BY_GUIDE : OVERLAY_BY_CHORD;
+    }
     plat_store(&g_idle, g_gate.idle);
     pad->buttons = p.buttons, pad->lx = p.lx, pad->ly = p.ly, pad->rx = p.rx, pad->ry = p.ry, pad->guide = p.guide;
     if (t) trigger(t);
@@ -631,6 +656,10 @@ static void overlay_main(void *arg) {
             plat_store(&g_armed, armed = ok);
             next_probe = now + PROBE_ARMED_MS;
         }
+        if (g_swallow && g_api->cfg_get) {   // the player may change it in mkw-recomp's settings (live)
+            const char *own = g_api->cfg_get("MKW_MENU_SHORTCUT");
+            plat_store(&g_menu_guide, own && !strcmp(own, "guide"));
+        }
         if (!armed) {
             plat_xchg(&g_trigger, 0);
             continue;
@@ -657,6 +686,27 @@ static void overlay_main(void *arg) {
         if (!was) plat_store(&g_open, 0);
         session((OverlayTrigger)t);
     }
+}
+
+// menu_redirect's open (plugin API 6): F1, Esc or mkw-recomp's pad shortcut. Its menu never opens while this is set: the
+// overlay's thread opens the in-game page, or the launcher's window when the page cannot show (no plugin API 5 drawing,
+// a fault in it, a launcher without the page). The runtime only logs what this returns.
+static int redirect_open(void *user) {
+    (void)user;
+    if (!g_wake) {
+        static volatile int told;
+        if (!plat_xchg(&told, 1)) mkwmp_log("overlay: mkw-recomp's menu key, but the overlay is off: nothing opens (its menu is the mod's to replace)");
+        return 0;
+    }
+    trigger(OVERLAY_BY_KEYS);
+    return 1;
+}
+
+void overlay_menu_redirect(const MkwPluginApi *api, int on) {
+    if (!api || !(api->size >= offsetof(MkwPluginApi, menu_redirect) + sizeof api->menu_redirect && api->menu_redirect)) return;
+    api->menu_redirect(on ? redirect_open : NULL, NULL);
+    mkwmp_log(on ? "overlay: plugin API 6: mkw-recomp's in-game menu is replaced: F1, Esc and its pad shortcut open the overlay"
+                 : "overlay: mkw-recomp's in-game menu is its own again");
 }
 
 void overlay_install(const MkwPluginApi *api) {
@@ -686,6 +736,9 @@ void overlay_install(const MkwPluginApi *api) {
         g_menu_open = api->menu_open;
         g_capture = api->frame_capture;
         g_filtered = api->input_filter && api->input_filter(pad_filter, NULL);
+        // plugin API 4 / 5: no menu_redirect, so mkw-recomp's pad menu shortcut is taken out by the filter (F1 stays its own)
+        g_swallow = g_filtered && !(api->size >= offsetof(MkwPluginApi, menu_redirect) + sizeof api->menu_redirect && api->menu_redirect);
+        if (g_swallow) mkwmp_log("overlay: mkw-recomp's pad menu shortcut opens the overlay instead of its menu (F1 still opens its menu)");
     }
     // ... and the two added to version 4 later (a runtime without them: the game runs on behind the overlay, and
     // "Quit Game" is the launcher closing the window)

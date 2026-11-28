@@ -8,6 +8,7 @@
 #include "cards.h"
 #include "model.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -19,14 +20,21 @@ namespace mkwmp::ov {
 const IngameHost &Host();
 void Log(const char *format, ...) __attribute__((format(printf, 1, 2)));
 uint64_t NowMs();
+// The runtime's plugin table, and whether it has the in-game menu's settings (plugin API 6: settings_tabs, settings_rows,
+// settings_set; told by the table's size, never by its version). The page calls them on the present thread only.
+const MkwPluginApi *RuntimeApi();
+bool HasSettings();
+// A field of the runtime's plugin table is there (the table reaches past it) and set.
+#define MKWMP_API_HAS(a, field) ((a) && (a)->size >= offsetof(MkwPluginApi, field) + sizeof((a)->field) && (a)->field)
 
 // ---------------------------------------------------------------- the toasts
 // Where a card was drawn this frame (pixels), for the tests and the state line.
+// (the stack's look is the launcher's ToastHost: cards.h)
 struct ToastBox {
     std::string id;
     float x = 0, y = 0, w = 0, h = 0, alpha = 0;
 };
-// The stack's cards from `top` pixels down, at the right edge. Exact: Infinity's card on ImGui's foreground list
+// The stack's cards from `top` pixels down, at the right edge. Exact: the launcher's ToastHost card on ImGui's foreground list
 // (inside the mod's own ImGui frame; plugin API 5). Basic: the same layout and timing with the runtime's rect and text
 // (plugin API 4: its one font, a letter for the icon).
 void DrawToastsExact(const ToastStack &stack, float width, float height, float top, uint64_t now, std::vector<ToastBox> *boxes);
@@ -45,16 +53,19 @@ bool PageShowing();         // the present thread: open, or still fading out
 // Any thread: opens the page (false: no view to show), closes it. The present thread does the rest at its next frame.
 bool OpenPage();
 void ClosePage();
-// The present thread, before DrawPage, while the page has the input.
-void PageNav(Nav nav, bool keyboard);
+// The present thread, before DrawPage, while the page has the input. repeat: a held direction's repeat (a slider steps
+// ten at a time once it is held over a second, as in the runtime's menu).
+void PageNav(Nav nav, bool keyboard, bool repeat = false);
 void PagePointer(Pointer kind, float x, float y, int value); // x, y: the picture's fraction (kNoPoint: where it was)
 void PagePad(bool present);                                  // a pad is there (the hint bar's "connected" dot)
 constexpr float kNoPoint = -1e9f;
-// The game's picture for the Game pane's box and the pane title's (0: none yet; the box shows the gamepad icon).
+// The game's picture for the Game pane's card (0: none yet; the box shows the gamepad icon).
 void SetGameTexture(uint32_t texture, unsigned width, unsigned height);
+// The Game pane's picture is this many stage units high: the runtime's copy is never asked larger.
+constexpr float kPictureHeight = 360;
 // One frame of the page on ImGui's background list (nothing while it is closed and faded out).
 void DrawPage(float width, float height, float dt);
-// The page's state for the tests and the log: {"open","entry","focus","column","card","modal","stops":[ids]}.
+// The page's state for the tests and the log: {"open","entry","focus","modal","shown","input","capturing","stops":[ids]}.
 std::string PageState();
 
 // ---------------------------------------------------------------- the player's actions (core.cpp)

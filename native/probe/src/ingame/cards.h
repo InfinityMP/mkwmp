@@ -56,17 +56,36 @@ class ToastStack {
         std::lock_guard<std::mutex> lock(lock_);
         return have_;
     }
-    // An answer the present thread has not taken yet lists a toast.
+    // An answer the present thread has not taken yet lists a toast (or the mod has one of its own waiting).
     bool Unseen() {
         std::lock_guard<std::mutex> lock(lock_);
-        return have_ && (answer_.seq != seen_seq_ || answer_at_ != seen_at_) && !answer_.toasts.empty();
+        return !local_.empty() || (have_ && (answer_.seq != seen_seq_ || answer_at_ != seen_at_) && !answer_.toasts.empty());
     }
+    // Any thread: a toast of the mod's own (id "local:..."), with the same card and timing as the launcher's; it stays its
+    // time whatever the launcher lists.
+    void AddLocal(Toast t) {
+        std::lock_guard<std::mutex> lock(lock_);
+        if (local_.size() < 4) local_.push_back(std::move(t));
+    }
+    static bool Local(const Card &c) { return c.toast.id.rfind("local:", 0) == 0; }
 
     // ---- the present thread
     // The launcher's list into the cards (new ones come in at their place, those it no longer lists go out), then what
     // goes by itself: a toast whose time is over fades, a faded one is taken out.
     void Tick(uint64_t now) {
         Sync(now);
+        std::vector<Toast> local;
+        {
+            std::lock_guard<std::mutex> lock(lock_);
+            local.swap(local_);
+        }
+        for (Toast &t : local) {
+            Card c;
+            c.appeared = now ? now : 1;
+            c.expires_at = now + static_cast<uint64_t>(t.stay_ms);
+            c.toast = std::move(t);
+            cards_.push_back(std::move(c));
+        }
         for (Card &c : cards_)
             if (!c.left && now >= c.expires_at) c.left = now;
         cards_.erase(std::remove_if(cards_.begin(), cards_.end(), [&](const Card &c) { return c.left && now - c.left >= kToastGoneMs; }),
@@ -110,7 +129,7 @@ class ToastStack {
         }
         if (!have) {
             for (Card &c : cards_)
-                if (!c.left) c.left = now;
+                if (!c.left && !Local(c)) c.left = now;
             return;
         }
         palette_ = answer.palette;
@@ -127,6 +146,10 @@ class ToastStack {
         // the cards it no longer lists go out where they were (the others close up once they are gone, as in the ToastHost)
         for (size_t i = 0; i < cards_.size(); ++i) {
             Card c = cards_[i];
+            if (Local(c)) { // the mod's own: not the launcher's to take away
+                next.insert(next.begin() + static_cast<std::ptrdiff_t>(std::min(i, next.size())), std::move(c));
+                continue;
+            }
             const bool listed = !c.left && std::any_of(answer.toasts.begin(), answer.toasts.end(), [&](const Toast &x) { return x.id == c.toast.id; });
             if (listed) continue;
             if (!c.left) c.left = now ? now : 1;
@@ -141,6 +164,7 @@ class ToastStack {
     bool have_ = false;      // an answer is held (cleared when the launcher stops answering)
     uint64_t seen_seq_ = ~0ull, seen_at_ = 0;
 
+    std::vector<Toast> local_; // the mod's own, waiting for the present thread (under lock_)
     std::vector<Card> cards_; // the present thread's
     Palette palette_;
 };

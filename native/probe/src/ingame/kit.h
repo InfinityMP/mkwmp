@@ -55,11 +55,12 @@ void UseFonts(FontSet *set);
 FontSet *Fonts();
 
 const ToastFonts &Toasts();
-// The baked font to draw `em` of that weight with at the scale the fonts were baked for (the nearest bake at least as large).
+// The baked font to draw `em` of that weight with: the bake of that size (every size the page uses has its own), else the
+// nearest larger one.
 ImFont *FontFor(Weight weight, float em);
 
 ImVec2 Measure(ImFont *font, float em, float s, const char *text, const char *end = nullptr);
-// The lines of `text` wrapped at `width` pixels (WPF's TextWrapping=Wrap: at word breaks).
+// The lines of `text` wrapped at `width` pixels (WPF's TextWrapping=Wrap: at word breaks; a '\n' starts a new line).
 std::vector<std::pair<const char *, const char *>> Wrap(ImFont *font, float size, const std::string &text, float width);
 // WPF's TextTrimming=CharacterEllipsis: as much as fits, then "…".
 std::string Trim(ImFont *font, float size, const std::string &text, float width);

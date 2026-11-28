@@ -246,10 +246,10 @@ struct Toast {
 };
 
 struct Palette {
-    // 0xAARRGGBB, the launcher's dark theme until it says otherwise
-    uint32_t toast = 0xFF4E4E55, rule = 0xFF5E5E64, accent = 0xFF5CB8FF, good = 0xFF3DD27A, warn = 0xFFFFB933, bad = 0xFFFF6B61,
-             text = 0xFFF3F3F3, text_muted = 0xFFB1B1B6, track = 0xFF646469, glyph = 0xFFF3F3F3, on_glyph = 0xFF2A2A2D,
-             on_accent = 0xFF0F1A26, surface = 0xFF434349;
+    // 0xAARRGGBB, the launcher's light theme (its default, Themes/Colors.Light.xaml) until its answer says otherwise
+    uint32_t toast = 0xFFFFFFFF, rule = 0xFFC6C6C6, accent = 0xFF1E64E6, good = 0xFF16A34A, warn = 0xFFD98200, bad = 0xFFE0352B,
+             text = 0xFF2B2B2B, text_muted = 0xFF6C6C6C, track = 0xFFCFCFCF, glyph = 0xFF2B2B2B, on_glyph = 0xFFEBEBEB,
+             on_accent = 0xFFFFFFFF, surface = 0xFFFFFFFF;
 };
 
 struct Answer {
@@ -337,6 +337,8 @@ struct OverlayPalette {
 struct OverlayTexts {
     std::string title = "MKWMP", ok = "OK", back = "Back", back_to_game = "Back to the Game", close = "Close", cancel = "Cancel",
                 select = "Select";
+    // the runtime's settings panes (plugin API 6): optional keys of a later launcher, English until it sends them
+    std::string after_restart = "Takes effect after a restart", reset = "Reset", clear = "Clear", advanced = "For Experts";
 };
 
 struct OverlayEntry {
@@ -477,6 +479,10 @@ inline bool ParseView(const char *data, size_t size, OverlayView &out) {
         v.text.close = S(t, "close", d.close.c_str());
         v.text.cancel = S(t, "cancel", d.cancel.c_str());
         v.text.select = S(t, "select", d.select.c_str());
+        v.text.after_restart = S(t, "afterRestart", d.after_restart.c_str());
+        v.text.reset = S(t, "reset", d.reset.c_str());
+        v.text.clear = S(t, "clear", d.clear.c_str());
+        v.text.advanced = S(t, "advancedHeading", d.advanced.c_str());
     }
     for (const Json &e : entries->items) {
         if (e.type != Json::Type::Object || v.entries.size() >= 12) continue;

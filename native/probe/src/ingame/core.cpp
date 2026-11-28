@@ -53,6 +53,8 @@ std::atomic<int> g_cards{0};         // cards on screen at the last frame
 std::atomic<int> g_perf_mode{0};     // the runtime's own display at the top right, by its setting: 0 off, 1 fps, 2 full
 std::atomic<bool> g_view_ok{false};  // the launcher answers GET /local/v1/overlay/view
 std::atomic<bool> g_captured{false}; // the page has the input (overlay_capture)
+std::atomic<bool> g_settings{false}; // plugin API 6: the runtime's settings tabs are panes of the page
+// (the runtime's menu keys are redirected by overlay.c: its callback opens this page, else the launcher's window)
 std::atomic<uint64_t> g_toggled_at{0};
 uint64_t (*g_clock)() = nullptr;     // the tests' clock
 
@@ -92,6 +94,10 @@ bool ExactApi(const MkwPluginApi *api) {
     return API_HAS(api, texture_create) && API_HAS(api, texture_destroy) && API_HAS(api, overlay_capture);
 }
 bool ExactOverlay(const MkwOverlay *o) { return OV_HAS(o, pad) && o->triangles; }
+// plugin API 6: the in-game menu's settings, replayed for the page
+bool SettingsApi(const MkwPluginApi *api) {
+    return API_HAS(api, settings_tabs) && API_HAS(api, settings_rows) && API_HAS(api, settings_set);
+}
 
 void Show(int on) {
     if (g_api && API_HAS(g_api, overlay_show)) g_api->overlay_show(Draw, on);
@@ -251,8 +257,8 @@ void ReleaseInput() {
 void Picture(bool on, float height) {
     if (on == g_picture_on || !g_api || !API_HAS(g_api, overlay_picture)) return;
     g_picture_on = on;
-    // the Game pane's box is 540 units high: the picture is never drawn larger
-    g_api->overlay_picture(Draw, on ? std::max(16, static_cast<int>(height / 2) + 1) : 0);
+    // the Game pane's picture is kPictureHeight units high: it is never drawn larger
+    g_api->overlay_picture(Draw, on ? std::max(16, static_cast<int>(height * kPictureHeight / 1080.0f) + 1) : 0);
 }
 
 bool Debounced(uint64_t now) {
@@ -315,7 +321,7 @@ void PadInput(const MkwPad *given, uint64_t now) {
             g_next_repeat = now + 380;
         }
     } else if (dir != Nav::None && now >= g_next_repeat) {
-        PageNav(dir, false);
+        PageNav(dir, false, true);
         g_next_repeat = now + 110;
     }
 }
@@ -335,10 +341,10 @@ void EventInput(const MkwOverlay *o, uint64_t now) {
         case MKW_EV_KEY:
             if (!e.down) break;
             switch (e.code) {
-            case kKeyUp: PageNav(Nav::Up, true); break;
-            case kKeyDown: PageNav(Nav::Down, true); break;
-            case kKeyLeft: PageNav(Nav::Left, true); break;
-            case kKeyRight: PageNav(Nav::Right, true); break;
+            case kKeyUp: PageNav(Nav::Up, true, e.repeat != 0); break;
+            case kKeyDown: PageNav(Nav::Down, true, e.repeat != 0); break;
+            case kKeyLeft: PageNav(Nav::Left, true, e.repeat != 0); break;
+            case kKeyRight: PageNav(Nav::Right, true, e.repeat != 0); break;
             default:
                 if (e.repeat) break;
                 if (e.code == kKeyEnter || e.code == kKeyPadEnter || e.code == kKeySpace) PageNav(Nav::Accept, true);
@@ -386,6 +392,7 @@ void Draw(const MkwOverlay *o, void *) {
         ClosePage();
         SetView(nullptr);
         g_view_ok = false;
+        g_settings = false;
     }
     g_height = o->height;
     if (!g_drawn.exchange(true))
@@ -443,6 +450,8 @@ void Faulted(void *) {
     const bool had_page = PageOpen();
     ClosePage();
     if (g_captured.exchange(false) && g_host.page_closed) g_host.page_closed();
+    // (the runtime's menu keys stay redirected, overlay.c: the page no longer opens, so they bring the launcher's window)
+    g_settings = false;
     Log("ingame: the overlay's drawing faulted: it is off until the game is started again. The mod stops asking the launcher for its "
         "toasts and its overlay page, so the launcher shows them itself (its own window) within 15 s%s",
         had_page ? "; the page that was open is closed" : "");
@@ -624,6 +633,9 @@ void Log(const char *format, ...) {
 
 uint64_t NowMs() { return g_clock ? g_clock() : g_host.now_ms ? g_host.now_ms() : 0; }
 
+const MkwPluginApi *RuntimeApi() { return g_api; }
+bool HasSettings() { return g_settings.load() && !g_faulted.load(); }
+
 void Act(const std::string &action, const std::string &args) {
     {
         std::lock_guard<std::mutex> lock(g_jlock);
@@ -648,6 +660,7 @@ void Reset() {
     g_perf_mode = 0;
     g_view_ok = false;
     g_captured = false;
+    g_settings = false;
     g_toggled_at = 0;
     delete g_stack;
     g_stack = new ToastStack;
@@ -710,7 +723,12 @@ int ingame_install(const IngameHost *host) {
             "frames with the launcher's look (the mod's own Dear ImGui %s, Nunito); the game runs on behind the page%s%s",
             static_cast<unsigned>(api->size), IMGUI_VERSION, API_HAS(api, overlay_picture) ? ", its live picture in the Game pane" : "",
             guarded ? "; a fault in the drawing turns it off, not the game" : "; no fault guard in this runtime");
-    else
+    if (exact && SettingsApi(api)) {
+        // plugin API 6: the runtime's settings tabs are panes of the page
+        g_settings = true;
+        Log("ingame: plugin API 6: the runtime's settings tabs are panes of the overlay page (changed as its menu changes them)");
+    }
+    if (!exact)
         Log("ingame: plugin API %u (plugin table %u bytes, no triangles or textures): the launcher's toasts are drawn in the game's own "
             "frames with the runtime's rect and text (same places and timing, its font); the overlay page stays the launcher's window",
             static_cast<unsigned>(api->version), static_cast<unsigned>(api->size));
@@ -730,6 +748,21 @@ int ingame_install(const IngameHost *host) {
 }
 
 int ingame_tier(void) { return g_tier.load(); }
+
+int ingame_toast(const char *kind, const char *title, const char *body) {
+    if (g_faulted.load() || g_tier.load() == INGAME_NONE) return 0;
+    static std::atomic<unsigned> next{0};
+    Toast t;
+    t.id = "local:" + std::to_string(++next);
+    t.kind = kind && *kind ? kind : "info";
+    t.title = Cut(title ? title : "");
+    t.body = Cut(body ? body : "");
+    t.icon = t.kind == "error" ? "error" : t.kind == "warning" ? "warning" : "info";
+    t.stay_ms = t.expires_in_ms = t.kind == "error" ? 8000 : t.kind == "warning" ? 6000 : 5000; // the ToastHost's stays
+    g_stack->AddLocal(std::move(t));
+    Show(1);
+    return 1;
+}
 
 int ingame_page_open(void) { return !g_faulted.load() && PageOpen(); }
 

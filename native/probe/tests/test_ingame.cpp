@@ -15,6 +15,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
@@ -78,12 +79,136 @@ static bool Logged(const char *part) {
     return false;
 }
 
+// ---- plugin API 6: a fake settings table (the runtime's tabs replayed): every row kind, a greyed row, a binding, the reset
+struct SetCall {
+    int tab;
+    std::string id, value;
+};
+static std::vector<SetCall> g_sets;
+static std::map<std::string, std::string> g_vals;
+static int g_capture_cell = -1, g_resets, g_rows_calls;
+static int (*g_redirect)(void *);
+static int g_redirect_calls;
+static const char *g_status;
+static const char *const kTabNames[] = {"Screen", "Graphics", "Sound", "Controls", "General", "Advanced", "Hacks"};
+
+static void ResetSettings() {
+    g_sets.clear();
+    g_vals = {{"MKW_FULLSCREEN", "0"}, {"MKW_WINDOW_SIZE", ""}, {"MKW_HDR_PEAK", ""}, {"MKW_FSR_SHARPNESS", "0.5"}, {"MKW_VOLUME", "50"},
+              {"MKW_DISCORD", "1"}, {"MKW_TURBO", "0"}};
+    g_capture_cell = -1, g_resets = 0, g_rows_calls = 0, g_redirect = nullptr, g_redirect_calls = 0, g_status = nullptr;
+}
+
+static int FakeTabs(const char **names, int max) {
+    int n = 0;
+    for (; n < 7 && n < max; ++n) names[n] = kTabNames[n];
+    return n;
+}
+
+static int FakeRows(int tab, MkwSettingFn cb, void *user) {
+    ++g_rows_calls;
+    if (tab < 0 || tab > 6) return -1;
+    auto row = [&](uint32_t kind, uint32_t flags, const char *id, const char *label) {
+        MkwSettingRow r;
+        memset(&r, 0, sizeof r);
+        r.size = sizeof r, r.kind = kind, r.flags = flags, r.id = id, r.label = label, r.capture_cell = -1;
+        r.desc = "What it does.";
+        return r;
+    };
+    auto toggle = [&](const char *id, const char *label, const char *def) {
+        const std::string v = g_vals[id];
+        MkwSettingRow r = row(MKW_SET_TOGGLE, v == def ? MKW_SETF_DEFAULT : 0, id, label);
+        r.value = v.c_str(), r.value_text = v == "1" ? "On" : "Off";
+        cb(&r, user);
+    };
+    auto slider = [&](const char *id, const char *label, double lo, double hi, double step, uint32_t flags) {
+        const std::string v = g_vals[id];
+        MkwSettingRow r = row(MKW_SET_SLIDER, flags, id, label);
+        r.value = v.c_str(), r.value_text = v.empty() ? "Automatic" : v.c_str();
+        r.num = v.empty() ? 0 : atof(v.c_str()), r.lo = lo, r.hi = hi, r.step = step, r.auto_start = 1000, r.fmt = "%g";
+        cb(&r, user);
+    };
+    switch (tab) {
+    case 0: {
+        MkwSettingRow g = row(MKW_SET_GROUP, 0, nullptr, "Display");
+        cb(&g, user);
+        toggle("MKW_FULLSCREEN", "Fullscreen", "0");
+        static const char *const values[] = {"", "1280x720", "1920x1080", "2560x1440"};
+        static const char *const names[] = {"Automatic", "1280 x 720", "1920 x 1080", "2560 x 1440"};
+        const std::string v = g_vals["MKW_WINDOW_SIZE"];
+        MkwSettingRow c = row(MKW_SET_CHOICE, v.empty() ? MKW_SETF_DEFAULT : 0, "MKW_WINDOW_SIZE", "Window size");
+        c.n_choices = 4, c.choice_values = values, c.choice_names = names, c.def = 0, c.current = -1;
+        for (int i = 0; i < 4; ++i)
+            if (v == values[i]) c.current = i;
+        c.value = v.c_str(), c.value_text = c.current >= 0 ? names[c.current] : v.c_str();
+        cb(&c, user);
+        slider("MKW_HDR_PEAK", "HDR peak brightness", 400, 2000, 10, MKW_SETF_AUTO);
+        MkwSettingRow d = row(MKW_SET_CHOICE, MKW_SETF_DISABLED | MKW_SETF_RESTART, "MKW_HDR_TONEMAP", "HDR tone mapper");
+        d.n_choices = 2, d.choice_values = values, d.choice_names = names, d.current = 0, d.value = "", d.value_text = "Automatic";
+        d.note = "Needs HDR on";
+        cb(&d, user);
+        MkwSettingRow i = row(MKW_SET_INFO, 0, "MKW_GPU", "Graphics card");
+        i.value_text = "Fake GPU";
+        cb(&i, user);
+        break;
+    }
+    case 1: {
+        MkwSettingRow t = row(MKW_SET_TEXT, MKW_SETF_WARNING, nullptr, "These change the picture a lot.");
+        cb(&t, user);
+        MkwSettingRow b = row(MKW_SET_BUTTON, 0, "##autoset", "Best settings for this PC");
+        cb(&b, user);
+        slider("MKW_FSR_SHARPNESS", "FSR sharpness", 0, 1, 0.05, MKW_SETF_RESTART);
+        break;
+    }
+    case 2: slider("MKW_VOLUME", "Volume", 0, 100, 1, 0); break;
+    case 3: {
+        MkwSettingRow b = row(MKW_SET_BIND, g_capture_cell >= 0 ? MKW_SETF_CAPTURE : 0, "BIND_JUMP", "Jump");
+        b.capture_cell = g_capture_cell;
+        b.cells[0] = g_capture_cell == 0 ? "Press a key" : "Space", b.cells[1] = "", b.cells[2] = "A";
+        b.cell_enabled[0] = b.cell_enabled[1] = b.cell_enabled[2] = 1;
+        cb(&b, user);
+        break;
+    }
+    case 4: toggle("MKW_DISCORD", "Discord status", "1"); break;
+    case 5: {
+        MkwSettingRow t = row(MKW_SET_TEXT, MKW_SETF_WARNING | MKW_SETF_DIM, nullptr, "For testing.");
+        cb(&t, user);
+        MkwSettingRow b = row(MKW_SET_BUTTON, MKW_SETF_DIM, "##reset", "Reset all settings to defaults");
+        cb(&b, user);
+        break;
+    }
+    case 6: toggle("MKW_TURBO", "Turbo", "0"); break;
+    }
+    return 0;
+}
+
+static int FakeSet(int tab, const char *id, const char *value) {
+    g_sets.push_back({tab, id, value});
+    const std::string k = id, v = value;
+    if (k == "MKW_HDR_TONEMAP" || k == "##reset") return -1; // greyed; the reset's press is refused (confirm_reset)
+    if (v.rfind("capture:", 0) == 0) { g_capture_cell = atoi(value + 8); return 0; }
+    if (v.rfind("clear:", 0) == 0 || v == "press") return 0;
+    g_vals[k] = v;
+    return 0;
+}
+static int FakeConfirmReset(void) { ++g_resets; return 0; }
+static const char *FakeStatus(void) { return g_status; }
+static void FakeRedirect(int (*open)(void *), void *) { g_redirect = open; ++g_redirect_calls; }
+static size_t Sets() { return g_sets.size(); }
+static std::string LastSet() { return g_sets.empty() ? "" : std::to_string(g_sets.back().tab) + " " + g_sets.back().id + "=" + g_sets.back().value; }
+
 // The plugin table of a runtime: `size` bytes of it are there (the rest is as if it did not exist).
 static MkwPluginApi Api(size_t size = sizeof(MkwPluginApi)) {
     MkwPluginApi a;
     memset(&a, 0, sizeof a);
     a.size = static_cast<uint32_t>(size);
-    a.version = size >= sizeof(MkwPluginApi) ? 5 : size > offsetof(MkwPluginApi, input_filter) ? 4 : 1;
+    a.version = size >= sizeof(MkwPluginApi) ? 6 : size >= offsetof(MkwPluginApi, settings_tabs) ? 5 : size > offsetof(MkwPluginApi, input_filter) ? 4 : 1;
+    a.settings_tabs = FakeTabs;
+    a.settings_rows = FakeRows;
+    a.settings_set = FakeSet;
+    a.settings_confirm_reset = FakeConfirmReset;
+    a.settings_status = FakeStatus;
+    a.menu_redirect = FakeRedirect;
     a.port_version = "0.1.18";
     a.cfg_get = FakeCfg;
     a.overlay_set = FakeOverlaySet;
@@ -214,6 +339,7 @@ static int Install(size_t api_size = sizeof(MkwPluginApi), bool no_textures = fa
     g_toasts_status = g_view_status = g_action_status = 200;
     g_asked.clear();
     g_log.clear();
+    ResetSettings();
     g_api = Api(api_size);
     if (no_textures) g_api.texture_create = nullptr;
     IngameHost host;
@@ -572,14 +698,14 @@ static void TestPage(const std::string &toasts, const std::string &view) {
     PadFrame(Pad(0));
     PadFrame(Pad(0)); // (the first frame is the fade's start: nothing is drawn yet)
     CHECK(State("open") == "true" && State("entry") == "lobby" && State("focus") == "lobby.row:p1"); // "start": the lobby's players right away
-    CHECK(g_picture == 541); // the game's picture is asked for while the page is up, half the picture high
+    CHECK(g_picture == 361); // the game's picture is asked for while the page is up, as high as the Game pane's (360 units)
     CHECK(Posted() == "{\"action\":\"show\",\"args\":{\"pane\":\"lobby\"}}" && g_asked.back().path == "/local/v1/overlay/action" && g_asked.back().method == "POST");
     Settle(200);
     CHECK(g_out.vertices > 2000 && !g_out.bad_texture && !g_out.bad_index); // (the game's picture, texture 777, is one of the commands)
     CHECK(NEAR(g_out.min_x, 0, 1.5) && NEAR(g_out.min_y, 0, 1.5) && NEAR(g_out.max_x, 1920, 1.5) && NEAR(g_out.max_y, 1080, 1.5));
-    // the pad: down the rows, A on another player opens their column
+    // the pad: down the rows, A on another player opens them (the launcher's modal)
     Press(MKW_PAD_A); // your own row: nothing to do to yourself
-    CHECK(State("column") == "" && State("focus") == "lobby.row:p1");
+    CHECK(State("modal") == "" && State("focus") == "lobby.row:p1");
     Press(MKW_PAD_DOWN);
     CHECK(State("focus") == "lobby.row:p2");
     PadFrame(Pad(0, 0, -30000)); // the left stick does what the D-pad does
@@ -594,36 +720,42 @@ static void TestPage(const std::string &toasts, const std::string &view) {
     PadFrame(Pad(0));
     Press(MKW_PAD_DOWN);
     Press(MKW_PAD_A);
-    CHECK(State("column") == "card" && State("card") == "p2");
-    Settle(320); // it slid up to the top edge
-    CHECK(State("focus") == "col.card.report");
-    CHECK(NEAR(g_out.min_x, 0, 1.5) && NEAR(g_out.max_x, 1920, 1.5)); // the game dimmed around it
-    // Report: the reason first, then Send Report asked
+    CHECK(State("modal") == "Luna" && State("focus") == "modal.bottom"); // the player: Report, Copy Report; Bottom Cancel
+    Settle(220); // (its card scaled up from 0.96)
+    CHECK(NEAR(g_out.min_x, 0, 1.5) && NEAR(g_out.max_x, 1920, 1.5)); // the page dimmed around it
+    // Report: the reason first (a ChoiceList), then Send Report asked
+    Press(MKW_PAD_UP);
+    CHECK(State("focus") == "modal.action:1");
+    Press(MKW_PAD_UP);
+    CHECK(State("focus") == "modal.action:0");
     Press(MKW_PAD_A);
     CHECK(State("modal") == "What Happened" && State("focus") == "modal.bottom");
     Press(MKW_PAD_UP);
-    CHECK(State("focus") == "modal.action:3");
+    CHECK(State("focus") == "modal.choice:3");
     Press(MKW_PAD_UP), Press(MKW_PAD_UP), Press(MKW_PAD_UP);
-    CHECK(State("focus") == "modal.action:0");
+    CHECK(State("focus") == "modal.choice:0");
     Press(MKW_PAD_A);
     CHECK(State("modal") == "Report Abuse" && State("focus") == "modal.bottom");
-    Press(MKW_PAD_B); // Cancel: nothing is sent
-    CHECK(State("modal") == "" && State("focus") == "col.card.report" && Posted() == "");
-    Press(MKW_PAD_A), Press(MKW_PAD_UP), Press(MKW_PAD_UP), Press(MKW_PAD_UP);
-    CHECK(State("focus") == "modal.action:1");
+    Press(MKW_PAD_B); // Cancel: nothing is sent, back on the player's row
+    CHECK(State("modal") == "" && State("focus") == "lobby.row:p2" && Posted() == "");
+    Press(MKW_PAD_A), Press(MKW_PAD_UP), Press(MKW_PAD_UP), Press(MKW_PAD_A);
+    CHECK(State("modal") == "What Happened");
+    Press(MKW_PAD_UP), Press(MKW_PAD_UP), Press(MKW_PAD_UP);
+    CHECK(State("focus") == "modal.choice:1");
     Press(MKW_PAD_A), Press(MKW_PAD_UP);
     CHECK(State("focus") == "modal.action:0");
     Press(MKW_PAD_A);
-    CHECK(State("modal") == "" && Posted() == "{\"action\":\"report\",\"args\":{\"id\":\"p2\",\"reason\":\"abuse\"}}");
+    CHECK(State("modal") == "" && State("focus") == "lobby.row:p2" && Posted() == "{\"action\":\"report\",\"args\":{\"id\":\"p2\",\"reason\":\"abuse\"}}");
     CHECK(Logged("ingame: report sent to the launcher (HTTP 200)"));
     // Copy Report; a refusal is the launcher's to tell (its toast): the mod only logs it
-    Press(MKW_PAD_DOWN);
-    CHECK(State("focus") == "col.card.copy");
+    Press(MKW_PAD_A), Press(MKW_PAD_UP);
+    CHECK(State("focus") == "modal.action:1");
     g_action_status = 409;
     Press(MKW_PAD_A);
-    CHECK(Posted() == "{\"action\":\"copyReport\",\"args\":{\"id\":\"p2\"}}" && Logged("ingame: copyReport sent to the launcher (HTTP 409: refused)"));
+    CHECK(State("modal") == "" && Posted() == "{\"action\":\"copyReport\",\"args\":{\"id\":\"p2\"}}" &&
+          Logged("ingame: copyReport sent to the launcher (HTTP 409: refused)"));
     g_action_status = 200;
-    // a player who leaves the lobby: their open column closes
+    // a player who leaves the lobby: their row goes, the focus on it moves to the first one
     {
         std::string without = view;
         const size_t from = without.find("{\"id\":\"p2\""), to = without.find("{\"id\":\"p3\"");
@@ -632,10 +764,8 @@ static void TestPage(const std::string &toasts, const std::string &view) {
         without.replace(without.find("\"seq\":1"), 7, "\"seq\":2");
         g_view_body = without;
         CHECK(test::ViewPollStep() == 50);
-        PadFrame(Pad(0));
-        CHECK(State("closing") == "true");
-        Settle(260);
-        CHECK(State("column") == "" && State("card") == "" && State("focus") == "lobby.row:p1"); // their row went: the first one
+        Settle(32);
+        CHECK(State("focus") == "lobby.row:p1"); // their row went: the first one
         g_view_body = view;
         CHECK(test::ViewPollStep() == 50);
         Settle(32);
@@ -746,6 +876,181 @@ static void TestPage(const std::string &toasts, const std::string &view) {
     g_capture_ok = 1;
 }
 
+// ================================================================ the runtime's settings (plugin API 6)
+// A direction held for `ms` (the pad's repeat: 380 ms, then every 110 ms), then let go.
+static void Hold(int bit, int ms) {
+    for (int t = 0; t < ms; t += 16) PadFrame(Pad(1ull << bit));
+    PadFrame(Pad(0));
+}
+static bool IsStop(const char *id) {
+    float x = 0, y = 0;
+    return StopAt(id, x, y);
+}
+
+static void OpenSettingsPage(const std::string &toasts, const std::string &view, size_t api_size = sizeof(MkwPluginApi)) {
+    g_toasts_body = toasts, g_view_body = view;
+    CHECK(Install(api_size) == INGAME_EXACT);
+    CHECK(Frame());
+    test::BuildFontsNow();
+    if (g_shown) Frame();
+    CHECK(test::ViewPollStep() == 50);
+    g_now += 400;
+}
+
+static void TestSettings(const std::string &toasts, const std::string &view) {
+    OpenSettingsPage(toasts, view);
+    CHECK(Logged("ingame: plugin API 6") && g_redirect_calls == 0); // menu_redirect is overlay.c's (its callback toggles the page)
+    // F1 / Esc / the pad's menu shortcut (menu_redirect, through overlay.c): the page opens instead of the runtime's menu
+    CHECK(ingame_page_toggle("keys") == 1 && ingame_page_open() && g_capture == MKW_CAPTURE_INPUT);
+    Settle(200);
+    CHECK(State("entry") == "lobby" && g_rows_calls == 0); // the runtime's rows are only replayed for the tab shown
+    // the category list: Game, Lobby, the runtime's tabs; Hacks is never shown (online, a hack is cheating)
+    CHECK(IsStop("list:game") && IsStop("list:lobby") && IsStop("list:set:0") && IsStop("list:set:4") && IsStop("list:set:5"));
+    CHECK(!IsStop("list:set:6"));
+    // Screen: the rows as the launcher's; a group heading, a paragraph and a value only shown are not stops
+    Press(MKW_PAD_B);
+    CHECK(State("focus") == "list:lobby");
+    Press(MKW_PAD_DOWN);
+    CHECK(State("focus") == "list:set:0" && State("entry") == "set:0" && g_rows_calls > 0);
+    CHECK(State("shown") == "lobby"); // the launcher knows its own panes only: it is not told about the runtime's
+    Settle(240);
+    CHECK(IsStop("row:0:MKW_FULLSCREEN") && IsStop("row:0:MKW_WINDOW_SIZE") && IsStop("row:0:MKW_HDR_PEAK") && IsStop("row:0:MKW_HDR_TONEMAP"));
+    CHECK(!IsStop("row:0:MKW_GPU"));
+    // a toggle: A flips it, as the menu does
+    Press(MKW_PAD_RIGHT);
+    CHECK(State("focus") == "row:0:MKW_FULLSCREEN");
+    Press(MKW_PAD_A);
+    CHECK(LastSet() == "0 MKW_FULLSCREEN=1");
+    Press(MKW_PAD_A);
+    CHECK(LastSet() == "0 MKW_FULLSCREEN=0");
+    // a choice: left / right step and stop at the ends; A opens the ChoiceList on the current option
+    Press(MKW_PAD_DOWN);
+    CHECK(State("focus") == "row:0:MKW_WINDOW_SIZE");
+    size_t n = Sets();
+    Press(MKW_PAD_LEFT); // the first already: nothing (and the focus stays: left is the row's)
+    CHECK(Sets() == n && State("focus") == "row:0:MKW_WINDOW_SIZE");
+    Press(MKW_PAD_RIGHT);
+    CHECK(LastSet() == "0 MKW_WINDOW_SIZE=1280x720");
+    Press(MKW_PAD_A);
+    CHECK(State("modal") == "Window size" && State("focus") == "modal.choice:1");
+    Settle(220);
+    CHECK(IsStop("modal.choice:0") && IsStop("modal.choice:3") && IsStop("modal.bottom") && !IsStop("row:0:MKW_FULLSCREEN"));
+    Press(MKW_PAD_DOWN);
+    CHECK(State("focus") == "modal.choice:2");
+    Press(MKW_PAD_A);
+    CHECK(State("modal") == "" && State("focus") == "row:0:MKW_WINDOW_SIZE" && LastSet() == "0 MKW_WINDOW_SIZE=1920x1080");
+    Press(MKW_PAD_A), Press(MKW_PAD_B); // Cancel: nothing
+    CHECK(State("modal") == "" && LastSet() == "0 MKW_WINDOW_SIZE=1920x1080");
+    // a slider with an automatic value: left stops at automatic, right goes to where the runtime says, left from the lowest
+    // is automatic again
+    Press(MKW_PAD_DOWN);
+    CHECK(State("focus") == "row:0:MKW_HDR_PEAK");
+    n = Sets();
+    Press(MKW_PAD_LEFT);
+    CHECK(Sets() == n);
+    Press(MKW_PAD_RIGHT);
+    CHECK(LastSet() == "0 MKW_HDR_PEAK=1000");
+    Press(MKW_PAD_RIGHT);
+    CHECK(LastSet() == "0 MKW_HDR_PEAK=1010");
+    g_vals["MKW_HDR_PEAK"] = "400";
+    Settle(32);
+    Press(MKW_PAD_LEFT);
+    CHECK(LastSet() == "0 MKW_HDR_PEAK=");
+    // held over a second: ten steps at a time (the menu's)
+    g_vals["MKW_HDR_PEAK"] = "1000";
+    Settle(32);
+    n = Sets();
+    Hold(MKW_PAD_RIGHT, 1200);
+    CHECK(Sets() >= n + 8 && g_sets[n].value == "1010" && g_sets[n + 1].value == "1020");
+    CHECK(atoi(g_sets.back().value.c_str()) - atoi(g_sets[g_sets.size() - 2].value.c_str()) == 100);
+    // a greyed row: focusable (its note and description show) but inert
+    Press(MKW_PAD_DOWN);
+    CHECK(State("focus") == "row:0:MKW_HDR_TONEMAP");
+    n = Sets();
+    Press(MKW_PAD_A), Press(MKW_PAD_RIGHT);
+    CHECK(Sets() == n && State("modal") == "" && State("focus") == "row:0:MKW_HDR_TONEMAP");
+    // Graphics: a button presses; a slider of a fine step writes "%g" of the step
+    Press(MKW_PAD_B), Press(MKW_PAD_DOWN);
+    CHECK(State("entry") == "set:1");
+    Press(MKW_PAD_RIGHT);
+    CHECK(State("focus") == "row:1:##autoset");
+    Press(MKW_PAD_A);
+    CHECK(LastSet() == "1 ##autoset=press");
+    Press(MKW_PAD_DOWN), Press(MKW_PAD_RIGHT);
+    CHECK(State("focus") == "row:1:MKW_FSR_SHARPNESS" && LastSet() == "1 MKW_FSR_SHARPNESS=0.55");
+    // Sound: a plain slider, one step, then ten once held over a second (its range is over 40 steps)
+    Press(MKW_PAD_B), Press(MKW_PAD_DOWN), Press(MKW_PAD_RIGHT);
+    CHECK(State("focus") == "row:2:MKW_VOLUME");
+    Press(MKW_PAD_RIGHT);
+    CHECK(LastSet() == "2 MKW_VOLUME=51");
+    Press(MKW_PAD_LEFT);
+    CHECK(LastSet() == "2 MKW_VOLUME=50");
+    n = Sets();
+    Hold(MKW_PAD_LEFT, 1200);
+    CHECK(g_sets[n].value == "49" && atoi(g_sets[g_sets.size() - 2].value.c_str()) - atoi(g_sets.back().value.c_str()) == 10);
+    // Controls: a binding's cell captures (the page takes no input meanwhile), X clears one
+    Press(MKW_PAD_B), Press(MKW_PAD_DOWN), Press(MKW_PAD_RIGHT);
+    CHECK(State("focus") == "row:3:BIND_JUMP#0");
+    Press(MKW_PAD_A);
+    CHECK(LastSet() == "3 BIND_JUMP=capture:0" && State("capturing") == "true");
+    n = Sets();
+    Press(MKW_PAD_A), Press(MKW_PAD_B), Press(MKW_PAD_RIGHT); // the runtime's to catch, not the page's
+    CHECK(Sets() == n && State("focus") == "row:3:BIND_JUMP#0" && ingame_page_open());
+    g_capture_cell = -1; // caught
+    Settle(32);
+    CHECK(State("capturing") == "false");
+    Press(MKW_PAD_RIGHT);
+    CHECK(State("focus") == "row:3:BIND_JUMP#1");
+    Press(MKW_PAD_X);
+    CHECK(LastSet() == "3 BIND_JUMP=clear:1");
+    // Advanced (after a separator, under a heading): Reset all asks first (the launcher's modal), then the runtime resets
+    // without its own popup; its "press" is never sent
+    Press(MKW_PAD_B), Press(MKW_PAD_DOWN), Press(MKW_PAD_DOWN);
+    CHECK(State("entry") == "set:5");
+    Press(MKW_PAD_DOWN); // the last entry: Hacks is not below it
+    CHECK(State("entry") == "set:5");
+    Press(MKW_PAD_RIGHT);
+    CHECK(State("focus") == "row:5:##reset");
+    Press(MKW_PAD_A);
+    CHECK(State("modal") == "Reset all settings to defaults" && State("focus") == "modal.bottom");
+    Press(MKW_PAD_B);
+    CHECK(State("modal") == "" && g_resets == 0);
+    Press(MKW_PAD_A), Press(MKW_PAD_UP);
+    CHECK(State("focus") == "modal.action:0");
+    Press(MKW_PAD_A);
+    CHECK(g_resets == 1 && State("modal") == "" && Logged("ingame: reset all settings to defaults"));
+    for (const SetCall &c : g_sets) CHECK(c.id != "##reset" && c.tab != 6);
+    // the runtime could not save: its words over the rows (drawn, nothing else changes)
+    g_status = "Could not save the settings";
+    Settle(32);
+    CHECK(State("focus") == "row:5:##reset");
+    g_status = nullptr;
+    // the menu key again: the page closes (the runtime's menu does not open)
+    g_now += 400;
+    CHECK(ingame_page_toggle("keys") == 1 && !ingame_page_open());
+    Settle(200);
+    // the launcher does not answer: not the page (overlay.c opens the launcher's window then)
+    g_view_status = 0;
+    for (int i = 0; i < 3; ++i) test::ViewPollStep();
+    g_now += 400;
+    CHECK(ingame_page_toggle("keys") == 0 && !ingame_page_open());
+    g_view_status = 200;
+    // a fault in the drawing: no page (the menu keys stay redirected; overlay.c opens the launcher's window), no settings
+    g_fault(nullptr);
+    CHECK(ingame_page_toggle("keys") == 0 && g_redirect_calls == 0);
+}
+
+// Plugin API 5 (its table ends before settings_tabs): Game and Lobby only, the runtime's menu keys stay its own.
+static void TestSettingsApi5(const std::string &toasts, const std::string &view) {
+    OpenSettingsPage(toasts, view, offsetof(MkwPluginApi, settings_tabs));
+    CHECK(!Logged("ingame: plugin API 6") && g_redirect_calls == 0);
+    CHECK(ingame_page_toggle("guide") == 1);
+    Settle(200);
+    CHECK(IsStop("list:game") && IsStop("list:lobby") && !IsStop("list:set:0") && g_rows_calls == 0);
+    Press(MKW_PAD_B), Press(MKW_PAD_DOWN);
+    CHECK(State("focus") == "list:lobby"); // nothing below the Lobby
+}
+
 // ================================================================ a fault in the drawing
 static void TestFault(const std::string &toasts, const std::string &view) {
     g_toasts_body = toasts, g_view_body = view;
@@ -785,6 +1090,8 @@ int main(int argc, char **argv) {
     TestToastsBasic();
     TestToastsExact(toasts);
     TestPage(toasts, view);
+    TestSettings(toasts, view);
+    TestSettingsApi5(toasts, view);
     TestFault(toasts, view);
     printf("test_ingame: %d checks, %d failed\n", g_checks, g_failures);
     return g_failures ? 1 : 0;

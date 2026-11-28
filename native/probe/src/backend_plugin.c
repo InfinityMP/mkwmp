@@ -38,6 +38,8 @@
 #include "crash.h"
 #include "friends.h"
 #include "guesthook.h"
+#include "hacks.h"
+#include "ingame.h"
 #include "launcher.h"
 #include "log.h"
 #include "nextendo.h"
@@ -150,6 +152,8 @@ static void game_exiting(void *user) {
     camlib_stop_now();
     voice_shutdown();
     seatd_stop();
+    overlay_menu_redirect(g_api, 0);   // the plugin goes: the runtime's menu keys are its own again
+    hacks_offline();
 }
 
 // With the player's consent and a signed-up name (both from the launcher), the plugin signs in itself (seatd.c) unless
@@ -249,6 +253,11 @@ static void use_camera(const MkwPluginApi *api, uint32_t api_version) {
 }
 
 // ---- entry
+// hacks.h: a refused online session is told where the launcher's toasts are drawn in the game (mkwmp.log has it anyway)
+static void hacks_toast(const char *title, const char *body) {
+    if (!ingame_toast("warning", title, body)) mkwmp_log("hacks: no in-game toasts on this runtime now: the refusal is in this log only");
+}
+
 static int refuse(const char **message, const char *reason) {
     static char kept[256];   // the runtime reads it after we return
     snprintf(kept, sizeof kept, "%s", reason);
@@ -340,6 +349,15 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
     // Guide / Select+Start / Select held bring the launcher over the game (overlay.h); the launcher's toasts and, on
     // plugin API 5, its overlay page are drawn in the game's own frames (ingame.h)
     overlay_install(api);
+    overlay_menu_redirect(api, 1);   // plugin API 6: mkw-recomp's in-game menu never opens; its keys open the overlay
+    // no online play with mkw-recomp's cheating hacks: its settings on every runtime, its hacks_lock on plugin API 6 (by the
+    // table's size)
+    {
+        const int has_lock = api->size >= offsetof(MkwPluginApi, hacks_lock) + sizeof api->hacks_lock && api->hacks_lock;
+        hacks_set_runtime(has_lock ? api->hacks_lock : NULL, hacks_toast);
+        mkwmp_log("hacks: online play is refused while Turbo, Freeze keys, a seed, an input script or another logic rate is on%s",
+                  has_lock ? " (plugin API 6: the runtime neutralises the live ones while online)" : "");
+    }
     if (g_active && mkwmp_config_nextendo()) {
         // Nextendo Network has no MKWMP relay: no friend room, no camera, no voice (NEXTENDO_API.md section 5)
         mkwmp_log("camera: off: not available on Nextendo Network");

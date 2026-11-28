@@ -240,7 +240,31 @@ static void test_state(void) {
     CHECK(overlay_parse_state("{\"open\":false,\"seq\":0,\"shortcut\":\"l3_r3", &s) && s.combo == OVERLAY_COMBO_DEFAULT);
 }
 
+// mkw-recomp's own pad menu shortcut kept from it (plugin API 4 / 5), latched as the runtime latches it
+static void test_menu_swallow(void) {
+    int held = 0;
+    OverlayPad p = {OVERLAY_BTN_MINUS, 0, 0, 0, 0, 0};
+    CHECK(!overlay_menu_swallow(&held, &p, 0) && p.buttons == OVERLAY_BTN_MINUS && !held); // Minus alone: the game's
+    p.buttons = OVERLAY_BTN_MINUS | OVERLAY_BTN_PLUS | OVERLAY_BTN_L;
+    CHECK(overlay_menu_swallow(&held, &p, 0) && p.buttons == OVERLAY_BTN_L && held);       // both: taken, once
+    p.buttons = OVERLAY_BTN_PLUS;
+    CHECK(!overlay_menu_swallow(&held, &p, 0) && p.buttons == 0 && held);                   // one let go first: still kept
+    p.buttons = 0;
+    CHECK(!overlay_menu_swallow(&held, &p, 0) && !held);
+    p.buttons = OVERLAY_BTN_PLUS;
+    CHECK(!overlay_menu_swallow(&held, &p, 0) && p.buttons == OVERLAY_BTN_PLUS);            // Plus alone: the game's
+    // MKW_MENU_SHORTCUT=guide: the Guide button, Minus+Plus stays the game's
+    held = 0;
+    OverlayPad g = {OVERLAY_BTN_MINUS | OVERLAY_BTN_PLUS, 0, 0, 0, 0, 1};
+    CHECK(overlay_menu_swallow(&held, &g, 1) && g.guide == 0 && g.buttons == (OVERLAY_BTN_MINUS | OVERLAY_BTN_PLUS));
+    g.guide = 1;
+    CHECK(!overlay_menu_swallow(&held, &g, 1) && g.guide == 0);
+    g.guide = 0;
+    CHECK(!overlay_menu_swallow(&held, &g, 1) && !held);
+}
+
 int main(void) {
+    test_menu_swallow();
     test_unarmed();
     test_short_select();
     test_hold();
