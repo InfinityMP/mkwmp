@@ -11,9 +11,9 @@ namespace Mkwmp.Core.Targets.MkwRecomp;
 /// <see cref="Recomp.Known"/>; the sum of its entries' sizes).
 /// <para>
 /// mkw-recomp is Adrià's work (MIT, github.com/adriadam10/mkw-recomp). From 0.1.18-mkwmp MKWMP installs its
-/// own build again (fork anarqz/mkw-recomp): upstream 0.1.18 as released plus plugin API 5 (an overlay drawn by
+/// own build again (fork anarqz/mkw-recomp): upstream's release as released plus plugin API 5 (an overlay drawn by
 /// the plugin) and 6 (the in-game settings for a plugin's page, menu_redirect, hacks_lock), which the MKWMP mod's
-/// in-game page needs. 0.1.17 and 0.1.18 were the official releases; up to 0.1.16-mkwmp.1 it was the fork too.
+/// in-game page needs; now 0.1.19-mkwmp. 0.1.17 and 0.1.18 were the official releases; up to 0.1.16-mkwmp.1 it was the fork too.
 /// The zip holds the runtime and the tools its setup uses; it holds nothing of the game.
 /// </para>
 /// </summary>
@@ -62,27 +62,27 @@ public static class RecompRuntime
     public static RuntimeManifest For(bool v3) => v3 ? Main : NoAvx2;
 
     /// <summary>
-    /// The pinned build: MKWMP's mkw-recomp 0.1.18-mkwmp (fork anarqz/mkw-recomp), the Windows zip (also what runs
-    /// under Proton). It is upstream 0.1.18 as released (the silent 0xC0000409 exit on Windows 11 fixed, #751; DLSS,
-    /// FSR 3.1 and RenHDrum downloaded when picked, <see cref="RecompLibs"/>) plus plugin API 5 (an overlay drawn by the
-    /// plugin) and 6 (the in-game settings for a plugin's page, menu_redirect, hacks_lock), which the mod's in-game page
-    /// uses. Nothing under runtime/cpu changes: the same game id as 0.1.16 to 0.1.18 (c9bbcb75a9ac9a49), so an installed
+    /// The pinned build: MKWMP's mkw-recomp 0.1.19-mkwmp (fork anarqz/mkw-recomp), the Windows zip (also what runs
+    /// under Proton). It is upstream 0.1.19 as released (Mute, Joy-Con kept apart, crash fixes, new languages, no Logic
+    /// rate; DLSS, FSR 3.1 and RenHDrum downloaded when picked since 0.1.18, <see cref="RecompLibs"/>) plus plugin API 5
+    /// (an overlay drawn by the plugin) and 6 (the in-game settings for a plugin's page, menu_redirect, hacks_lock), which
+    /// the mod's in-game page uses. The game id is still 0.1.16's (c9bbcb75a9ac9a49, check_release.py), so an installed
     /// game keeps its compiled code. Our fork's two unreleased Wine fixes are still done without it: shadow storage by
     /// the launcher (<see cref="RecompLaunchEnv"/>), the early XInput ask by the mod (native/probe/src/winepad.c).
     /// </summary>
     public static RuntimeManifest Main { get; } = new()
     {
         Name = "mkw-recomp",
-        Version = "0.1.18-mkwmp",
+        Version = "0.1.19-mkwmp",
         Repository = "anarqz/mkw-recomp",
-        Tag = "v0.1.18-mkwmp",
-        Asset = "mkw-recomp-0.1.18-mkwmp-windows-x64.zip",
-        Size = 222_047_750,
-        Sha256 = "0f6ac1cd97821176aa7dbf5eb3f88a992e41ba0b3a28addde6e525cc5eccc59a",
+        Tag = "v0.1.19-mkwmp",
+        Asset = "mkw-recomp-0.1.19-mkwmp-windows-x64.zip",
+        Size = 222_841_853,
+        Sha256 = "ef50b4e105babe0514efcc4b6fed879ce1b745e7987bcbfde2c82c3054286910",
         Executable = Recomp.Exe,
-        ExecutableSha256 = "5f411accafbc0f0026bfa018f35062e665f678492639f6ecd3cfe9581c296d8f",
-        // 23,349 files under one "mkw-recomp/" folder; most of the size is setup/ (clang, zig, glslc, python).
-        InstalledSize = 741_672_549,
+        ExecutableSha256 = "c3b0a8a8ff2e915a8fd4d12cd72f9176490ac3b20d9ef7c26131a649ac064c69",
+        // 23,372 files under one "mkw-recomp/" folder; most of the size is setup/ (clang, zig, glslc, python).
+        InstalledSize = 744_475_260,
         // Measured on an install of game 1.8.0 set up with "link" (the game's data is not copied):
         // spirv 1.80 GB, pipeline cache 0.49 GB, setup-work 0.37 GB, mkwgame.dll 0.23 GB, exefs,
         // sm86 and python's caches 0.07 GB: 2.96 GB, rounded up.
@@ -92,9 +92,9 @@ public static class RecompRuntime
         LineageSuffix = "-mkwmp",
         // An official release that the MKWMP mod ran on is updated in place too: 0.1.15 to 0.1.17 installed by hand
         // (players who picked their own install were left on 0.1.17, fixed in MKWMP 1.4.7), and 0.1.18, which this
-        // launcher installed itself before this pin. All four have this build's game id (c9bbcb75a9ac9a49): the game
-        // code stays. Older releases have no plugin API and are left alone.
-        UpdatesFrom = ["0.1.15", "0.1.16", "0.1.17", "0.1.18"],
+        // launcher installed itself before 0.1.18-mkwmp, and an official 0.1.19 installed by hand. All five have this
+        // build's game id (c9bbcb75a9ac9a49): the game code stays. Older releases have no plugin API and are left alone.
+        UpdatesFrom = ["0.1.15", "0.1.16", "0.1.17", "0.1.18", "0.1.19"],
         FolderName = "mkw-recomp",
         Preserved =
         [
@@ -118,7 +118,7 @@ public static class RecompRuntime
             CreditSummary,
             "mkw-recomp",
             new Uri("https://github.com/adriadam10/mkw-recomp"),
-            new Uri("https://github.com/anarqz/mkw-recomp/tree/v0.1.18-mkwmp"),
+            new Uri("https://github.com/anarqz/mkw-recomp/tree/v0.1.19-mkwmp"),
             "MIT",
             Notice,
             "licenses")
@@ -139,12 +139,12 @@ public static class RecompRuntime
     /// </summary>
     public static RuntimeManifest NoAvx2 { get; } = Main with
     {
-        Asset = "mkw-recomp-0.1.18-mkwmp-windows-x64-noavx2.zip",
-        Size = 221_939_874,
-        Sha256 = "98f459d13906e964efc6e5a16c1c1d7c886a66c0ebea10f366b1b0726cc4958e",
-        ExecutableSha256 = "a9e0b73760220d480ebf7e20073f50dcbed7877346c3c5859606a86bc8f22613",
-        // 23,350 files: the main zip's, its own mkw.exe, and setup/cpu-level.
-        InstalledSize = 741_382_248,
+        Asset = "mkw-recomp-0.1.19-mkwmp-windows-x64-noavx2.zip",
+        Size = 222_732_716,
+        Sha256 = "3c427e6760b5e7e7c4850a739b8ad03d4a1a885c0169854f98bd8a0c6cd8d6bd",
+        ExecutableSha256 = "e9a2e1d95ddd717fb2fa4395ed9105620b3048e4f4ca689821749b9abc297dbb",
+        // 23,373 files: the main zip's, its own mkw.exe, and setup/cpu-level.
+        InstalledSize = 744_174_719,
         Variant = "no AVX2",
         VariantKey = "core.runtime.variant_noavx2",
         // The main zip's mkw.exe needs AVX2: it would not start here.

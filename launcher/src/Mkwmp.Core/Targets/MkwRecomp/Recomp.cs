@@ -66,8 +66,8 @@ internal readonly record struct RecompId(RecompKind Kind, string? Version)
 /// Proton) is identified by its SHA-256, taken from the release zips: the official ones and
 /// MKWMP's fork (github.com/anarqz/mkw-recomp): 0.1.15-mkwmp, which added the camera to the
 /// plugin API before upstream took it in 0.1.16, 0.1.16-mkwmp, whose plugin API 4 upstream took in 0.1.17 (the
-/// official 0.1.17 and 0.1.18 were what MKWMP installed next), and 0.1.18-mkwmp, upstream 0.1.18 with plugin API 5
-/// and 6 (the mod's in-game page). The patch also hooks one game version (guest addresses): <see cref="Games"/>
+/// official 0.1.17 and 0.1.18 were what MKWMP installed next), 0.1.18-mkwmp, upstream 0.1.18 with plugin API 5
+/// and 6 (the mod's in-game page), and 0.1.19-mkwmp, the same on upstream 0.1.19. The patch also hooks one game version (guest addresses): <see cref="Games"/>
 /// lists the ones it has tables for, read from mkw-recomp's setup-state.json.
 /// </summary>
 internal static class Recomp
@@ -79,11 +79,11 @@ internal static class Recomp
     /// 2026-11-25). An earlier release is refused before PLAY, and the launcher updates it in place where it can
     /// (<see cref="RuntimeManifest.UpdatesFrom"/>); the mod refuses it too (backend_plugin.c).
     /// </summary>
-    public static readonly string[] Supported = ["0.1.18-mkwmp"];
+    public static readonly string[] Supported = ["0.1.19-mkwmp"];
 
     /// <summary>What the window recommends installing.</summary>
-    public const string Recommended = "0.1.18-mkwmp";
-    public const string Download = "https://github.com/anarqz/mkw-recomp/releases/tag/v0.1.18-mkwmp";
+    public const string Recommended = "0.1.19-mkwmp";
+    public const string Download = "https://github.com/anarqz/mkw-recomp/releases/tag/v0.1.19-mkwmp";
 
     /// <summary>mkw.exe SHA-256 per mkw-recomp release (mkw-recomp-&lt;v&gt;-windows-x64.zip).</summary>
     internal static readonly (string Version, string Sha256)[] Known =
@@ -117,13 +117,16 @@ internal static class Recomp
         // supported (the mod's page needs API 5 and 6: our fork's 0.1.19-mkwmp); its windows-x64 and noavx2 zips
         ("0.1.19", "5443b2f7db61ff066e9ea0e28dec253a0c028f5e2bc681045a23f5f44359ca8e"),
         ("0.1.19", "70dac9ceff606375a2345ad4ef57102797d3d5d34ac6494558b5692ca38d4cca"),
+        // 0.1.19-mkwmp: upstream 0.1.19 + plugin API 5 and 6, as 0.1.18-mkwmp was on 0.1.18; its windows-x64 and noavx2 zips
+        ("0.1.19-mkwmp", "c3b0a8a8ff2e915a8fd4d12cd72f9176490ac3b20d9ef7c26131a649ac064c69"),
+        ("0.1.19-mkwmp", "e9a2e1d95ddd717fb2fa4395ed9105620b3048e4f4ca689821749b9abc297dbb"),
     ];
 
     /// <summary>MKWMP's mod folder name, under mkw-recomp's <c>mods/</c>.</summary>
     public const string Mod = "mkwmp";
 
-    /// <summary>The supported releases that load mods (MKW_MODS): 0.1.18-mkwmp only, plugin API 6.</summary>
-    public static readonly string[] ModRuntimes = ["0.1.18-mkwmp"];
+    /// <summary>The supported releases that load mods (MKW_MODS): 0.1.19-mkwmp only, plugin API 6.</summary>
+    public static readonly string[] ModRuntimes = ["0.1.19-mkwmp"];
 
     /// <summary>
     /// The game versions MKWMP plays on. The game patch also has guest-address tables for 1.0.0, but
@@ -150,6 +153,7 @@ internal static class Recomp
         ("0.1.18", "c9bbcb75a9ac9a49"), // unchanged again: the update from 0.1.17 keeps the game code
         ("0.1.18-mkwmp", "c9bbcb75a9ac9a49"), // 0.1.18's (nothing under runtime/cpu changed): the update from 0.1.18 keeps it
         ("0.1.19", "c9bbcb75a9ac9a49"), // unchanged (check_release.py, 2026-11-28): a game set up by 0.1.16 to 0.1.18 keeps its code
+        ("0.1.19-mkwmp", "c9bbcb75a9ac9a49"), // 0.1.19's: the update from 0.1.18-mkwmp keeps the game code
     ];
 
     private static readonly string[] ModLibraries = ["mkwmp.dll", "libmkwmp.so", "mkwmp.so"];

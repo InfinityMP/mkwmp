@@ -13,37 +13,37 @@ public class RecompTests
     [Fact]
     public void Only_supported_releases_pass()
     {
-        // MKWMP runs on its own mkw-recomp 0.1.18-mkwmp (plugin API 6) and nothing lower: the launcher's gate and the mod's
-        // (backend_plugin.c, which takes 0.1.18 and 0.1.18-mkwmp[.N])
-        Assert.Equal(["0.1.18-mkwmp"], Recomp.Supported);
-        Assert.Equal(["0.1.18-mkwmp"], Recomp.ModRuntimes);
+        // MKWMP runs on its own mkw-recomp 0.1.19-mkwmp (plugin API 6) and nothing lower: the launcher's gate and the mod's
+        // (backend_plugin.c, which takes 0.1.18 and 0.1.19-mkwmp[.N])
+        Assert.Equal(["0.1.19-mkwmp"], Recomp.Supported);
+        Assert.Equal(["0.1.19-mkwmp"], Recomp.ModRuntimes);
         Assert.Equal(Recomp.Recommended, RecompRuntime.Pinned.Version);
         var unknown = Recomp.IdentifyBytes("not mkw.exe"u8);
         Assert.Equal(RecompKind.Unknown, unknown.Kind);
         Assert.False(unknown.Ok);
-        Assert.Equal("Unknown mkw-recomp: MKWMP needs 0.1.18-mkwmp", unknown.Problem);
-        Assert.Contains("0.1.18: MKWMP needs 0.1.18-mkwmp", new RecompId(RecompKind.Other, "0.1.18").Problem, StringComparison.Ordinal);
+        Assert.Equal("Unknown mkw-recomp: MKWMP needs 0.1.19-mkwmp", unknown.Problem);
+        Assert.Contains("0.1.18: MKWMP needs 0.1.19-mkwmp", new RecompId(RecompKind.Other, "0.1.18").Problem, StringComparison.Ordinal);
         Assert.Equal(RecompKind.Unknown, Recomp.IdentifyBytes([]).Kind);
-        var ok = new RecompId(RecompKind.Supported, "0.1.18-mkwmp");
+        var ok = new RecompId(RecompKind.Supported, "0.1.19-mkwmp");
         Assert.True(ok.Ok);
         Assert.Null(ok.Problem);
-        Assert.Equal("mkw-recomp 0.1.18-mkwmp: supported by this MKWMP.", ok.Explain);
+        Assert.Equal("mkw-recomp 0.1.19-mkwmp: supported by this MKWMP.", ok.Explain);
         Assert.All(Recomp.Known, k => Assert.Equal(64, k.Sha256.Length));
         Assert.Equal(Recomp.Known.Length, Recomp.Known.Select(k => k.Sha256).Distinct().Count());
-        Assert.Equal("https://github.com/anarqz/mkw-recomp/releases/tag/v0.1.18-mkwmp", Recomp.Download);
-        // 0.1.18-mkwmp: its windows-x64 zip and its windows-x64-noavx2 zip, both supported
-        foreach (var hash in new[] { "5f411accafbc0f0026bfa018f35062e665f678492639f6ecd3cfe9581c296d8f", "a9e0b73760220d480ebf7e20073f50dcbed7877346c3c5859606a86bc8f22613" })
+        Assert.Equal("https://github.com/anarqz/mkw-recomp/releases/tag/v0.1.19-mkwmp", Recomp.Download);
+        // 0.1.19-mkwmp: its windows-x64 zip and its windows-x64-noavx2 zip, both supported
+        foreach (var hash in new[] { "c3b0a8a8ff2e915a8fd4d12cd72f9176490ac3b20d9ef7c26131a649ac064c69", "e9a2e1d95ddd717fb2fa4395ed9105620b3048e4f4ca689821749b9abc297dbb" })
         {
-            Assert.Contains(("0.1.18-mkwmp", hash), Recomp.Known);
-            Assert.Equal((RecompKind.Supported, "0.1.18-mkwmp"), (Recomp.IdentifyHash(hash).Kind, Recomp.IdentifyHash(hash).Version));
+            Assert.Contains(("0.1.19-mkwmp", hash), Recomp.Known);
+            Assert.Equal((RecompKind.Supported, "0.1.19-mkwmp"), (Recomp.IdentifyHash(hash).Kind, Recomp.IdentifyHash(hash).Version));
         }
         // every earlier release is still recognised by its mkw.exe (so the launcher can update it in place), and refused
-        foreach (var (version, hash) in Recomp.Known.Where(k => k.Version != "0.1.18-mkwmp" && !Recomp.TestSupported.ContainsKey(k.Version)))
+        foreach (var (version, hash) in Recomp.Known.Where(k => k.Version != "0.1.19-mkwmp" && !Recomp.TestSupported.ContainsKey(k.Version)))
         {
             var id = Recomp.IdentifyHash(hash);
             Assert.Equal((RecompKind.Other, version), (id.Kind, id.Version));
             Assert.False(id.Ok);
-            Assert.Contains("MKWMP needs 0.1.18-mkwmp", id.Problem, StringComparison.Ordinal);
+            Assert.Contains("MKWMP needs 0.1.19-mkwmp", id.Problem, StringComparison.Ordinal);
         }
         Assert.Contains(("0.1.17", "48ede546a7da356d2319260b6f8ec1814c009bc8421c1b5b3c847d82b6be09ce"), Recomp.Known);
         Assert.Contains(("0.1.17", "e67d12344bab5bb4d2411e85265aa71cdaf814045d1adb7ae4b51f4fec871211"), Recomp.Known);
@@ -136,8 +136,8 @@ public class RecompTests
         Assert.Null(Recomp.RebuildProblemFor(S("0.1.17"), Id15)); // so does the official 0.1.17: the update from .1 keeps the game code
         Assert.NotNull(Recomp.RebuildProblemFor(S("0.1.17"), Id13));
         Assert.Null(Recomp.RebuildProblemFor(S("0.1.18"), Id15)); // and 0.1.18: the update from 0.1.17 keeps it too
-        Assert.Null(Recomp.RebuildProblemFor(S("0.1.18-mkwmp"), Id15)); // and the fork's 0.1.18-mkwmp: no rebuild from 0.1.18
-        Assert.NotNull(Recomp.RebuildProblemFor(S("0.1.18-mkwmp"), Id13));
+        Assert.Null(Recomp.RebuildProblemFor(S("0.1.19-mkwmp"), Id15)); // and the fork's 0.1.19-mkwmp: no rebuild from 0.1.18
+        Assert.NotNull(Recomp.RebuildProblemFor(S("0.1.19-mkwmp"), Id13));
         Assert.Null(Recomp.RebuildProblemFor(S("0.1.10"), "anything")); // no id known for 0.1.10
         Assert.Null(Recomp.RebuildProblemFor(new RecompId(RecompKind.Unknown, null), Id13));
         Assert.Equal(Id15, Recomp.IdWord("C9BBCB75A9AC9A49\n"));
