@@ -1,3 +1,9 @@
+**mkwmp 1.6.3**: 1.6.2 closed at start on some Windows PCs; fixed.
+
+- **The launcher starts again on PCs where 1.6.2 closed at once** (PCs with a Wine registry key or setting, often left by another program): 1.6.2 closed at start there and went back to 1.6.1. With 1.6.3 they also get the full frame rate fix of 1.6.2.
+- **No empty Wine registry key left behind** on Windows.
+
+---
 **mkwmp 1.6.2**: full frame rate on Windows PCs the launcher took for Linux.
 
 - **Full frame rate on some Windows PCs**: a Windows PC with leftovers of Wine installed was taken for Linux (Proton), and the game ran at half its frame rate there. Now only a real Wine or Proton counts.

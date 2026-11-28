@@ -2,6 +2,11 @@
 
 What changed in each MKWMP release, newest first. The launcher shows this file on its What's New page.
 
+## 1.6.3 — 2026-11-28
+
+- **The launcher starts again on PCs where 1.6.2 closed at once.** On a PC with a Wine registry key or setting (often left by another program), 1.6.2 closed as soon as it started, and the updater put 1.6.1 back. 1.6.3 starts there, with 1.6.2's full frame rate fix.
+- **No empty Wine registry key left behind.** On Windows, the launcher no longer leaves an empty key for mkw.exe under Wine's settings.
+
 ## 1.6.2 — 2026-11-28
 
 - **Full frame rate on some Windows PCs.** A Windows PC with leftovers of Wine installed (a registry key or a setting left behind) was taken for Linux (Proton), and the launcher started the game with Proton's settings: about half its frame rate. Now only a real Wine or Proton counts.
