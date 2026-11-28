@@ -141,6 +141,8 @@ int kart_read(const struct kart_layout *L, uint64_t path_g, uint64_t ptable_g, u
             float kst[2] = {f32(&x, kart + L->k_stick), f32(&x, kart + L->k_stick + 4u)};
             if (x.ok) {
                 s->kart_ok = 1;
+                s->kart = kart;
+                s->actor = actor;
                 s->kstate = kstate;
                 s->idle = idle;
                 s->kflags = kflags;
@@ -172,6 +174,18 @@ int kart_read(const struct kart_layout *L, uint64_t path_g, uint64_t ptable_g, u
         }
     }
     return 1;
+}
+
+uint64_t kart_ctrl_of_entry(struct kart_rd *rd, uint64_t x0, int racing_pc, uint64_t racing, uint64_t now_ms) {
+    if (racing_pc) return x0;
+    const uint8_t *e = (const uint8_t *)(uintptr_t)x0;
+    if (!kart_rd_ok(rd, e, 0x30, now_ms)) return 0;
+    uint64_t obj, fn, adj;
+    memcpy(&obj, e + 8, 8);
+    memcpy(&fn, e + 0x20, 8);
+    memcpy(&adj, e + 0x28, 8);
+    if (fn != racing || (adj & 1) || !obj) return 0;
+    return obj + (uint64_t)((int64_t)adj >> 1);
 }
 
 int kart_watched(const struct kart_snap *s) {

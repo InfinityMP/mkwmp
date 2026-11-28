@@ -137,6 +137,37 @@ static volatile int32_t g_left;    // counts roster_left calls
 static volatile int32_t g_match;   // a match started: g_match_key is to be sent with the roster
 static PlatLock g_match_lock = PLAT_LOCK_INIT;
 static char g_match_key[ROSTER_KEY_CAP], g_last_key[ROSTER_KEY_CAP];
+static uint32_t g_match_seq;       // under g_match_lock: counts fresh match keys
+// The last roster read, for roster_rows (the cheat checks name their race players with it)
+static PlatLock g_pub_lock = PLAT_LOCK_INIT;
+static Roster g_pub;
+static int g_pub_ok;
+static uint64_t g_pub_hash;
+
+static void publish(const Roster *r, uint64_t hash) {
+    if (r && hash == g_pub_hash && g_pub_ok) return;
+    plat_lock(&g_pub_lock);
+    copy_roster(&g_pub, r);
+    g_pub_ok = r != NULL;
+    plat_unlock(&g_pub_lock);
+    g_pub_hash = r ? hash : 0;
+}
+
+int roster_rows(RosterRow *out, int max) {
+    plat_lock(&g_pub_lock);
+    int n = g_pub_ok ? (g_pub.count < max ? g_pub.count : max) : -1;
+    if (n > 0) memcpy(out, g_pub.rows, (size_t)n * sizeof out[0]);
+    plat_unlock(&g_pub_lock);
+    return n;
+}
+
+uint32_t roster_match_seq(char key[ROSTER_KEY_CAP]) {
+    plat_lock(&g_match_lock);
+    uint32_t seq = g_match_seq;
+    if (key) memcpy(key, g_last_key, ROSTER_KEY_CAP);
+    plat_unlock(&g_match_lock);
+    return seq;
+}
 
 // The online context the game itself would use: its getter's two globals (LOBBY-ROSTER-1.8.0.md §3). 0: none.
 static uint64_t context(const struct game_addrs *a, Seen *s) {
@@ -178,6 +209,7 @@ static void after_update(const struct game_addrs *a) {
     int32_t left = plat_load(&g_left);
     if (left != g_seen_left) g_seen_left = left, g_last_hash = g_empty_hash;   // what comes after "left" is new
     uint64_t hash = roster_hash(&g_cur);
+    publish(&g_cur, hash);
     if (match) {   // once per match, whatever was sent before: the members are complete here
         plat_store(&g_hold, 0);
         plat_store(&g_open, 1);
@@ -229,6 +261,7 @@ static void match_sent(const struct game_addrs *a, uint64_t node) {
     if (fresh) {
         memcpy(g_last_key, key, sizeof key);
         memcpy(g_match_key, key, sizeof key);
+        g_match_seq++;
         plat_store(&g_match, 1);
     }
     plat_unlock(&g_match_lock);
@@ -247,6 +280,7 @@ void roster_online(void) { plat_store(&g_hold, 0); }
 
 void roster_left(void) {
     if (!g_a) return;
+    publish(NULL, 0);   // no lobby: nobody to name
     plat_store(&g_hold, 1);
     plat_inc(&g_left);
     if (!plat_xchg(&g_open, 0)) return;

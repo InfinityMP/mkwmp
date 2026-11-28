@@ -15,6 +15,7 @@
 #include "config.h"
 #include "lobby_ca.h"
 #include "seat.h"
+#include "achook.h"
 #include "friends.h"
 #include "gameaddrs.h"
 #include "guesthook.h"
@@ -1702,13 +1703,7 @@ static int kart_full(uint64_t ctrl, uint64_t now, struct kart_snap *s) {
 
 // 0x5bb220's x0 is the state entry; the controller when its delegate is the racing update (not a virtual member)
 static uint64_t kart_ctrl_of(const Cpu *c, uint64_t now) {
-    if (at(c->pc, A.kart_racing)) return c->x[0];
-    const uint8_t *e = (const uint8_t *)(uintptr_t)c->x[0];
-    if (!kart_rd_ok(&g_kart_rd, e, 0x30, now)) return 0;
-    uint64_t obj, fn, adj;
-    memcpy(&obj, e + 8, 8); memcpy(&fn, e + 0x20, 8); memcpy(&adj, e + 0x28, 8);
-    if (fn != A.kart_racing || (adj & 1) || !obj) return 0;
-    return obj + (uint64_t)((int64_t)adj >> 1);
+    return kart_ctrl_of_entry(&g_kart_rd, c->x[0], at(c->pc, A.kart_racing), A.kart_racing, now);
 }
 
 static void kart_after(uint64_t ctrl, uint64_t now) {
@@ -1816,13 +1811,17 @@ static void profile_dispatch(Cpu *c) {
         g_trace_kart = e && e[0] == '1';
         g_no_idle_kick = k && k[0] == '1';
     }
-    if (g_trace_kart && A.kart_dispatch) {
-        if (at(c->pc, A.kart_dispatch) || at(c->pc, A.kart_racing)) {
-            kart_dispatch_traced(c);
-            return;
-        }
-        if (at(c->pc, A.kart_post)) kart_post_traced(c->x[0]);   // then on to the original below
+    // The kart controller's update: the race-progress trace and the cheat checks' per-kart sampling (achook.h), both
+    // after the original
+    if (A.kart_dispatch && (g_trace_kart || ac_active()) && (at(c->pc, A.kart_dispatch) || at(c->pc, A.kart_racing))) {
+        uint64_t entry = c->x[0];
+        int racing = at(c->pc, A.kart_racing);
+        if (g_trace_kart) kart_dispatch_traced(c);
+        else original_dispatch(c);
+        ac_kart(entry, racing);
+        return;
     }
+    if (g_trace_kart && A.kart_dispatch && at(c->pc, A.kart_post)) kart_post_traced(c->x[0]);   // then the original
     if ((g_trace_kart || g_no_idle_kick) && (at(c->pc, A.kart_entry[0]) || at(c->pc, A.kart_entry[1])))
         trace_kart_watchdog((uint8_t *)(uintptr_t)c->x[0]);
     static int room_trace = -1;
@@ -1998,7 +1997,8 @@ static void install_by_address(const struct game_addrs *a) {
     const char *e = getenv("MKWMP_TRACE_KART"), *k = getenv("MKWMP_NO_IDLE_KICK"), *r = getenv("MKWMP_TRACE_ROOM");
     t[n++] = a->errsvc_post;
     if ((e && e[0] == '1') || (k && k[0] == '1')) t[n++] = a->kart_entry[0], t[n++] = a->kart_entry[1];
-    if (e && e[0] == '1') t[n++] = a->kart_dispatch, t[n++] = a->kart_racing, t[n++] = a->kart_post;
+    if (e && e[0] == '1') t[n++] = a->kart_post;
+    if ((e && e[0] == '1') || ac_active()) t[n++] = a->kart_dispatch, t[n++] = a->kart_racing;   // + cheat checks
     if (r && r[0] == '1') t[n++] = a->room_sync, t[n++] = a->room_main, t[n++] = a->room_vote, t[n++] = a->room_event;
     t[n++] = a->bulkget_fn, t[n++] = a->ctl_event_sink, t[n++] = a->seq_wait, t[n++] = a->seq_start;
     for (int i = 0; i < GAME_PIA_STEPS; i++) t[n++] = a->pia_join_step[i];
@@ -2029,6 +2029,7 @@ static void install_profile_dispatch_trace(void) {
         mlog("game build %s: version-specific hooks off (BulkGetDocuments/Pia tracing, communication-error skips)",
              game_build_name(build));
         if (build == GAME_UNKNOWN) plat_xchg(&attempted, 0);   // main is not mapped yet: ask again
+        else ac_install(NULL);   // says once that the cheat checks are off for this build
         return;
     }
     struct game_addrs a = *row;
@@ -2036,6 +2037,8 @@ static void install_profile_dispatch_trace(void) {
     if (g_nextendo) nxfriends_install(row);
     // Previous races: the lobby's members, for the launcher (rosterhook.h; its own guards; both backends)
     roster_install(row);
+    // The cheat checks of online races (achook.h; its own guards; game 1.8.0 only): before the kart hooks below
+    ac_install(row);
     // Install-time guards (GAME-1.8.0-ADDRESSES.md §3). The error-service post is the one functional target here:
     // slot 6 of its vtable must hold it and it must start as expected, else nothing matches it (no skip, no log).
     if (!game_guard_slot("error service post", a.errsvc_vtable, 6, a.errsvc_post) ||

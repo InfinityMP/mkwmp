@@ -12,6 +12,9 @@
 #define MKWMP_ROSTERHOOK_H
 
 #include "gameaddrs.h"
+#include "roster.h"
+
+#include <stdint.h>
 
 // Hook the controller's update and the two referee-request senders of the build (1 installed). Call once the game's
 // code is loaded, while hooks can still go in.
@@ -21,5 +24,11 @@ void roster_online(void);
 // The player left online: the launcher is told (if it was told of a lobby), and nothing more is sent until the member
 // tree has emptied or the player goes online again.
 void roster_left(void);
+
+// For the cheat checks (achook.h), from any thread. The members as last read (ascending ussid): at most max rows
+// copied; the count, or -1 when no roster was read since the player went online (or the roster is off).
+int roster_rows(RosterRow *out, int max);
+// How many matches started (a fresh referee key each), and the last key (key may be NULL).
+uint32_t roster_match_seq(char key[ROSTER_KEY_CAP]);
 
 #endif
