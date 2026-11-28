@@ -32,10 +32,14 @@ public sealed partial class SettingsViewModel
         NextendoPaneCommand = new RelayCommand(() => At(NextendoCategory));
         BlockedPlayersCommand = new RelayCommand(() => Shell.Navigate(new BlockedPlayersViewModel(Shell)));
         LobbyCommand = new RelayCommand(() => LobbyViewModel.Show(Shell));
+        PreviousRacesCommand = new RelayCommand(() => PreviousRacesViewModel.Show(Shell));
     }
 
     /// <summary>Settings › Profile › Current Lobby: who is in the game's online lobby right now, in memory only (LobbyViewModel).</summary>
     public ICommand LobbyCommand { get; private set; } = null!;
+
+    /// <summary>Settings › Profile › Previous Races: who the player raced with, the last 5 races kept 48 hours on this PC (PreviousRacesViewModel).</summary>
+    public ICommand PreviousRacesCommand { get; private set; } = null!;
 
     // ── friends on Nextendo: who sees the player, and who is blocked ──
 

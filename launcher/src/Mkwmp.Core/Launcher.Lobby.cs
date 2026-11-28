@@ -10,9 +10,9 @@ namespace Mkwmp.Core;
 /// in memory (<see cref="CurrentLobby"/>) for its Current Lobby page and the game's overlay, so a player who renames
 /// during the online session is still the same player.
 /// <para>
-/// NOTHING IS STORED: no file, and the log gets counts, never an id or a name; no report, crash record or server gets
-/// any of it. The player shares it by copying a report (<see cref="LobbyReport"/>). The "Previous Races" history of
-/// 1.5.4 is gone: what it left in <c>races\</c> beside client.toml is deleted at start.
+/// The lobby itself is not stored: the log gets counts, never an id or a name; no report, crash record or server gets
+/// any of it. The player shares it by copying a report (<see cref="LobbyReport"/>). Each race that starts is kept by
+/// "Previous Races" (the last 5, 48 hours, on this PC only: Launcher.Races.cs).
 /// </para>
 /// </summary>
 public sealed partial class Launcher
@@ -35,6 +35,10 @@ public sealed partial class Launcher
             server = nextendo ? new Uri(NextendoApi.Origin).Host : HostOf(_config.Settings.Server);
         }
         var outcome = _lobby.Apply(roster, nextendo, server);
+        if (outcome.Match)
+        {
+            RecordRace(roster.Key); // Previous Races: who raced, the last 5 races, 48 hours (Launcher.Races.cs)
+        }
         // Counts only: this log goes into bug reports.
         if (outcome.Started)
         {
@@ -75,16 +79,6 @@ public sealed partial class Launcher
         {
             Note("lobby: the online session ended (the game closed)");
             RaiseChanged();
-        }
-    }
-
-    /// <summary>At start: the history "Previous Races" kept in <c>races\</c> beside client.toml is deleted (the player asked for none to be kept).</summary>
-    private void RemoveLegacyRaceHistory()
-    {
-        var deleted = CurrentLobby.RemoveLegacyHistory(ConfigPath);
-        if (deleted > 0)
-        {
-            Note(string.Create(CultureInfo.InvariantCulture, $"lobby: the stored history of previous races was deleted ({deleted} files)"));
         }
     }
 }

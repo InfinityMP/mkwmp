@@ -773,6 +773,7 @@ public sealed partial class Launcher : ILauncher, ILocalApiHost
         Interlocked.Increment(ref _nxQuiet); // nothing more is said of the player on Nextendo, but "offline"
         await Task.WhenAll(WaitIdleAsync(TimeSpan.FromSeconds(5)), NextendoOfflineAsync(TimeSpan.FromSeconds(3))).ConfigureAwait(false);
         await _life.CancelAsync().ConfigureAwait(false);
+        StopRaceExpiry(); // Previous Races: no timer outlives the launcher (Launcher.Races.cs)
         _local.Page.Detach();
         _local.Dispose();
         _nxFriends.Dispose();

@@ -209,6 +209,8 @@ public sealed partial class Launcher
         secrets.AddRange(NextendoPeopleSecrets());
         // The players of the online lobby are in the game's memory too: their ids and names neither (held in memory only).
         secrets.AddRange(_lobby.Identities());
+        // and those of the last race kept on this PC (Previous Races): the game may still hold them
+        secrets.AddRange(Races.Identities());
         if (install is null)
         {
             return secrets;
