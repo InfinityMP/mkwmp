@@ -1,9 +1,12 @@
-**mkwmp 1.6.0-rc.1** (Alpha test version): the in-game page in the launcher's look, with mkw-recomp's settings; Current Lobby; no cheating settings online.
+**mkwmp 1.6.0-rc.1** (Alpha test version): real-time cheat checks, the in-game page in the launcher's look with mkw-recomp's settings and Friends, Previous Races (last 5, 48 h), no cheating settings online.
 
 This is a test version for the Alpha channel (Settings › Updates › Update Channel). **Nextendo Network support in MKWMP is still experimental.** To go back, choose Stable: the launcher offers "Return to Stable".
 
 - **In-game page** (Shift+Tab, your pad shortcut, F1 or Esc) over the running game: Game, Current Lobby, and mkw-recomp's Screen, Graphics, Sound, Controls, General and Advanced settings, drawn like the launcher. Notifications at the top right.
-- **Current Lobby** replaces Previous Races: the players in your lobby now, the names each player ID used this session, renames flagged, Report. Nothing stored.
+- **Real-time cheat checks** in online races: too many Lightning, a Lightning too early, a speed far above the legal one held for seconds. A clear case is announced in the game, marked in Current Lobby and added to Copy Report. New checks: play with Debug mode on (Settings › Support) to help confirm them.
+- **Name changes announced at once** (the same Player ID under another name).
+- **Current Lobby** and **Previous Races** (only the last 5 races, each kept 48 hours on this PC, never sent anywhere).
+- **Friends in the game** (Y): requests, presence, add a friend with the on-screen keyboard.
 - **No cheating settings online**: Turbo, Freeze keys, Same randomness, input scripts and a logic rate other than 60 are turned off before going online; online play is refused if one comes on.
 - **mkw-recomp 0.1.18-mkwmp**, MKWMP's build of 0.1.18, installed by the launcher (same game, nothing to set up again).
 - **"Found a Bug?"** opens the issue only from its button.
