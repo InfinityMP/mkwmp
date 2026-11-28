@@ -88,24 +88,24 @@ public sealed class CheatFlagTests
 
         host.RaceFlag(Flag(Cheat));
         var toast = Assert.Single(heard);
-        Assert.Equal((ToastKind.Warning, "Turbo: possible cheating"), (toast.Kind, toast.Title));
-        Assert.Equal("Used 4 Lightning within 90 seconds; the game allows 3. Report it on Discord with Copy Report in Current Lobby.", toast.Body);
+        Assert.Equal((ToastKind.Warning, "Turbo"), (toast.Kind, toast.Title));
+        Assert.Equal("Suspicious behavior: Used 4 Lightning within 90 seconds; the game allows 3.", toast.Body);
         Assert.True(changes >= 1);
         // the game draws it (no window in the tests)
-        Assert.Contains(rig.Launcher.ToastBridge.Shown.Toasts, t => t.Title == "Turbo: possible cheating");
+        Assert.Contains(rig.Launcher.ToastBridge.Shown.Toasts, t => t.Title == "Turbo");
 
         // the same rule in the same race: not again; another rule, or the same in the next race: said
         host.RaceFlag(Flag(Cheat));
         Assert.Single(heard);
         host.RaceFlag(Flag(Cheat, "I5"));
         Assert.Equal(2, heard.Count);
-        Assert.Equal("Used Lightning 4 seconds into the race; the game gives none before 3 seconds. Report it on Discord with Copy Report in Current Lobby.", heard[1].Body);
+        Assert.Equal("Suspicious behavior: Used Lightning 4 seconds into the race; the game gives none before 3 seconds.", heard[1].Body);
         host.RaceFlag(Flag(Cheat, race: "local-2"));
         Assert.Equal(3, heard.Count);
         // a speed flag: the frames of the run, as seconds (unknown fields are ignored)
         host.RaceFlag(LocalApi.ParseRaceFlag(Utf8.GetBytes(
             $$"""{"uid":"{{Rin}}","rule":"S2","level":"high","count":400,"speed":1.2,"bound":1.032,"detail":"drove at 1.20 for 400 frames","race":"r1","x":1}"""))!);
-        Assert.Equal(("Rin: possible cheating", "Drove faster than the game allows for 6 seconds. Report it on Discord with Copy Report in Current Lobby."), (heard[3].Title, heard[3].Body));
+        Assert.Equal(("Rin", "Suspicious behavior: Drove faster than the game allows for 6 seconds."), (heard[3].Title, heard[3].Body));
 
         // never this PC's player, nobody who is not in the lobby; a LOW flag is not shown (Debug mode is off)
         host.RaceFlag(Flag(Ana));
@@ -179,7 +179,7 @@ public sealed class CheatFlagTests
         var players = view["lobby"]!["players"]!.AsArray();
         var turbo = players.Single(p => p!["name"]!.GetValue<string>() == "Turbo")!;
         Assert.True(turbo["renamed"]!.GetValue<bool>());
-        Assert.Equal("Possible cheating", turbo["renamedLabel"]!.GetValue<string>());
+        Assert.Equal("Suspicious behavior", turbo["renamedLabel"]!.GetValue<string>());
         Assert.Equal("Used 4 Lightning within 90 seconds; the game allows 3.", turbo["renamedBody"]!.GetValue<string>());
         var rin = players.Single(p => p!["name"]!.GetValue<string>() == "Rin")!;
         Assert.Equal((false, "", ""), (rin["renamed"]!.GetValue<bool>(), rin["renamedLabel"]!.GetValue<string>(), rin["renamedBody"]!.GetValue<string>()));

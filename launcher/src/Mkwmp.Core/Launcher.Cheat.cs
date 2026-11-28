@@ -40,7 +40,7 @@ public sealed partial class Launcher
         var name = member.Name.Length > 0 ? member.Name : Strings.T("lobby.no_name");
         var taken = member.Flags[^1];
         Toast(flag.High
-            ? new Toast(Strings.CheatTitle(name), Strings.CheatLine(taken) + " " + Strings.CheatHint, ToastKind.Warning)
+            ? new Toast(name, Strings.CheatBody(Strings.CheatLine(taken)), ToastKind.Warning) // the user's wording: the player, then "Suspicious behavior: <reason>"
             : new Toast(Strings.CheatLowTitle(name), Strings.CheatLine(taken), ToastKind.Info));
         RaiseChanged();
     }

@@ -443,14 +443,11 @@ public static class Strings
     /// <summary>The rename toast's text, with the name now.</summary>
     public static string LobbyRenamedBody(string now) => F("core.lobby.renamed_body", ("name", now));
 
-    /// <summary>A HIGH flag of the cheat checks: the toast's title, with the player's name.</summary>
-    public static string CheatTitle(string name) => F("core.cheat.title", ("name", name));
+    /// <summary>A HIGH flag of the cheat checks: the toast's text under the player's name, "Suspicious behavior: <reason>" (no call to action: the user's rule).</summary>
+    public static string CheatBody(string reason) => F("core.cheat.body", ("reason", reason));
 
     /// <summary>A LOW flag, shown only in Debug mode: the toast's title.</summary>
     public static string CheatLowTitle(string name) => F("core.cheat.low_title", ("name", name));
-
-    /// <summary>What to do about it: "Report it on Discord with Copy Report in Current Lobby."</summary>
-    public static string CheatHint => T("core.cheat.hint");
 
     /// <summary>What a flag says, in plain words and the player's language (the mod's English detail for the rules without words of their own).</summary>
     public static string CheatLine(LobbyFlag flag)
