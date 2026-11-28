@@ -7,7 +7,7 @@ namespace Mkwmp.Core.Targets.MkwRecomp;
 
 /// <summary>
 /// mkw-recomp's own settings, as its menu shows them (runtime/core/base/cfg.c <c>metas</c>,
-/// runtime/ui/menu/settings_tabs.cpp; texts from i18n/ui/mkw.pot, mkw-recomp 0.1.15 to 0.1.18):
+/// runtime/ui/menu/settings_tabs.cpp; texts from i18n/ui/mkw.pot, mkw-recomp 0.1.15 to 0.1.19):
 /// the Screen, Graphics, Sound, Controls, General and Advanced tabs. They live in <c>&lt;data dir&gt;/mkw.ini</c>
 /// (beside mkw.exe unless <c>game_dir</c> moved the installation; the same on Windows, under
 /// Proton and in the Linux build), one <c>key = value</c> line each, absent while at its default.
@@ -41,14 +41,16 @@ public static partial class RecompSettings
     /// 0.1.16-mkwmp is the fork's next build: upstream 0.1.16's menu, unchanged. 0.1.17 is upstream's next release:
     /// 0.1.16's menu and its own new rows (<see cref="Has017Rows"/>); 0.1.18 has those and its own (<see cref="Has018Rows"/>).
     /// 0.1.18-mkwmp is the fork's build of 0.1.18: the same menu and mkw.ini keys (plugin API 5 and 6 add no setting).
+    /// 0.1.19 has 0.1.18's rows and its own (<see cref="Has019Rows"/>), less the Logic rate; 0.1.19-mkwmp is its fork build.
     /// </summary>
-    public static readonly IReadOnlyList<string> Runtimes = ["0.1.15", "0.1.15-mkwmp", "0.1.16", "0.1.16-mkwmp", "0.1.16-mkwmp.1", "0.1.17", "0.1.18", "0.1.18-mkwmp"];
+    public static readonly IReadOnlyList<string> Runtimes = ["0.1.15", "0.1.15-mkwmp", "0.1.16", "0.1.16-mkwmp", "0.1.16-mkwmp.1", "0.1.17", "0.1.18", "0.1.18-mkwmp", "0.1.19", "0.1.19-mkwmp"];
 
     /// <summary>
     /// The Logic rate row came right after upstream 0.1.15 (the fork's 0.1.15-mkwmp is built from
-    /// that later source, so it has the row; the official 0.1.15 does not know the key).
+    /// that later source, so it has the row; the official 0.1.15 does not know the key). 0.1.19 took it out again
+    /// (#817: above 60 Hz the whole game ran fast) and ignores <c>logic_hz</c> in mkw.ini (core/boot/game.c).
     /// </summary>
-    internal static bool HasLogicRate(string version) => version != "0.1.15";
+    internal static bool HasLogicRate(string version) => version != "0.1.15" && !Has019Rows(version);
 
     /// <summary>0.1.16's rows: the HDR tone mapper with its peak and paper white, Keyboard and mouse, NSFW mods.</summary>
     internal static bool Has016Rows(string version) => version is "0.1.16" or "0.1.16-mkwmp" or "0.1.16-mkwmp.1" || Has017Rows(version);
@@ -67,7 +69,17 @@ public static partial class RecompSettings
     /// (MKW_TEX_PRESSURE, #747) and the periodic VRAM line (MKW_VRAM_LOG). Not MKW_UDMABUF (#782: Linux's udmabuf) nor
     /// MKW_PASS_HAZARDS (#791: a renderer experiment, off by default, with no text for players).
     /// </summary>
-    internal static bool Has018Rows(string version) => version is "0.1.18" or "0.1.18-mkwmp";
+    internal static bool Has018Rows(string version) => version is "0.1.18" or "0.1.18-mkwmp" || Has019Rows(version);
+
+    /// <summary>
+    /// 0.1.19's rows: Mute in the Sound tab (#866), Join left and right Joy-Con in the Controls tab (#814), Vietnamese,
+    /// Indonesian, Arabic and Hindi menus and those, with Ukrainian, as game languages; the key with no menu row that
+    /// its release names for 8 GB cards: the texture purge out of races (MKW_TEX_RACE_PURGE, #911). Not the Hacks
+    /// tab's controller pairs (MKW_HACK_PAD, #849; the launcher has no Hacks tab), the Mute Toggle key (a binding), nor
+    /// the experiments its notes keep off (MKW_TEX_PREFETCH, MKW_RTKIT, MKW_BINDLESS, MKW_SEG...) or that only apply on
+    /// Linux (MKW_HDR_FORCE: Wayland).
+    /// </summary>
+    internal static bool Has019Rows(string version) => version is "0.1.19" or "0.1.19-mkwmp";
 
     /// <summary>
     /// Where the setup puts the HDR tone mapper's programs (prepare.py <c>tonemap</c>, from 0.1.16).
@@ -95,7 +107,7 @@ public static partial class RecompSettings
         ["SHADOW_DRAWS"] = "graphics", // a key cfg.c gives no section (K): next to the shadow map's size
         ["QUALITY"] = "graphics", ["ANISO"] = "graphics", ["TEX_QUALITY"] = "graphics", ["DETAIL_DISTANCE"] = "graphics", ["SHADOW_SIZE"] = "graphics",
         ["MENU_LANG"] = "language", ["LANG"] = "language", ["OPERATION_MODE"] = "language",
-        ["VOLUME"] = "audio", ["AUDIO_CHANNELS"] = "audio", ["BACKGROUND_MUTE"] = "audio",
+        ["VOLUME"] = "audio", ["AUDIO_CHANNELS"] = "audio", ["BACKGROUND_MUTE"] = "audio", ["MUTE"] = "audio", ["JOYCON_COMBINE"] = "input",
         ["MOTION"] = "input", ["RUMBLE_STRENGTH"] = "input", ["RUMBLE_CURVE"] = "input", ["RUMBLE_TRIGGERS"] = "input", ["RENHDRUM"] = "input", ["PAD_LAYOUT"] = "input",
         ["BUTTON_ICONS"] = "input", ["MENU_SHORTCUT"] = "input", ["MOUSE_SENS"] = "input", ["KEYBOARD_MOUSE"] = "input", ["STICK_DEADZONE"] = "input", ["SWITCH2"] = "input", ["PAD_P2"] = "input",
         ["DSU"] = "input", ["DSU_SERVER"] = "input", ["DSU_SLOT"] = "input",
@@ -106,6 +118,7 @@ public static partial class RecompSettings
         ["PUSH_SKIP"] = "performance", ["SPLIT_DRAWS"] = "performance", ["VK_VALIDATION"] = "performance", ["VK_DYN_VERTEX"] = "performance",
         ["VK_SUBGROUP_PIN"] = "performance",
         ["TEX_PRESSURE"] = "performance", // a key cfg.c gives no section (K): next to the other texture and memory rows
+        ["TEX_RACE_PURGE"] = "performance", // K too, beside it
         ["TRACE"] = "diagnostics", ["FLIGHT"] = "diagnostics", ["FLIGHT_SPIKE_MS"] = "diagnostics",
         ["VRAM_LOG"] = "diagnostics", // K too: with the other logs
         ["UPDATE_CHECK"] = "launcher", ["START_SCREEN"] = "launcher", ["DISCORD"] = "launcher", ["GB_MATURE"] = "launcher",
@@ -355,7 +368,7 @@ public static partial class RecompSettings
         {
             if (file.TryGetValue(setting.Id.ToUpperInvariant(), out var value))
             {
-                values[setting.Id] = words && setting.Kind == GameSettingKind.Toggle ? YesNo(value, setting.Default) : value;
+                values[setting.Id] = words && (setting.Kind == GameSettingKind.Toggle || setting.Id == "free_cores") ? YesNo(value, setting.Default) : value;
             }
         }
         var quality = schema.Find(Quality)!;
@@ -545,6 +558,7 @@ public static partial class RecompSettings
         var new016 = Has016Rows(version);
         var new017 = Has017Rows(version);
         var new018 = Has018Rows(version);
+        var new019 = Has019Rows(version);
         GameSetting[] hdr = !new016 ? [] :
         [
             GameSetting.Choice("hdr_tonemap", "HDR tone mapper",
@@ -677,7 +691,7 @@ public static partial class RecompSettings
                 "1", Restart, O("1", "On"), O("auto", "Automatic"), O("0", "Off")));
         }
 
-        var sound = new[]
+        var sound = new List<GameSetting>
         {
             GameSetting.Range("volume", "Volume", "Master volume of the game.", 100, Live, 0, 100, 5, "%"),
             GameSetting.Choice("audio_channels", "Speakers",
@@ -685,6 +699,14 @@ public static partial class RecompSettings
                 "auto", Restart, O("auto", "Automatic"), O("2", "Stereo"), O("6", "5.1 surround")),
             GameSetting.Toggle("background_mute", "Mute in background", "No sound while the game window is not in front.", false, Live),
         };
+        if (new019)
+        {
+            // settings_tabs.cpp tab_sound, under Mute in background (audio_mixer.c: MKW_MUTE=1 is volume 0); the game's
+            // Mute Toggle key (\, Controls tab) flips the same key while it runs
+            sound.Add(GameSetting.Toggle("mute", "Mute",
+                "No sound. The game's Mute Toggle key (\\ by default, in its menu's Controls tab) turns it on and off at any time.",
+                false, Live));
+        }
 
         var controls = new List<GameSetting>
         {
@@ -729,6 +751,14 @@ public static partial class RecompSettings
                 "Plays the game's own HD vibration on player 1's DualSense, Pro Controller, Xbox One S or Steam Controller through RenHDrum, downloaded from its official release when you turn it on. Applies at the next start.",
                 false, Restart));
         }
+        if (new019)
+        {
+            // settings_tabs.cpp tab_controls: after Motion from a DSU server (gfx_window_sdl.c: SDL's Joy-Con hint, set
+            // before SDL starts, so at the next start). On by default, as SDL joins a pair.
+            controls.Insert(controls.FindIndex(s => s.Id == "dsu_slot") + 1, GameSetting.Toggle("joycon_combine", "Join left and right Joy-Con",
+                "On: a left and a right Joy-Con paired together act as one controller. Off: each Joy-Con stays its own small controller, so two players can share the pair. Applies at the next start.",
+                true, Restart));
+        }
         if (new016)
         {
             // settings_tabs.cpp tab_controls: between the stick dead zone and the mouse sensitivity
@@ -758,6 +788,19 @@ public static partial class RecompSettings
                 "While the game runs, your Discord profile shows that you are playing, for how long, and whether you are racing or in the menus. Your Discord friends see it too.",
                 false, Live),
         };
+        if (new019)
+        {
+            // settings_tabs.cpp row_game_lang: Vietnamese, Ukrainian, Indonesian, Arabic and Hindi game texts, rebuilt over
+            // the game's own (after Turkish, before the update-only Polish and Thai); tab_general: the four new menus
+            static GameSetting With(GameSetting s, int at, params GameSettingOption[] more) =>
+                s with { Options = [.. s.Options.Take(at), .. more, .. s.Options.Skip(at)] };
+            var lang = general.FindIndex(s => s.Id == "lang");
+            general[lang] = With(general[lang], general[lang].Options.ToList().FindIndex(o => o.Value == "tr") + 1,
+                O("vi", "Tiếng Việt"), O("uk", "Українська"), O("id", "Bahasa Indonesia"), O("ar", "العربية"), O("hi", "हिन्दी"));
+            var menu = general.FindIndex(s => s.Id == "menu_lang");
+            general[menu] = With(general[menu], general[menu].Options.Count,
+                O("vi", "Tiếng Việt"), O("id", "Bahasa Indonesia"), O("ar", "العربية"), O("hi", "हिन्दी"));
+        }
         if (new016)
         {
             // Not a row of the settings menu: the switch on the GameBanana tab of the start screen's Mods page.
@@ -774,7 +817,11 @@ public static partial class RecompSettings
                 "1", Restart, O("0", "Off"), O("1", "On"), O("2", "Inheritance only"))),
             Adv("Scheduling", GameSetting.Toggle("replay_async", "GPU frame prep on its own thread",
                 "Prepares frames for the GPU on a separate thread instead of the game thread. Adds up to one frame of latency.", true, Restart)),
-            Adv("Scheduling", GameSetting.Toggle("free_cores", "Virtual core gate", "Lets only one thread run per virtual core, as on the console.", false, Restart)),
+            // On is MKW_FREE_CORES=0, the default (kernel_cores.c: free_cores = 1 turns the gate off, and 1.8.0 then crashes
+            // in its first frames on Windows). Shown straight, as a toggle of the key, the row said Off at the default and
+            // its On crashed the game: upstream fixed its own row the same way in 0.1.19 (#946). Every runtime reads it so.
+            Adv("Scheduling", GameSetting.Choice("free_cores", "Virtual core gate", "Lets only one thread run per virtual core, as on the console.", "0", Restart,
+                O("0", "On"), O("1", "Off"))),
             Adv("Scheduling", GameSetting.Toggle("timer_1ms", "1 ms Windows timer", "Raises the system timer resolution to 1 ms for steadier frame pacing.", true, Restart)),
             Adv("Shaders and pipelines", GameSetting.Choice("pipe_wait", "Waiting draw handling",
                 "Default keeps the current scheduling with a reserved worker for waiting draws; Old (draw) uses the previous scheduling.",
@@ -823,6 +870,10 @@ public static partial class RecompSettings
                 Adv("Textures and memory", GameSetting.Toggle("tex_pressure", "VRAM pressure eviction",
                     "When the graphics card's memory runs low, takes out the textures that have not been used for a while, so the game does not slow down the longer you play. Off by default: mkw-recomp is still measuring whether it helps (its issue #481).",
                     false, Restart)),
+                // MKW_TEX_RACE_PURGE (vk_tex_pressure.c, rt_knob, read once): 0.1.19, off unless set (#911)
+                .. new019 ? [Adv("Textures and memory", GameSetting.Toggle("tex_race_purge", "Free textures between races",
+                    "Out of a race, takes the race's textures out of the graphics card's memory, then every 20 seconds those not in use, so it goes back to the system. For 8 GB graphics cards whose menus slow down after split screen races. Off by default: mkw-recomp has not measured it on other cards yet.",
+                    false, Restart))] : Array.Empty<GameSetting>(),
                 .. advanced[(memory + 1)..]];
             advanced = [.. advanced,
                 Adv("Diagnostics", GameSetting.Choice("vram_log", "Video memory log",

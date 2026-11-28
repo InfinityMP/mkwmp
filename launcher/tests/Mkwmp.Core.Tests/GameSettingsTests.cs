@@ -99,7 +99,7 @@ public class GameSettingsTests
     {
         var (_, install, ini, _) = Game();
         GameSettingsSchema For(string version) => RecompSettings.Schema(install with { Version = version }, NoEnv)!;
-        Assert.Equal(["0.1.15", "0.1.15-mkwmp", "0.1.16", "0.1.16-mkwmp", "0.1.16-mkwmp.1", "0.1.17", "0.1.18", "0.1.18-mkwmp"], RecompSettings.Runtimes);
+        Assert.Equal(["0.1.15", "0.1.15-mkwmp", "0.1.16", "0.1.16-mkwmp", "0.1.16-mkwmp.1", "0.1.17", "0.1.18", "0.1.18-mkwmp", "0.1.19", "0.1.19-mkwmp"], RecompSettings.Runtimes);
         string[] rows016 = ["hdr_tonemap", "hdr_peak", "hdr_white", "keyboard_mouse", "gb_mature"];
 
         // upstream 0.1.15: no Logic rate (it came right after that release) and none of 0.1.16's rows
@@ -112,15 +112,19 @@ public class GameSettingsTests
         Assert.All(rows016, id => Assert.Null(fork15.Find(id)));
         Assert.Equal(v15.Settings.Count() + 1, fork15.Settings.Count());
 
-        foreach (var version in new[] { "0.1.16", "0.1.16-mkwmp", "0.1.16-mkwmp.1", "0.1.17", "0.1.18", "0.1.18-mkwmp" })
+        foreach (var version in new[] { "0.1.16", "0.1.16-mkwmp", "0.1.16-mkwmp.1", "0.1.17", "0.1.18", "0.1.18-mkwmp", "0.1.19", "0.1.19-mkwmp" })
         {
             var s = For(version);
-            Assert.NotNull(s.Find("logic_hz"));
-            var has017 = version is "0.1.17" or "0.1.18" or "0.1.18-mkwmp";
-            var has018 = version is "0.1.18" or "0.1.18-mkwmp";
-            Assert.Equal(fork15.Settings.Count() + rows016.Length + (has017 ? Rows017.Length : 0) + (has018 ? Rows018.Length : 0), s.Settings.Count());
+            var has019 = version is "0.1.19" or "0.1.19-mkwmp";
+            var has018 = version is "0.1.18" or "0.1.18-mkwmp" || has019;
+            var has017 = version is "0.1.17" || has018;
+            // 0.1.19 took the Logic rate out (#817) and ignores logic_hz in mkw.ini
+            Assert.Equal(!has019, s.Find("logic_hz") is not null);
+            Assert.Equal(fork15.Settings.Count() + rows016.Length + (has017 ? Rows017.Length : 0) + (has018 ? Rows018.Length : 0)
+                + (has019 ? Rows019.Length - 1 : 0), s.Settings.Count());
             Assert.All(Rows017, id => Assert.Equal(has017, s.Find(id) is not null));
             Assert.All(Rows018, id => Assert.Equal(has018, s.Find(id) is not null));
+            Assert.All(Rows019, id => Assert.Equal(has019, s.Find(id) is not null));
             // cfg.c metas: defaults, and what is read only at start
             var tonemap = s.Find("hdr_tonemap")!;
             Assert.Equal((GameSettingKind.Choice, "vanilla", true, "HDR tone mapper"), (tonemap.Kind, tonemap.Default, tonemap.RequiresRestart, tonemap.Label));
@@ -229,6 +233,70 @@ public class GameSettingsTests
         Assert.Equal("Off", RecompSettings.Read(install with { Version = "0.1.17" }, NoEnv)["discord"]);
         Assert.Equal("1", RecompSettings.YesNo(" ON ", "0"));
         Assert.Equal("0", RecompSettings.YesNo("-0", "1"));
+    }
+
+    /// <summary>0.1.19's rows: Mute (#866), Join left and right Joy-Con (#814) and the texture purge out of races (#911).</summary>
+    private static readonly string[] Rows019 = ["mute", "joycon_combine", "tex_race_purge"];
+
+    [Fact]
+    public void The_019_rows_are_the_game_s_and_the_logic_rate_is_gone()
+    {
+        var (_, install, ini, _) = Game();
+        foreach (var version in new[] { "0.1.19", "0.1.19-mkwmp" })
+        {
+            var v19 = install with { Version = version };
+            var s = RecompSettings.Schema(v19, NoEnv)!;
+            var mute = s.Find("mute")!;
+            Assert.Equal((GameSettingKind.Toggle, "0", false, "Mute"), (mute.Kind, mute.Default, mute.RequiresRestart, mute.Label));
+            var joycon = s.Find("joycon_combine")!;
+            Assert.Equal((GameSettingKind.Toggle, "1", true, "Join left and right Joy-Con"), (joycon.Kind, joycon.Default, joycon.RequiresRestart, joycon.Label));
+            var purge = s.Find("tex_race_purge")!;
+            Assert.Equal((GameSettingKind.Toggle, "0", true, "Textures and memory"), (purge.Kind, purge.Default, purge.RequiresRestart, purge.Group));
+            // where the game's menu has them: Mute under Mute in background, the Joy-Con row after DSU; the purge after VRAM pressure eviction
+            Assert.Equal(["background_mute", "mute"], s.Categories.Single(c => c.Id == "sound").Settings.Select(x => x.Id).TakeLast(2));
+            var controls = s.Categories.Single(c => c.Id == "controls").Settings.Select(x => x.Id).ToList();
+            Assert.Equal("joycon_combine", controls[controls.IndexOf("dsu_slot") + 1]);
+            var advanced = s.Categories.Single(c => c.Id == "advanced").Settings.ToList();
+            Assert.Equal(["tex_pressure", "tex_race_purge"], advanced.Where(x => x.Group == "Textures and memory").Select(x => x.Id).TakeLast(2));
+            // the new game and menu languages, after the ones before them (lang: before the update-only Polish and Thai)
+            Assert.Equal(["tr", "vi", "uk", "id", "ar", "hi", "pl", "th"], s.Find("lang")!.Options.Select(o => o.Value).TakeLast(8));
+            Assert.Equal(["uk", "th", "vi", "id", "ar", "hi"], s.Find("menu_lang")!.Options.Select(o => o.Value).TakeLast(6));
+            // the Logic rate is no row (the game ignores the key in mkw.ini): the launcher refuses to write it
+            Assert.Null(s.Find("logic_hz"));
+            var target = new MkwRecompTarget("1.4.0") { RunningOverride = () => false };
+            Assert.Throws<LauncherException>(() => RecompSettings.Write(target, v19, One("logic_hz", "120"), NoEnv));
+
+            // sections: as cfg.c's rows; the K key beside tex_pressure
+            File.WriteAllText(ini, "");
+            RecompSettings.Write(target, v19, new Dictionary<string, string?> { ["mute"] = "1", ["joycon_combine"] = "0", ["tex_race_purge"] = "1" }, NoEnv);
+            var text = File.ReadAllText(ini).Replace("\r\n", "\n", StringComparison.Ordinal);
+            Assert.Contains("[audio]\nmute = 1\n", text, StringComparison.Ordinal);
+            Assert.Contains("[input]\njoycon_combine = 0\n", text, StringComparison.Ordinal);
+            Assert.Contains("[performance]\ntex_race_purge = 1\n", text, StringComparison.Ordinal);
+            var read = RecompSettings.Read(v19, NoEnv);
+            Assert.Equal(("1", "0", "1"), (read["mute"], read["joycon_combine"], read["tex_race_purge"]));
+        }
+        // none of them before 0.1.19, and the languages stay as they were
+        var v18 = RecompSettings.Schema(install with { Version = "0.1.18-mkwmp" }, NoEnv)!;
+        Assert.All(Rows019, id => Assert.Null(v18.Find(id)));
+        Assert.DoesNotContain(v18.Find("menu_lang")!.Options, o => o.Value == "vi");
+        Assert.NotNull(v18.Find("logic_hz"));
+    }
+
+    [Fact]
+    public void The_virtual_core_gate_is_on_at_free_cores_0_as_the_game_shows_it()
+    {
+        // kernel_cores.c: free_cores = 1 turns the gate off, where 1.8.0 crashes at start; 0.1.19's row is inverted the same way (#946)
+        var (_, install, ini, _) = Game();
+        foreach (var version in RecompSettings.Runtimes)
+        {
+            var gate = RecompSettings.Schema(install with { Version = version }, NoEnv)!.Find("free_cores")!;
+            Assert.Equal((GameSettingKind.Choice, "0", true), (gate.Kind, gate.Default, gate.RequiresRestart));
+            Assert.Equal([("0", "On"), ("1", "Off")], gate.Options.Select(o => (o.Value, o.Label)));
+        }
+        // 0.1.18's yes / no words read the same way as the game's cfg_bool
+        File.WriteAllText(ini, "[performance]\nfree_cores = off\n");
+        Assert.Equal("0", RecompSettings.Read(install with { Version = "0.1.19-mkwmp" }, NoEnv)["free_cores"]);
     }
 
     [Fact]

@@ -113,6 +113,10 @@ internal static class Recomp
         // settings for a plugin's page, menu_redirect, hacks_lock); its windows-x64 and noavx2 zips
         ("0.1.18-mkwmp", "5f411accafbc0f0026bfa018f35062e665f678492639f6ecd3cfe9581c296d8f"),
         ("0.1.18-mkwmp", "a9e0b73760220d480ebf7e20073f50dcbed7877346c3c5859606a86bc8f22613"),
+        // 0.1.19 (upstream: Mute, Joy-Con kept apart, the Logic rate gone, new languages; still plugin API 4): known, not
+        // supported (the mod's page needs API 5 and 6: our fork's 0.1.19-mkwmp); its windows-x64 and noavx2 zips
+        ("0.1.19", "5443b2f7db61ff066e9ea0e28dec253a0c028f5e2bc681045a23f5f44359ca8e"),
+        ("0.1.19", "70dac9ceff606375a2345ad4ef57102797d3d5d34ac6494558b5692ca38d4cca"),
     ];
 
     /// <summary>MKWMP's mod folder name, under mkw-recomp's <c>mods/</c>.</summary>
@@ -145,6 +149,7 @@ internal static class Recomp
         ("0.1.17", "c9bbcb75a9ac9a49"), // unchanged (check_release.py): the update from 0.1.16-mkwmp.1 keeps the game code
         ("0.1.18", "c9bbcb75a9ac9a49"), // unchanged again: the update from 0.1.17 keeps the game code
         ("0.1.18-mkwmp", "c9bbcb75a9ac9a49"), // 0.1.18's (nothing under runtime/cpu changed): the update from 0.1.18 keeps it
+        ("0.1.19", "c9bbcb75a9ac9a49"), // unchanged (check_release.py, 2026-11-28): a game set up by 0.1.16 to 0.1.18 keeps its code
     ];
 
     private static readonly string[] ModLibraries = ["mkwmp.dll", "libmkwmp.so", "mkwmp.so"];
