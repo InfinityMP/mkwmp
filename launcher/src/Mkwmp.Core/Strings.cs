@@ -437,6 +437,12 @@ public static class Strings
 
     public static string GameSettingsOwnedLogicHz => T("core.gs.owned_logic_hz");
 
+    /// <summary>A player in the lobby now shows another name under the same id: the toast's title, with the name before.</summary>
+    public static string LobbyRenamedTitle(string before) => F("core.lobby.renamed_title", ("name", before));
+
+    /// <summary>The rename toast's text, with the name now.</summary>
+    public static string LobbyRenamedBody(string now) => F("core.lobby.renamed_body", ("name", now));
+
     /// <summary>Online refused: mkw-recomp's Hacks settings (<paramref name="keys"/>) are on and could not be turned off (<paramref name="why"/>).</summary>
     public static string OnlineHacksRefused(string keys, string why) => F("core.online.hacks_refused", ("keys", keys), ("why", why));
     public static string GameSettingsOwnedFullscreen => T("core.gs.owned_fullscreen");

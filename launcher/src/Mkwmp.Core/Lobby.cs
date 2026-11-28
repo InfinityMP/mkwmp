@@ -40,7 +40,11 @@ public sealed record LobbyView(bool InLobby, bool OnNextendo, string Server, IRe
 }
 
 /// <summary>What a roster did to the current lobby: for the log (counts only) and the window.</summary>
-internal sealed record LobbyOutcome(bool Changed, bool Started, bool Ended, bool Match, int Members);
+internal sealed record LobbyOutcome(bool Changed, bool Started, bool Ended, bool Match, int Members)
+{
+    /// <summary>Players (not this PC's) whose game now shows another name under the same id in this online session: the name before, the name now.</summary>
+    public IReadOnlyList<(string Before, string Now)> Renames { get; init; } = [];
+}
 
 /// <summary>
 /// The current lobby (docs/contracts/LAUNCHER_API.md, <c>POST /local/v1/roster</c>): who is in the game's online
@@ -120,6 +124,7 @@ internal sealed class CurrentLobby(TimeProvider clock)
             }
             var now = clock.GetUtcNow();
             var members = new List<LobbyMember>();
+            var renames = new List<(string Before, string Now)>();
             foreach (var member in roster.Members.Take(MaxMembers))
             {
                 if (members.Any(m => m.Uid == member.Uid))
@@ -136,6 +141,10 @@ internal sealed class CurrentLobby(TimeProvider clock)
                 }
                 if (member.Name.Length > 0 && known.Names.All(n => n.Name != member.Name) && known.Names.Count < MaxNames)
                 {
+                    if (known.Names.Count > 0 && !member.Local)
+                    {
+                        renames.Add((known.Names[^1].Name, member.Name)); // a name this id did not show before: said at once
+                    }
                     known.Names.Add(new LobbyName(member.Name, now));
                 }
                 members.Add(new LobbyMember(known.Id, member.Uid, member.Name, member.Local, [.. known.Names]));
@@ -143,7 +152,7 @@ internal sealed class CurrentLobby(TimeProvider clock)
             var view = new LobbyView(true, _nextendo, _server, [.. members.OrderByDescending(m => m.Local)]);
             var changed = started || ended || !Same(view, _view);
             _view = view;
-            return new LobbyOutcome(changed, started, ended, roster.Event == Roster.Match, members.Count);
+            return new LobbyOutcome(changed, started, ended, roster.Event == Roster.Match, members.Count) { Renames = renames };
         }
     }
 

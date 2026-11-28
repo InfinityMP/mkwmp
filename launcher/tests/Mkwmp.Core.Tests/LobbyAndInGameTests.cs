@@ -209,7 +209,10 @@ public sealed class LobbyAndInGameTests
 
         // the same Player ID under another name: flagged, with both names, oldest first, and when each was first seen
         clock.Advance(TimeSpan.FromMinutes(5));
-        Assert.True(lobby.Apply(Change((Ana, "Ana"), (Cheat, "xX_Drift_Xx"), (Rin, "Rin")), true, "nextendo.network").Changed);
+        var renamed = lobby.Apply(Change((Ana, "Ana"), (Cheat, "xX_Drift_Xx"), (Rin, "Rin")), true, "nextendo.network");
+        Assert.True(renamed.Changed);
+        Assert.Equal([("Turbo", "xX_Drift_Xx")], renamed.Renames); // said at once: the in-game toast
+        Assert.Empty(match.Renames); // a first name is no rename
         var cheat = lobby.View.Member("p2")!;
         Assert.Equal((Cheat, "xX_Drift_Xx", true), (cheat.Uid, cheat.Name, cheat.Renamed));
         Assert.Equal([new LobbyName("Turbo", started), new LobbyName("xX_Drift_Xx", started.AddMinutes(8))], cheat.Names);
@@ -220,7 +223,7 @@ public sealed class LobbyAndInGameTests
         lobby.Apply(Change((Ana, "Ana"), (Rin, "Rin")), true, "nextendo.network");
         Assert.Null(lobby.View.Member("p2"));
         Assert.Equal(2, lobby.View.Members.Count);
-        lobby.Apply(Change((Ana, "Ana"), (Rin, "Rin"), (Cheat, "NotTurbo")), true, "nextendo.network");
+        Assert.Equal([("xX_Drift_Xx", "NotTurbo")], lobby.Apply(Change((Ana, "Ana"), (Rin, "Rin"), (Cheat, "NotTurbo")), true, "nextendo.network").Renames);
         Assert.Equal(["Turbo", "xX_Drift_Xx", "NotTurbo"], lobby.View.Member("p2")!.Names.Select(n => n.Name));
         // back to a name already seen: no new name, still flagged
         lobby.Apply(Change((Ana, "Ana"), (Rin, "Rin"), (Cheat, "Turbo")), true, "nextendo.network");

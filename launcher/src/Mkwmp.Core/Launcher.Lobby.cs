@@ -56,6 +56,16 @@ public sealed partial class Launcher
         {
             RaiseChanged();
         }
+        // Said at once (in the game when it draws the launcher's toasts), so the player can report it while it happens.
+        // The log keeps the count only.
+        foreach (var (before, now) in outcome.Renames)
+        {
+            Toast(new Toast(Strings.LobbyRenamedTitle(before), Strings.LobbyRenamedBody(now), ToastKind.Warning));
+        }
+        if (outcome.Renames.Count > 0)
+        {
+            Note(string.Create(CultureInfo.InvariantCulture, $"lobby: {outcome.Renames.Count} player(s) showed another name under the same id"));
+        }
     }
 
     /// <summary>The game ended without saying "left": nobody is in a lobby any more.</summary>
