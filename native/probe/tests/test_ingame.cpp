@@ -1080,6 +1080,221 @@ static void TestFault(const std::string &toasts, const std::string &view) {
     CHECK(Frame() && g_out.lists == 0 && g_out.rects.empty()); // and nothing is drawn if it were called
 }
 
+// ================================================================ the friends sidebar (the launcher's FriendsPanel)
+// The focus moved by presses of `bit` until it is `id` (at most `max` presses).
+static bool Reach(const char *id, int bit, int max = 30) {
+    for (int i = 0; i < max && State("focus") != id; ++i) Press(bit);
+    return State("focus") == id;
+}
+
+static std::string Action(const char *action, const std::string &args) { return std::string("{\"action\":\"") + action + "\",\"args\":" + args + "}"; }
+
+static void TestFriendsModel(const std::string &view, const std::string &nx) {
+    OverlayView v;
+    CHECK(ParseView(view.data(), view.size(), v) && v.friends.present);
+    const FriendsPane &f = v.friends;
+    CHECK(f.network == "mkwmp" && !f.locked && f.signed_in && f.show_hint && f.title == "Friends" && f.hint == "Friends");
+    CHECK(f.summary == "5 of 8 online" && f.my_code.empty() && !f.digits && f.entry_max == 16 && f.entry.empty());
+    CHECK(f.add_hint == "Add a friend by gamertag" && f.lobby == "Current Lobby" && f.note_tone == "muted" && !f.loading && !f.empty);
+    CHECK(f.rows.size() == 14 && f.rows[0].kind == "section" && f.rows[0].text == "REQUESTS \xC2\xB7 2");
+    CHECK(f.rows[1].kind == "request" && f.rows[1].key == "in:Nico" && f.rows[1].text == "wants to be friends" && f.rows[1].presence == "none");
+    CHECK(f.rows[4].kind == "friend" && f.rows[4].name == "Kai" && f.rows[4].presence == "playing" && f.rows[4].text == "Racing");
+    CHECK(f.rows[4].disc == 0xFFC0399F && f.rows[4].initials == "K");
+    CHECK(f.rows[13].kind == "sent" && f.rows[13].key == "out:Carol");
+    CHECK(FormatName(f.text.remove_body, "Kai").rfind("Kai will no longer", 0) == 0 && f.text.accept == "Accept" && f.text.space == "Space");
+    OverlayView w;
+    CHECK(ParseView(nx.data(), nx.size(), w) && w.friends.present);
+    const FriendsPane &n = w.friends;
+    CHECK(n.network == "nextendo" && n.my_code == "SW-4821-9130-5567" && n.digits && n.entry_max == 24 && n.entry_rule == "Digits only");
+    CHECK(n.rows.size() == 17 && n.rows[4].kind == "nxFriend" && n.rows[4].name == "Luna" && n.rows[4].favorite && n.rows[4].code == "SW-2071-4456-9902");
+    CHECK(n.rows[4].text == "Playing MKW \xC2\xB7 Online" && n.rows[4].disc == 0xFF7B3FF2); // Nextendo's own colour, "#rrggbb"
+    CHECK(n.rows[16].kind == "person" && n.rows[16].action == "Add" && n.rows[16].key == "nxmet:1800000042");
+    CHECK(n.rows[13].kind == "person" && n.rows[13].key == "nxout:1800000031" && n.rows[13].action.empty()); // a request sent on Nextendo: no button
+    // a launcher before the sidebar: none, and no Y hint
+    OverlayView old;
+    const std::string bare = "{\"seq\":1,\"entries\":[{\"key\":\"game\",\"title\":\"Game\"}]}";
+    CHECK(ParseView(bare.data(), bare.size(), old) && !old.friends.present);
+}
+
+static void OpenFriendsPage(const std::string &toasts, const std::string &view) {
+    g_toasts_body = toasts, g_view_body = view;
+    CHECK(Install() == INGAME_EXACT);
+    CHECK(Frame());
+    test::BuildFontsNow();
+    if (g_shown) Frame();
+    CHECK(test::ViewPollStep() == 50);
+    g_now += 400;
+    CHECK(ingame_page_toggle("guide") == 1 && ingame_page_open());
+    Settle(200);
+    DrainActions();
+    g_asked.clear();
+}
+
+static void TestFriends(const std::string &toasts, const std::string &view) {
+    OpenFriendsPage(toasts, view);
+    CHECK(State("focus") == "lobby.row:p1" && State("friends") == "false");
+    // Y: the sidebar slides in over the page; the launcher is told; the focus on the first request's Accept
+    Press(MKW_PAD_Y);
+    CHECK(State("friends") == "true" && Posted() == Action("friendsShow", "{\"open\":true}"));
+    Settle(260);
+    CHECK(State("focus") == "fr.accept:in:Nico" && IsStop("fr.decline:in:Nico") && IsStop("fr.field") && IsStop("fr.add") && IsStop("fr.lobby"));
+    CHECK(!IsStop("lobby.row:p1") && !IsStop("list:game")); // the page under it takes no input
+    CHECK(g_out.vertices > 3000 && !g_out.bad_index && NEAR(g_out.max_x, 1920, 1.5));
+    // Accept: the launcher accepts; the focus goes to the next line first (FocusNextTo)
+    Press(MKW_PAD_A);
+    CHECK(Posted() == Action("friendAccept", "{\"key\":\"in:Nico\"}") && State("focus") == "fr.accept:in:Yuki");
+    Press(MKW_PAD_RIGHT);
+    CHECK(State("focus") == "fr.decline:in:Yuki");
+    Press(MKW_PAD_A);
+    CHECK(Posted() == Action("friendDecline", "{\"key\":\"in:Yuki\"}") && State("focus") == "fr.row:friend:Kai");
+    // A on a friend: their menu; Remove Friend asked first, then sent
+    Press(MKW_PAD_A);
+    CHECK(State("modal") == "Kai" && State("focus") == "modal.bottom" && IsStop("modal.action:0") && !IsStop("modal.action:1"));
+    Press(MKW_PAD_UP), Press(MKW_PAD_A);
+    CHECK(State("modal") == "Remove friend?" && Posted() == "");
+    Press(MKW_PAD_B); // Cancel: nothing sent, back on the friend
+    CHECK(State("modal") == "" && State("focus") == "fr.row:friend:Kai" && State("friends") == "true" && Posted() == "");
+    Press(MKW_PAD_A), Press(MKW_PAD_UP), Press(MKW_PAD_A), Press(MKW_PAD_UP), Press(MKW_PAD_A);
+    CHECK(State("modal") == "" && Posted() == Action("friendRemove", "{\"key\":\"friend:Kai\"}") && State("focus") == "fr.row:friend:Luna");
+    // a request sent: Cancel
+    CHECK(Reach("fr.cancel:out:Carol", MKW_PAD_DOWN));
+    Press(MKW_PAD_A);
+    CHECK(Posted() == Action("friendCancel", "{\"key\":\"out:Carol\"}"));
+    // the field: A opens the on-screen keyboard (a gamertag's keys, the focus on q); the pad and the keys type into it
+    CHECK(Reach("fr.add", MKW_PAD_UP) && Reach("fr.field", MKW_PAD_LEFT));
+    Press(MKW_PAD_A);
+    CHECK(State("keyboard") == "true" && State("focus") == "kb:1:0" && State("typed") == "" && !IsStop("fr.field"));
+    Settle(260);
+    Press(MKW_PAD_A); // q
+    Key(5);           // b
+    Key(42);          // Backspace
+    Key(4, MKW_MOD_SHIFT);  // A
+    Key(45, MKW_MOD_SHIFT); // _
+    Key(9);           // f: typed, not the Friends key
+    CHECK(State("typed") == "qA_f" && State("keyboard") == "true" && State("friends") == "true");
+    Key(44);          // Space: a gamertag has none
+    Press(MKW_PAD_Y); // Y: space, not the Friends button
+    Press(MKW_PAD_X); // X: backspace
+    CHECK(State("typed") == "qA_");
+    Press(MKW_PAD_L), Press(MKW_PAD_L); // shift locked: capitals
+    Press(MKW_PAD_A);
+    CHECK(State("typed") == "qA_Q");
+    Press(MKW_PAD_PLUS); // Start: OK, the text is added (the launcher's rules)
+    CHECK(State("keyboard") == "false" && State("focus") == "fr.field" && Posted() == Action("friendAdd", "{\"entry\":\"qA_Q\"}"));
+    Press(MKW_PAD_A);
+    CHECK(State("keyboard") == "true" && State("typed") == "qA_Q"); // the field keeps it until the launcher's next view says
+    Key(41); // Esc: the keyboard only closes, nothing is sent
+    CHECK(State("keyboard") == "false" && State("friends") == "true" && Posted() == "");
+    for (int i = 0; i < 17; ++i) Key(4); // at most 16 characters
+    CHECK(State("typed") == "");         // (typing is the keyboard's only)
+    Press(MKW_PAD_A);
+    for (int i = 0; i < 20; ++i) Key(30);
+    CHECK(State("typed") == "qA_Q111111111111");
+    Key(40); // Enter: OK
+    CHECK(State("keyboard") == "false" && Posted() == Action("friendAdd", "{\"entry\":\"qA_Q111111111111\"}"));
+    // Add with the field as it is: the launcher decides (an empty one is its rule)
+    Press(MKW_PAD_RIGHT);
+    CHECK(State("focus") == "fr.add");
+    Press(MKW_PAD_A);
+    CHECK(Posted().rfind("{\"action\":\"friendAdd\"", 0) == 0);
+    // B closes it: the page's focus comes back, the launcher is told
+    Press(MKW_PAD_B);
+    CHECK(State("friends") == "false" && State("focus") == "lobby.row:p1" && Posted() == Action("friendsShow", "{\"open\":false}"));
+    Settle(200);
+    CHECK(IsStop("lobby.row:p1") && !IsStop("fr.field"));
+    // RB opens it too, Y closes it
+    Press(MKW_PAD_R);
+    CHECK(State("friends") == "true");
+    Press(MKW_PAD_Y);
+    CHECK(State("friends") == "false");
+    DrainActions();
+    // the keyboard's F opens it; a tap beside the panel closes it
+    Key(9);
+    CHECK(State("friends") == "true");
+    Settle(260);
+    Mouse(MKW_EV_MOUSE_POS, 300, 500);
+    Mouse(MKW_EV_MOUSE_POS, 310, 500);
+    Mouse(MKW_EV_MOUSE_BUTTON, 310, 500, 0, 1);
+    Mouse(MKW_EV_MOUSE_BUTTON, 310, 500, 0, 0);
+    CHECK(State("friends") == "false" && ingame_page_open());
+    // Current Lobby: the sidebar closes and the page shows the lobby (from the Game pane)
+    Key(41); // Esc: back to the list
+    Key(82); // Up: Game
+    CHECK(State("entry") == "game");
+    Press(MKW_PAD_Y);
+    Settle(260);
+    CHECK(Reach("fr.add", MKW_PAD_UP) && Reach("fr.field", MKW_PAD_LEFT));
+    Press(MKW_PAD_DOWN);
+    CHECK(State("focus") == "fr.lobby");
+    Press(MKW_PAD_A);
+    Settle(32);
+    CHECK(State("friends") == "false" && State("entry") == "lobby" && State("focus") == "lobby.row:p1");
+    DrainActions();
+    // the page closes with the sidebar open: it goes too (the launcher closes its side with the page's "show" "")
+    Press(MKW_PAD_Y);
+    Settle(100);
+    g_now += 400;
+    CHECK(ingame_page_toggle("guide") == 1 && !ingame_page_open());
+    PadFrame(Pad(0));
+    CHECK(State("friends") == "false");
+    Settle(200);
+}
+
+static void TestFriendsNextendo(const std::string &toasts, const std::string &nx) {
+    OpenFriendsPage(toasts, nx);
+    Press(MKW_PAD_Y);
+    Settle(260);
+    CHECK(State("friends") == "true" && State("focus") == "fr.accept:nxin:1800000021" && IsStop("fr.copy"));
+    DrainActions();
+    // Copy: the player's own friend code (the launcher puts it on the clipboard and says so in the panel's line)
+    CHECK(Reach("fr.add", MKW_PAD_UP) && Reach("fr.copy", MKW_PAD_UP));
+    Press(MKW_PAD_A);
+    CHECK(Posted() == Action("friendCopyCode", "{}"));
+    // the field takes digits only (a friend code): the focus on 1
+    Press(MKW_PAD_DOWN);
+    CHECK(Reach("fr.field", MKW_PAD_LEFT));
+    Press(MKW_PAD_A);
+    CHECK(State("keyboard") == "true" && State("focus") == "kb:0:0" && !IsStop("kb:1:0") && !IsStop("kb:3:0")); // no letters, no shift
+    Key(4), Key(5), Press(MKW_PAD_L);
+    Press(MKW_PAD_A), Key(39), Key(45);
+    CHECK(State("typed") == "10");
+    Key(41);
+    // a Nextendo friend: Remove from Favorites (a favourite), Remove Friend, Block (asked first)
+    CHECK(Reach("fr.row:nx:1800000011", MKW_PAD_DOWN));
+    Press(MKW_PAD_A);
+    CHECK(State("modal") == "Luna" && IsStop("modal.action:2"));
+    Press(MKW_PAD_UP), Press(MKW_PAD_UP), Press(MKW_PAD_UP);
+    CHECK(State("focus") == "modal.action:0");
+    Press(MKW_PAD_A);
+    CHECK(State("modal") == "" && State("focus") == "fr.row:nx:1800000011" &&
+          Posted() == Action("friendFavorite", "{\"key\":\"nx:1800000011\",\"favorite\":false}"));
+    Press(MKW_PAD_A), Press(MKW_PAD_UP), Press(MKW_PAD_A);
+    CHECK(State("modal") == "Block this player?");
+    Press(MKW_PAD_UP), Press(MKW_PAD_A);
+    CHECK(Posted() == Action("friendBlock", "{\"key\":\"nx:1800000011\"}") && State("focus") == "fr.row:nx:1800000012");
+    // a player met in a race: Add (their friend code is the launcher's)
+    CHECK(Reach("fr.act:nxmet:1800000041", MKW_PAD_DOWN));
+    Press(MKW_PAD_A);
+    CHECK(Posted() == Action("friendAddMet", "{\"key\":\"nxmet:1800000041\"}") && State("focus") == "fr.act:nxmet:1800000042");
+    CHECK(!IsStop("fr.act:nxout:1800000031")); // a request sent on Nextendo has no button
+    // the launcher drops the sidebar from its view (another launcher): it closes
+    {
+        std::string without = nx;
+        without.erase(without.find(",\"friends\":"), std::string::npos);
+        without += "}";
+        without.replace(without.find("\"seq\":1"), 7, "\"seq\":2");
+        g_view_body = without;
+        CHECK(test::ViewPollStep() == 50);
+        Settle(32);
+        CHECK(State("friends") == "false" && State("focus") == "lobby.row:p1");
+        Press(MKW_PAD_Y);
+        CHECK(State("friends") == "false");
+    }
+    g_now += 400;
+    CHECK(ingame_page_toggle("guide") == 1 && !ingame_page_open());
+    Settle(200);
+}
+
 int main(int argc, char **argv) {
     const std::string data = argc > 1 ? argv[1] : "native/probe/tests/data";
     g_verbose = argc > 2 && !strcmp(argv[2], "-v");
@@ -1098,6 +1313,11 @@ int main(int argc, char **argv) {
     TestSettings(toasts, view);
     TestSettingsApi5(toasts, view);
     TestFault(toasts, view);
+    const std::string nx = ReadFile(data + "/ingame_view_nx.json");
+    CHECK(!nx.empty());
+    TestFriendsModel(view, nx);
+    TestFriends(toasts, view);
+    TestFriendsNextendo(toasts, nx);
     printf("test_ingame: %d checks, %d failed\n", g_checks, g_failures);
     return g_failures ? 1 : 0;
 }

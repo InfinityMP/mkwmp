@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Mkwmp.Core.Net;
 using Mkwmp.Core.Overlay;
+using Mkwmp.Core.Targets.MkwRecomp;
 
 namespace Mkwmp.Core.Tests;
 
@@ -590,5 +591,102 @@ public sealed class LobbyAndInGameTests
         Assert.Equal(400, (await Act("""{"action":"show","args":[]}""")).Status);
         Assert.Equal(400, (await Act("nope")).Status);
         Assert.Equal(401, (await api.HandleAsync("POST", "/local/v1/overlay/action", "", "Bearer nope", """{"action":"quitGame"}"""u8.ToArray(), default)).Status);
+    }
+
+    // ---- the in-game friends sidebar (the launcher's friends panel) ---------------------------
+
+    [Fact]
+    public async Task The_view_carries_the_launcher_s_own_friends_panel_and_its_actions_are_the_launcher_s()
+    {
+        var server = new FakeSeatServer
+        {
+            FriendsBody = new JsonObject
+            {
+                ["cursor"] = 1,
+                ["friends"] = new JsonArray(new JsonObject { ["name"] = "Cid", ["state"] = "offline" }, new JsonObject { ["name"] = "Bia", ["state"] = "playing" }),
+                ["incoming"] = new JsonArray(new JsonObject { ["name"] = "Dan", ["since"] = 1_700_000_000 }),
+                ["outgoing"] = new JsonArray(new JsonObject { ["name"] = "Eva", ["since"] = 1_700_000_000 }),
+            },
+        };
+        var root = Rig.NewFolder("overlay-friends");
+        var path = Path.Combine(root, "client.toml");
+        new ClientConfig { Settings = new LauncherSettings { Server = FakeSeatServer.Url, Name = "Ana", Pin = "123456", AdultConsent = true, AutoUpdate = false } }.Save(path);
+        await using var launcher = new Launcher(path, root, new LauncherOptions { BindLocalApi = false, NoUpdate = true, Headless = true, Targets = [new MkwRecompTarget("1.4.0")], UpdateApi = "http://github.test" }, server);
+        await launcher.StartAsync(CancellationToken.None);
+        await Rig.Until("the first list", () => launcher.Friends.Loaded);
+        using var api = new LocalApi(launcher, TimeProvider.System);
+        api.Page.Attach(launcher, _ => { });
+        var bearer = "Bearer " + launcher.Token;
+        Task<LocalResponse> Act(string body) => api.HandleAsync("POST", "/local/v1/overlay/action", "", bearer, Utf8.GetBytes(body), default);
+        async Task<JsonNode> Friends() => Body(await api.HandleAsync("GET", "/local/v1/overlay/view", "", bearer, default, default))["friends"]!;
+
+        // the panel as the launcher's window draws it (FriendsPanelModel): requests, friends (who races first), sent
+        var friends = await Friends();
+        var model = FriendsPanelModel.Of(launcher);
+        var rows = friends["rows"]!.AsArray();
+        Assert.Equal(["section:requests", "in:Dan", "section:friends", "friend:Bia", "friend:Cid", "section:sent", "out:Eva"], rows.Select(r => r!["key"]!.GetValue<string>()));
+        Assert.Equal(model.Lines.Select(l => l.Key), rows.Select(r => r!["key"]!.GetValue<string>()));
+        Assert.Equal(["section", "request", "section", "friend", "friend", "section", "sent"], rows.Select(r => r!["kind"]!.GetValue<string>()));
+        Assert.Equal((Strings.F("friends.section.requests", ("n", "1")), Strings.T("friends.wants")), (rows[0]!["text"]!.GetValue<string>(), rows[1]!["text"]!.GetValue<string>()));
+        Assert.Equal(("playing", Strings.T("friends.playing"), "B", GameOverlay.DiscOf("Bia")),
+            (rows[3]!["presence"]!.GetValue<string>(), rows[3]!["text"]!.GetValue<string>(), rows[3]!["initials"]!.GetValue<string>(), rows[3]!["disc"]!.GetValue<string>()));
+        Assert.Equal("offline", rows[4]!["presence"]!.GetValue<string>());
+        Assert.Equal(("mkwmp", false, true, true, Strings.F("friends.summary", ("online", "1"), ("total", "2"))),
+            (friends["network"]!.GetValue<string>(), friends["locked"]!.GetValue<bool>(), friends["signedIn"]!.GetValue<bool>(), friends["showHint"]!.GetValue<bool>(),
+             friends["summary"]!.GetValue<string>()));
+        Assert.Equal(("gamertag", 16, "", Strings.T("friends.add_hint"), Strings.T("hint.friends")),
+            (friends["entryKeys"]!.GetValue<string>(), friends["entryMax"]!.GetValue<int>(), friends["myCode"]!.GetValue<string>(), friends["addHint"]!.GetValue<string>(),
+             friends["hint"]!.GetValue<string>()));
+        Assert.Equal((model.NoteText, "muted"), (friends["note"]!.GetValue<string>(), friends["noteTone"]!.GetValue<string>()));
+        Assert.Contains("{name}", friends["text"]!["removeBody"]!.GetValue<string>(), StringComparison.Ordinal);
+
+        // the sidebar opens and closes (its own line goes with it)
+        Assert.Equal(200, (await Act("""{"action":"friendsShow","args":{"open":true}}""")).Status);
+        Assert.True(api.Page.FriendsOpen);
+
+        // "Add": the launcher's rule first (the text stays in the field, the rule is the panel's line), then its request
+        var bad = await Act("""{"action":"friendAdd","args":{"entry":"x y"}}""");
+        Assert.Equal((409, Strings.NameRule), (bad.Status, Body(bad)["message"]!.GetValue<string>()));
+        friends = await Friends();
+        Assert.Equal(("xy", Strings.NameRule, "bad"), (friends["entry"]!.GetValue<string>(), friends["note"]!.GetValue<string>(), friends["noteTone"]!.GetValue<string>()));
+        Assert.Equal(200, (await Act("""{"action":"friendAdd","args":{"entry":"Fay"}}""")).Status);
+        Assert.Equal(Strings.RequestSent("Fay"), launcher.Friends.Note);
+        friends = await Friends();
+        Assert.Equal(("", Strings.RequestSent("Fay"), "good"), (friends["entry"]!.GetValue<string>(), friends["note"]!.GetValue<string>(), friends["noteTone"]!.GetValue<string>()));
+
+        // a line's action names its key, and only on a line that has it
+        Assert.Equal(404, (await Act("""{"action":"friendAccept","args":{"key":"friend:Bia"}}""")).Status);
+        Assert.Equal(404, (await Act("""{"action":"friendAccept","args":{"key":"in:Nobody"}}""")).Status);
+        Assert.Equal(404, (await Act("""{"action":"friendBlock","args":{"key":"friend:Bia"}}""")).Status); // Nextendo's only
+        Assert.Equal(404, (await Act("""{"action":"friendCancel","args":{"key":"in:Dan"}}""")).Status);
+        Assert.Equal(404, (await Act("""{"action":"friendCopyCode"}""")).Status); // no friend code on an MKWMP server
+        Assert.Equal(200, (await Act("""{"action":"friendAccept","args":{"key":"in:Dan"}}""")).Status);
+        Assert.Equal(200, (await Act("""{"action":"friendRemove","args":{"key":"friend:Cid"}}""")).Status);
+        Assert.Equal(200, (await Act("""{"action":"friendCancel","args":{"key":"out:Eva"}}""")).Status);
+
+        Assert.Equal(200, (await Act("""{"action":"friendsShow","args":{"open":false}}""")).Status);
+        Assert.False(api.Page.FriendsOpen);
+        // the page closing closes it too
+        Assert.Equal(200, (await Act("""{"action":"friendsShow","args":{"open":"true"}}""")).Status);
+        Assert.True(api.Page.FriendsOpen);
+        Assert.Equal(200, (await Act("""{"action":"show","args":{"pane":""}}""")).Status);
+        Assert.False(api.Page.FriendsOpen);
+    }
+
+    [Fact]
+    public async Task Without_a_server_the_sidebar_is_the_locked_state_and_nothing_is_added()
+    {
+        await using var rig = new Rig(new FakeSeatServer(), s => s with { Server = "" });
+        using var api = new LocalApi(rig.Launcher, TimeProvider.System);
+        api.Page.Attach(rig.Launcher, _ => { });
+        var bearer = "Bearer " + rig.Launcher.Token;
+        var friends = Body(await api.HandleAsync("GET", "/local/v1/overlay/view", "", bearer, default, default))["friends"]!;
+        var model = FriendsPanelModel.Of(rig.Launcher);
+        Assert.True(model.Locked);
+        Assert.Equal((true, false, model.LockedTitle, model.LockedText), (friends["locked"]!.GetValue<bool>(), friends["signedIn"]!.GetValue<bool>(),
+            friends["lockedTitle"]!.GetValue<string>(), friends["lockedText"]!.GetValue<string>()));
+        Assert.Empty(friends["rows"]!.AsArray());
+        var add = await api.HandleAsync("POST", "/local/v1/overlay/action", "", bearer, """{"action":"friendAdd","args":{"entry":"Fay"}}"""u8.ToArray(), default);
+        Assert.Equal(409, add.Status);
     }
 }

@@ -117,6 +117,11 @@ public sealed class GameOverlay
     private Dictionary<string, string>? _palette;
     private string _pane = "";
     private readonly HashSet<string> _busy = new(StringComparer.Ordinal);
+    // the friends sidebar's own state, as the launcher's panel keeps it (FriendsPanelViewModel): its line, what was typed
+    private bool _friendsOpen;
+    private string? _friendsNote;
+    private bool _friendsNoteGood;
+    private string _friendsEntry = "";
 
     public GameOverlay(TimeProvider clock)
     {
@@ -356,9 +361,99 @@ public sealed class GameOverlay
             game = GameView(l),
             lobby = LobbyPane(l, lobby),
             report = ReportView(l, lobby),
+            friends = FriendsPane(l),
         };
         return PlainJson.Serialize(view);
     }
+
+    /// <summary>
+    /// The launcher's friends panel (Views/FriendsPanel.xaml), for the page's sidebar: the same <see cref="FriendsPanelModel"/>
+    /// the window draws, with the page's own line (a code copied, a gamertag that is not one) and what was typed last.
+    /// </summary>
+    private object FriendsPane(ILauncher l)
+    {
+        var m = FriendsPanelModel.Of(l, _friendsNote, _friendsNoteGood);
+        static string Presence(FriendsLine line) => line.Kind is FriendsLineKind.Friend or FriendsLineKind.NextendoFriend
+            ? line.State switch { FriendState.Playing => "playing", FriendState.Online => "online", _ => "offline" }
+            : "none";
+        string Disc(FriendsLine line) => line.Pid != 0 && l.NextendoAvatarOf(line.Pid).Color is { Length: > 0 } colour ? colour : DiscOf(line.Name);
+        var rows = m.Lines.Select(line => new
+        {
+            kind = line.Kind switch
+            {
+                FriendsLineKind.Section => "section",
+                FriendsLineKind.Request => "request",
+                FriendsLineKind.Friend => "friend",
+                FriendsLineKind.Sent => "sent",
+                FriendsLineKind.NextendoFriend => "nxFriend",
+                _ => "person",
+            },
+            key = line.Key,
+            name = line.Name,
+            text = line.Text,
+            initials = line.Kind == FriendsLineKind.Section ? "" : InitialsOf(line.Name),
+            disc = line.Kind == FriendsLineKind.Section ? "" : Disc(line),
+            presence = Presence(line),
+            state = line.State switch { FriendState.Playing => "playing", FriendState.Online => "online", _ => "offline" },
+            code = line.FriendCode,
+            favorite = line.Favorite,
+            action = line.Action,
+        }).Take(MaxFriendRows).ToList();
+        return new
+        {
+            title = T("friends.title"),
+            hint = T("hint.friends"),
+            showHint = m.ShowHint,
+            network = m.OnNextendo ? "nextendo" : "mkwmp",
+            locked = m.Locked,
+            lockedTitle = m.LockedTitle,
+            lockedText = m.LockedText,
+            signedIn = m.SignedIn,
+            busy = m.Busy,
+            summary = m.Summary,
+            myCodeLabel = T("friends.nx.my_code"),
+            myCode = m.MyCode,
+            copy = T("friends.nx.copy"),
+            addHint = m.AddHint,
+            addTitle = m.AddTitle,
+            add = T("friends.add"),
+            entry = _friendsEntry,
+            entryKeys = m.EntryDigits ? "digits" : "gamertag",
+            entryMax = m.EntryMax,
+            entryRule = T(m.EntryDigits ? "keyboard.rule.digits" : "keyboard.rule.gamertag"),
+            lobby = T("lobby.title"),
+            note = m.NoteText,
+            noteTone = m.NoteTone,
+            loading = m.IsLoading,
+            empty = m.IsEmpty,
+            emptyText = m.EmptyText,
+            rows,
+            text = new
+            {
+                accept = T("friends.accept"),
+                decline = T("friends.decline"),
+                cancel = T("friends.cancel"),
+                remove = T("friends.remove"),
+                removeTitle = T("friends.remove.title"),
+                removeBody = T("friends.remove.body"), // "{name}": the mod puts the friend's name in
+                removeYes = T("friends.remove.yes"),
+                favorite = T("friends.nx.favorite"),
+                unfavorite = T("friends.nx.unfavorite"),
+                block = T("friends.nx.block"),
+                blockTitle = T("friends.nx.block.title"),
+                blockBody = T("friends.nx.block.body"),
+                close = T("hint.close"),
+                space = T("keyboard.space"),
+                ok = T("common.ok"),
+                shift = T("keyboard.shift"),
+                backspace = T("keyboard.backspace"),
+                cancelTyping = T("common.cancel"),
+            },
+        };
+    }
+
+    /// <summary>At most this many lines of the friends panel go to the game (sections included).</summary>
+    public const int MaxFriendRows = 200;
 
     private static object GameView(ILauncher l)
     {
@@ -557,6 +652,12 @@ public sealed class GameOverlay
                 lock (_gate)
                 {
                     _pane = pane;
+                    if (pane.Length == 0 && _friendsOpen)
+                    {
+                        // the page closed with the sidebar open: it closed too
+                        _friendsOpen = false;
+                        (_friendsNote, _friendsNoteGood) = (null, false);
+                    }
                     RefreshLocked();
                 }
                 return Ok();
@@ -611,8 +712,133 @@ public sealed class GameOverlay
             case "quitGame":
                 // the mod asked first and ends the game itself through the runtime (its quit entry) once this answers
                 return l.Session.GameRunning || DrawsNow() ? Ok() : Gone("no game runs");
+            case "friendsShow":
+            {
+                // the sidebar opened or closed (FriendsPanelViewModel.OnOpened / OnClosed): its own line goes; on Nextendo the
+                // list is asked for now, with the players met lately
+                var open = Flag("open");
+                lock (_gate)
+                {
+                    _friendsOpen = open;
+                    (_friendsNote, _friendsNoteGood) = (null, false);
+                    RefreshLocked();
+                }
+                if (open && l.NextendoFriends.Enabled)
+                {
+                    _ = Task.Run(l.RefreshNextendoFriendsAsync, CancellationToken.None);
+                }
+                return Ok();
+            }
+            case "friendAdd":
+            {
+                // the field's text (the mod's on-screen keyboard): the launcher's rules, its request; a text that breaks a
+                // rule stays in the field with the rule as the panel's line
+                var model = FriendsModel(l);
+                var entry = model.CleanEntry(LocalApi.Text(args.At("entry").Str() ?? ""));
+                if (model.Busy)
+                {
+                    return Refused("busy");
+                }
+                if (model.Add(entry, out var sent) is { } why)
+                {
+                    lock (_gate)
+                    {
+                        _friendsEntry = entry;
+                        if (why.Length > 0)
+                        {
+                            (_friendsNote, _friendsNoteGood) = (why, false);
+                        }
+                        RefreshLocked();
+                    }
+                    return Refused(why.Length > 0 ? why : Strings.RegisterToAddFriends);
+                }
+                lock (_gate)
+                {
+                    _friendsEntry = "";
+                    (_friendsNote, _friendsNoteGood) = (null, false);
+                    RefreshLocked();
+                }
+                return await RunAsync("friends", () => sent, cancel).ConfigureAwait(false);
+            }
+            case "friendAccept" or "friendDecline" or "friendCancel" or "friendRemove" or "friendBlock" or "friendFavorite" or "friendAddMet":
+            {
+                var model = FriendsModel(l);
+                var kind = model.Line(Arg("key"))?.Kind;
+                var ok = action switch
+                {
+                    "friendAccept" or "friendDecline" => kind == FriendsLineKind.Request,
+                    "friendCancel" => kind == FriendsLineKind.Sent,
+                    "friendRemove" => kind is FriendsLineKind.Friend or FriendsLineKind.NextendoFriend,
+                    "friendBlock" or "friendFavorite" => kind == FriendsLineKind.NextendoFriend,
+                    _ => kind == FriendsLineKind.NextendoMet,
+                };
+                if (!ok || model.Line(Arg("key")) is not { } line)
+                {
+                    return Gone("no such line in the friends panel");
+                }
+                if (model.Busy)
+                {
+                    return Refused("busy");
+                }
+                if (action == "friendAddMet" && line.FriendCode.Length == 0)
+                {
+                    return Refused(Strings.NextendoFriendCodeRule);
+                }
+                var favorite = Flag("favorite");
+                return await RunAsync("friends", () => action switch
+                {
+                    "friendAccept" => model.AcceptAsync(line),
+                    "friendDecline" => model.DeclineAsync(line),
+                    "friendCancel" => model.CancelAsync(line),
+                    "friendRemove" => model.RemoveAsync(line),
+                    "friendBlock" => model.BlockAsync(line),
+                    "friendFavorite" => model.FavoriteAsync(line, favorite),
+                    _ => model.AddMetAsync(line),
+                }, cancel).ConfigureAwait(false);
+            }
+            case "friendCopyCode":
+            {
+                // the player's own friend code to the clipboard: the panel's line says how it went (as the launcher's Copy)
+                var code = FriendsModel(l).MyCode;
+                if (code.Length == 0)
+                {
+                    return Gone("no friend code");
+                }
+                var copied = CopyText is { } copy && copy(code);
+                lock (_gate)
+                {
+                    (_friendsNote, _friendsNoteGood) = (T(copied ? "friends.nx.copied" : "friends.nx.copy_failed"), copied);
+                    RefreshLocked();
+                }
+                return copied ? Ok() : Refused(T("friends.nx.copy_failed"));
+            }
             default:
-                return Invalid("action: show, report, copyReport or quitGame");
+                return Invalid("action: show, report, copyReport, quitGame, friendsShow, friendAdd, friendAccept, friendDecline, friendCancel, "
+                               + "friendRemove, friendBlock, friendFavorite, friendAddMet or friendCopyCode");
+        }
+
+        bool Flag(string key) => args.At(key) is { } v
+            && (v.ValueKind == JsonValueKind.True || (v.ValueKind == JsonValueKind.String && v.GetString() is "1" or "true"));
+    }
+
+    /// <summary>The friends panel now, with the sidebar's own line.</summary>
+    private FriendsPanelModel FriendsModel(ILauncher l)
+    {
+        lock (_gate)
+        {
+            return FriendsPanelModel.Of(l, _friendsNote, _friendsNoteGood);
+        }
+    }
+
+    /// <summary>The friends sidebar is open in the game now (the mod said so, and still polls).</summary>
+    public bool FriendsOpen
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _friendsOpen && DrawsLocked;
+            }
         }
     }
 
