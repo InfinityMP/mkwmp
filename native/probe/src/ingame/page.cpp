@@ -1185,7 +1185,38 @@ void HandlePointer(const Input &in) {
     }
 }
 
+// The right stick (GamepadInput.Scroll, ScrollMotion.StickVelocity): a speed, squared past the 0.2 dead zone, 1600 a second at full
+// tilt and up to 2.2 times that once held 1.2 s. It ALWAYS scrolls the pane in front (the user's rule), whatever has the focus:
+// the largest scrolling region drawn last frame that is not the category list (a modal's or the sidebar's list when one is up,
+// since those clear the page's regions). Like the wheel, it stops the focus pulling the view back until the focus moves.
+std::atomic<float> g_stick{0}; // the right stick's tilt, -1..1, up positive (core.cpp, each pad reading)
+uint64_t g_stick_since = 0, g_stick_at = 0;
+
+void StickScroll(uint64_t now) {
+    const float tilt = g_stick.load(), mag = std::fabs(tilt);
+    const float dt = g_stick_at ? std::clamp(static_cast<float>(now - g_stick_at) / 1000.0f, 0.0f, 0.1f) : 0.0f;
+    g_stick_at = now;
+    if (mag <= 0.2f || g_ui.capturing || g_ui.kb.open) {
+        g_stick_since = 0;
+        return;
+    }
+    if (!g_stick_since) g_stick_since = now;
+    const float held = static_cast<float>(now - g_stick_since) / 1000.0f;
+    const float t = std::min(1.0f, (mag - 0.2f) / 0.8f);
+    const float speed = t * t * 1600.0f * (1 + 1.2f * std::clamp(held / 1.2f, 0.0f, 1.0f));
+    const RegionBox *pane = nullptr;
+    for (const RegionBox &r : g_ui.regions) {
+        if (r.key == "nav" || r.max <= 0) continue;
+        if (!pane || (r.x1 - r.x0) * (r.y1 - r.y0) > (pane->x1 - pane->x0) * (pane->y1 - pane->y0)) pane = &r;
+    }
+    if (!pane) return;
+    Scroll &sc = g_ui.scroll[pane->key];
+    sc.target = std::clamp(sc.target - (tilt > 0 ? 1.0f : -1.0f) * speed * dt, 0.0f, pane->max); // up scrolls up
+    g_ui.scrolled_at = now;
+}
+
 void ProcessInputs() {
+    StickScroll(NowMs());
     std::vector<Input> inputs;
     inputs.swap(g_inputs);
     const uint64_t now = NowMs();
@@ -2497,6 +2528,8 @@ void PagePointer(Pointer kind, float x, float y, int value) {
 
 void PagePad(bool present) { g_ui.pad_present = present; }
 
+void PageStick(float tilt) { g_stick.store(std::clamp(tilt, -1.0f, 1.0f)); }
+
 bool PageTyping() { return g_open.load() && g_ui.kb.open; }
 
 bool PageKey(uint32_t code, bool shift) {
@@ -2658,8 +2691,16 @@ void ResetPage() {
     g_inputs.clear();
     g_game_texture = 0;
     g_game_w = g_game_h = 0;
+    g_stick = 0;
+    g_stick_since = g_stick_at = 0;
     std::lock_guard<std::mutex> lock(g_vlock);
     g_view.reset();
+}
+float ScrollTarget(const std::string &key) { return g_ui.scroll[key].target; }
+float ScrollMax(const std::string &key) {
+    for (const RegionBox &r : g_ui.regions)
+        if (r.key == key) return r.max;
+    return 0;
 }
 } // namespace test
 

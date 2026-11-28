@@ -289,11 +289,13 @@ void PadInput(const MkwPad *given, uint64_t now) {
     PagePad(given != nullptr);
     if (!given) {
         g_held = Nav::None;
+        PageStick(0);
         return;
     }
     MkwPad pad;
     memset(&pad, 0, sizeof pad);
     memcpy(&pad, given, std::min<size_t>(sizeof pad, given->size >= 16 ? given->size : sizeof pad));
+    PageStick(static_cast<float>(pad.ry) / 32767.0f); // the right stick scrolls the pane, always (page.cpp StickScroll)
     if (!g_pad_primed) { // what is held as the page opens (the shortcut itself) is not a press in the page
         g_pad_primed = true;
         g_pad_was = pad.buttons;

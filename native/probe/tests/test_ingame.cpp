@@ -160,7 +160,16 @@ static int FakeRows(int tab, MkwSettingFn cb, void *user) {
         slider("MKW_FSR_SHARPNESS", "FSR sharpness", 0, 1, 0.05, MKW_SETF_RESTART);
         break;
     }
-    case 2: slider("MKW_VOLUME", "Volume", 0, 100, 1, 0); break;
+    case 2: {
+        slider("MKW_VOLUME", "Volume", 0, 100, 1, 0);
+        // values only shown (not stops): enough of them that the pane scrolls (the right stick's test)
+        for (int i = 0; i < 12; ++i) {
+            MkwSettingRow r = row(MKW_SET_INFO, 0, "MKW_INFO", "Shown only");
+            r.value_text = "-";
+            cb(&r, user);
+        }
+        break;
+    }
     case 3: {
         MkwSettingRow b = row(MKW_SET_BIND, g_capture_cell >= 0 ? MKW_SETF_CAPTURE : 0, "BIND_JUMP", "Jump");
         b.capture_cell = g_capture_cell;
@@ -921,6 +930,30 @@ static void TestSettings(const std::string &toasts, const std::string &view) {
     Settle(240);
     CHECK(IsStop("row:0:MKW_FULLSCREEN") && IsStop("row:0:MKW_WINDOW_SIZE") && IsStop("row:0:MKW_HDR_PEAK") && IsStop("row:0:MKW_HDR_TONEMAP"));
     CHECK(!IsStop("row:0:MKW_GPU"));
+    {
+        // the right stick ALWAYS scrolls the pane (here while the focus is on the category list), never the list; up goes back;
+        // a tilt inside the dead zone does nothing
+        Press(MKW_PAD_DOWN), Press(MKW_PAD_DOWN); // Sound: taller than the pane
+        Settle(240);
+        CHECK(State("focus") == "list:set:2" && test::ScrollMax("set:2") > 0);
+        MkwPad down = Pad(0);
+        down.ry = -32767;
+        for (int i = 0; i < 20; ++i) PadFrame(down);
+        const float went = test::ScrollTarget("set:2");
+        CHECK(went > 100 && State("focus") == "list:set:2" && test::ScrollTarget("nav") == 0);
+        MkwPad slight = Pad(0);
+        slight.ry = 5000; // 0.15: in the dead zone
+        for (int i = 0; i < 10; ++i) PadFrame(slight);
+        CHECK(test::ScrollTarget("set:2") == went);
+        MkwPad up = Pad(0);
+        up.ry = 32767;
+        for (int i = 0; i < 60; ++i) PadFrame(up);
+        CHECK(test::ScrollTarget("set:2") == 0);
+        PadFrame(Pad(0));
+        Press(MKW_PAD_UP), Press(MKW_PAD_UP);
+        Settle(240);
+        CHECK(State("focus") == "list:set:0");
+    }
     // a toggle: A flips it, as the menu does
     Press(MKW_PAD_RIGHT);
     CHECK(State("focus") == "row:0:MKW_FULLSCREEN");

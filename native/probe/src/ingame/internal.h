@@ -59,6 +59,7 @@ void ClosePage();
 void PageNav(Nav nav, bool keyboard, bool repeat = false);
 void PagePointer(Pointer kind, float x, float y, int value); // x, y: the picture's fraction (kNoPoint: where it was)
 void PagePad(bool present);                                  // a pad is there (the hint bar's "connected" dot)
+void PageStick(float tilt);                                  // the right stick's tilt, -1..1, up positive: scrolls the pane
 // The present thread: the on-screen keyboard is up (the friends sidebar's "add a friend" field), so the physical keyboard
 // types into it; PageKey hands it a key (a USB HID usage) and is true when the key is the keyboard's (a letter, a digit, -,
 // space, Backspace, Enter, Esc), false for one that navigates as usual (the arrows).
@@ -91,6 +92,8 @@ void BuildFontsNow(); // what the font thread does, for the size the last frame 
 ToastStack &Stack();
 const std::vector<ToastBox> &Boxes(); // the last frame's cards
 void SetClock(uint64_t (*now)());
+float ScrollTarget(const std::string &key); // where a scrolling region is going ("nav", "lobby", the settings pane's key...)
+float ScrollMax(const std::string &key);    // how far it scrolls (last frame), 0 when it does not
 } // namespace test
 
 } // namespace mkwmp::ov
