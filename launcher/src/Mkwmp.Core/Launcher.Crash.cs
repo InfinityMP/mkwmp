@@ -152,7 +152,8 @@ public sealed partial class Launcher
         {
             // the session the report is about: the one that just ended when the crash is its own, else unknown (SaveZip takes the half day before)
             DateTimeOffset? since = _gameStarted != default && (crash is null || crash.Time >= _gameStarted.AddMinutes(-1)) ? _gameStarted : null;
-            (zip, onDesktop, system) = BugReportBuilder.SaveZip(LauncherFolder, ReportVersion, target, install, crashes, draft, DesktopFolder(), Secrets(install), _clock, since);
+            (zip, onDesktop, system) = BugReportBuilder.SaveZip(LauncherFolder, ReportVersion, target, install, crashes, draft, DesktopFolder(), Secrets(install), _clock, since,
+                name => crash is not null ? BugReportBuilder.CrashBody(crash, ReportVersion, null, name, install?.DevSha256) : BugReportBuilder.BugBody(ReportVersion, null, name));
             Note($"{(crash is null ? "bug" : "crash")} report saved: {zip}");
         }
         catch (IOException e)

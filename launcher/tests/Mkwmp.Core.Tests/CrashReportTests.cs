@@ -283,6 +283,14 @@ public class CrashReportTests
         var bug = await l.PrepareReportAsync(null);
         Assert.False(bug.Crash);
         Assert.True(File.Exists(bug.Zip) && bug.OnDesktop && Path.GetDirectoryName(bug.Zip) == desktop);
+        using (var bugZip = ZipFile.OpenRead(bug.Zip!))
+        using (var reader = new StreamReader(bugZip.GetEntry("report.txt")!.Open()))
+        {
+            // the zip's own copy of the text names the zip, never "could not save" (#21's zip said so)
+            var inZip = reader.ReadToEnd();
+            Assert.Contains($"drag `{Path.GetFileName(bug.Zip)}`", inZip, StringComparison.Ordinal);
+            Assert.DoesNotContain("could not save", inZip, StringComparison.Ordinal);
+        }
         Assert.StartsWith("https://github.com/anarqz/mkwmp/issues/new?template=bug_report.yml&labels=bug&title=&version=1.4.0%20%28stable%20channel%29&logs=Drag%20mkwmp-bug-", bug.Url, StringComparison.Ordinal);
 
         // the game crashes: the records are in its folder when it ends

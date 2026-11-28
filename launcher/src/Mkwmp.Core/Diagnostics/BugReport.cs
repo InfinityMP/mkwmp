@@ -214,7 +214,8 @@ public static class BugReportBuilder
     /// Throws IOException with the reason when neither works.
     /// </summary>
     public static (string Zip, bool OnDesktop, string? System) SaveZip(string launcherFolder, string version, IGameTarget? target, GameInstall? install,
-        IReadOnlyList<CrashIncident> crashes, string text, string? desktop, IReadOnlyList<string> secrets, TimeProvider? clock = null, DateTimeOffset? since = null)
+        IReadOnlyList<CrashIncident> crashes, string text, string? desktop, IReadOnlyList<string> secrets, TimeProvider? clock = null, DateTimeOffset? since = null,
+        Func<string, string>? textFor = null)
     {
         ArgumentNullException.ThrowIfNull(crashes);
         var now = (clock ?? TimeProvider.System).GetUtcNow();
@@ -226,7 +227,11 @@ public static class BugReportBuilder
         {
             try
             {
-                File.WriteAllText(Path.Combine(folder, crashes.Count > 0 ? "crash.txt" : "report.txt"), SessionLog.Redact(text));
+                // the text names this zip (textFor): a draft without the name would say the zip could not be saved. The name goes in
+                // after the redaction, whose PIN rule would mask the stamp's six digits (mkwmp-bug-20261128-<pin>.zip)
+                const string ZipMark = "@@zip@@";
+                var own = textFor is null ? SessionLog.Redact(text) : SessionLog.Redact(textFor(ZipMark)).Replace(ZipMark, name, StringComparison.Ordinal);
+                File.WriteAllText(Path.Combine(folder, crashes.Count > 0 ? "crash.txt" : "report.txt"), own);
                 if (install is not null)
                 {
                     // mkw-recomp's own logs and state (RuntimeFiles), and what identifies the build, in system.txt

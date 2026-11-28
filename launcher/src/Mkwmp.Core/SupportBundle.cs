@@ -110,8 +110,8 @@ public static class SupportBundle
             File.WriteAllText(Path.Combine(folder, SystemFile), system.ToString());
             extra?.Invoke(folder);
             RaceHistory.RemoveFrom(folder); // Previous Races stay on this PC: nothing puts them here, and this makes sure
-            File.Delete(zip);
-            ZipFile.CreateFromDirectory(folder, zip, CompressionLevel.Optimal, includeBaseDirectory: false);
+            // under GitHub's attachment limit, whatever the session logged (Debug mode): cut where it does least harm, said in trimmed.txt
+            Diagnostics.BundleFit.Zip(folder, zip);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
