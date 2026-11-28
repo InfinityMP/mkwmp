@@ -248,13 +248,16 @@ internal sealed class OverlayController : IDisposable
         (_gamePid, _foundPid, _hidFor, _foreign) = (0, 0, 0, false);
         (_asideGame, _keptBehind, _settling) = (IntPtr.Zero, false, false);
         _openSeq++;
-        var show = _hiddenByUs && _startup?.Hosted != true && !_window.IsVisible;
+        var show = _hiddenByUs && _startup?.Hosted != true && (!_window.IsVisible || _window.WindowState == WindowState.Minimized);
         _hiddenByUs = false;
         if (show)
         {
             _window.RestoreAfterOverlay();
-            _window.Show();
-            _ = _window.Activate();
+            // in front again, not a flashing task bar button: nothing gave this process the foreground (GameWindow)
+            if (!GameWindow.BringBackAfterGame(_window, _shell.IsFullscreen))
+            {
+                App.Log("game ended: Windows kept another window in front of the launcher");
+            }
         }
         UpdateEnabled();
     }

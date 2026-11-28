@@ -77,22 +77,64 @@ public static class GameWindow
         }
         launcher.Show(); // gamescope: mapped last, so shown
         var hwnd = new WindowInteropHelper(launcher).EnsureHandle();
-        if (!SetForegroundWindow(hwnd))
-        {
-            var from = GetWindowThreadProcessId(GetForegroundWindow(), out _);
-            var me = GetCurrentThreadId();
-            if (from != 0 && from != me && AttachThreadInput(me, from, true))
-            {
-                _ = BringWindowToTop(hwnd);
-                _ = SetForegroundWindow(hwnd);
-                _ = AttachThreadInput(me, from, false);
-            }
-        }
+        _ = TakeForeground(hwnd, pressAlt: false);
         // over an exclusive full-screen game the foreground alone may not be enough: on top for the switch, then not
         launcher.Topmost = true;
         launcher.Topmost = false;
         _ = launcher.Activate();
         _ = launcher.Focus();
+    }
+
+    /// <summary>
+    /// The game ended (or was quit): the launcher's window, hidden or minimised for it, comes back in front, as the
+    /// player had it (<paramref name="maximized"/>: full screen). Nobody gave this process the right to take the
+    /// foreground then (the game is gone, so no AllowSetForegroundWindow of the mod), and a plain Activate only made
+    /// the task bar button flash with the window left minimised or behind. Returns whether it is in front.
+    /// </summary>
+    public static bool BringBackAfterGame(Window launcher, bool maximized)
+    {
+        launcher.Show();
+        if (launcher.WindowState == WindowState.Minimized)
+        {
+            launcher.WindowState = maximized ? WindowState.Maximized : WindowState.Normal;
+        }
+        var hwnd = new WindowInteropHelper(launcher).EnsureHandle();
+        var front = TakeForeground(hwnd, pressAlt: !WineHost.Detected);
+        launcher.Topmost = true;
+        launcher.Topmost = false;
+        _ = launcher.Activate();
+        _ = launcher.Focus();
+        return front;
+    }
+
+    /// <summary>
+    /// The foreground for a window of this process, as far as Windows allows: asked; then with the input queue of the
+    /// window in front joined for the moment of the switch; then (<paramref name="pressAlt"/>) after a synthetic Alt
+    /// tap, which is input of this process and so lifts the foreground lock (Alt alone, down and up: no menu opens in a
+    /// window that is not active). True when it is the foreground window now.
+    /// </summary>
+    private static bool TakeForeground(IntPtr hwnd, bool pressAlt)
+    {
+        if (SetForegroundWindow(hwnd) && GetForegroundWindow() == hwnd)
+        {
+            return true;
+        }
+        var from = GetWindowThreadProcessId(GetForegroundWindow(), out _);
+        var me = GetCurrentThreadId();
+        if (from != 0 && from != me && AttachThreadInput(me, from, true))
+        {
+            _ = BringWindowToTop(hwnd);
+            _ = SetForegroundWindow(hwnd);
+            _ = AttachThreadInput(me, from, false);
+        }
+        if (GetForegroundWindow() == hwnd || !pressAlt)
+        {
+            return GetForegroundWindow() == hwnd;
+        }
+        keybd_event(0x12 /* VK_MENU */, 0, 0, UIntPtr.Zero);
+        keybd_event(0x12, 0, 2 /* KEYEVENTF_KEYUP */, UIntPtr.Zero);
+        _ = SetForegroundWindow(hwnd);
+        return GetForegroundWindow() == hwnd;
     }
 
     /// <summary>
@@ -415,6 +457,9 @@ public static class GameWindow
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool BringWindowToTop(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
