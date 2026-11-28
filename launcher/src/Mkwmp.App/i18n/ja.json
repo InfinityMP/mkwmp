@@ -435,6 +435,7 @@
   "setup.game.download_failed": "ダウンロードが完了しませんでした",
   "setup.game.download_paused": "ダウンロードを一時停止中",
   "setup.game.bytes": "{done} / {total}",
+  "setup.game.takes_a_while": "しばらく時間がかかる場合があります…",
   "setup.game.need_dump": "ゲームのコピー",
   "setup.game.need_dump_text": "ご自身のMKWのコピーを選んでください。.nup または .nx ファイル、もしくは exefs と romfs が入っているフォルダーです。MKWMPはそれをもとに、このデバイスでゲームをビルドします。",
   "setup.game.dump_legal": "自分が所有するゲームから作成したコピーだけを使ってください。コピーはその場所で読み取られるだけで、アップロードも、共有も、どのサーバーへの送信もされません。",

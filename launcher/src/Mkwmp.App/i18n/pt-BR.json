@@ -449,6 +449,7 @@
   "setup.game.download_failed": "O download não terminou",
   "setup.game.download_paused": "Download pausado",
   "setup.game.bytes": "{done} de {total}",
+  "setup.game.takes_a_while": "Isso pode demorar um pouco…",
   "setup.game.need_dump": "Sua cópia do jogo",
   "setup.game.need_dump_text": "Escolha a sua própria cópia do MKW: um arquivo .nup ou .nx, ou a pasta que contém exefs e romfs. O MKWMP monta o jogo a partir dela neste aparelho.",
   "setup.game.dump_legal": "Use apenas uma cópia feita de um jogo que é seu. Ela é lida onde está: nada é enviado, compartilhado ou mandado para servidor algum.",

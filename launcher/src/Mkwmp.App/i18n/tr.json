@@ -435,6 +435,7 @@
   "setup.game.download_failed": "İndirme tamamlanamadı",
   "setup.game.download_paused": "İndirme duraklatıldı",
   "setup.game.bytes": "{done} / {total}",
+  "setup.game.takes_a_while": "Bu biraz sürebilir…",
   "setup.game.need_dump": "Oyun kopyan",
   "setup.game.need_dump_text": "Kendi MKW kopyanı seç: bir .nup veya .nx dosyası ya da exefs ve romfs içeren klasör. MKWMP oyunu bu cihazda ondan oluşturur.",
   "setup.game.dump_legal": "Yalnızca sahibi olduğun bir oyundan alınmış kopyayı kullan. Kopya bulunduğu yerde okunur: hiçbir şey karşıya yüklenmez, paylaşılmaz veya herhangi bir sunucuya gönderilmez.",

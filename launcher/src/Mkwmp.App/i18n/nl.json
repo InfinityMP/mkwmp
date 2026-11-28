@@ -435,6 +435,7 @@
   "setup.game.download_failed": "De download is niet voltooid",
   "setup.game.download_paused": "Download gepauzeerd",
   "setup.game.bytes": "{done} van {total}",
+  "setup.game.takes_a_while": "Dit kan even duren…",
   "setup.game.need_dump": "Je kopie van het spel",
   "setup.game.need_dump_text": "Kies je eigen kopie van MKW: een .nup- of .nx-bestand, of de map met exefs en romfs. MKWMP bouwt het spel daarmee op dit apparaat.",
   "setup.game.dump_legal": "Gebruik alleen een kopie die is gemaakt van een spel dat je bezit. De kopie wordt ter plekke gelezen: er wordt niets geüpload, gedeeld of naar een server verstuurd.",

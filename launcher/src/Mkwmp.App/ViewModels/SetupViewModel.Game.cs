@@ -364,7 +364,12 @@ public sealed class RuntimeModal : ModalViewModel
         {
             _wasBusy = true;
             var parts = new List<string>();
-            if (runtime.BytesTotal > 0)
+            // the bytes only while they come down; unpacking and replacing the files show no count (it read "0 MB of 0 MB")
+            if (runtime.State != RuntimeState.Downloading)
+            {
+                parts.Add(s["setup.game.takes_a_while"]);
+            }
+            else if (runtime.BytesTotal >= 1_048_576)
             {
                 parts.Add(s.Format("setup.game.bytes", ("done", SetupViewModel.Bytes(runtime.BytesDone)), ("total", SetupViewModel.Bytes(runtime.BytesTotal))));
             }

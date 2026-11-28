@@ -435,6 +435,7 @@
   "setup.game.download_failed": "下载没有完成",
   "setup.game.download_paused": "下载已暂停",
   "setup.game.bytes": "{done}/{total}",
+  "setup.game.takes_a_while": "这可能需要一些时间…",
   "setup.game.need_dump": "你的游戏副本",
   "setup.game.need_dump_text": "选择你自己的 MKW 副本：一个 .nup 或 .nx 文件，或者包含 exefs 和 romfs 的文件夹。MKWMP 会在这台设备上用它构建游戏。",
   "setup.game.dump_legal": "只能使用从你拥有的游戏制作的副本。副本在原位置读取：不会上传、分享或发送到任何服务器。",
