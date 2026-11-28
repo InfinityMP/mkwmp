@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-or-later; see LICENSE.
+﻿// Copyright (C) 2026 Alexandre and contributors. GPL-3.0-or-later; see LICENSE.
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
@@ -61,9 +61,19 @@ public partial class MainWindow : Window
         };
         IsVisibleChanged += (_, e) =>
         {
-            if (e.NewValue is false)
+            // hidden (behind the game, in the tray): the launcher rests, nothing of it runs on the game's PC time but
+            // what the game itself needs (the session, the overlay's bridge, the toasts); shown again, it wakes
+            var hidden = e.NewValue is false;
+            _gamepad.Resting = hidden;
+            _vm.Resting = hidden;
+            if (hidden)
             {
+                _focusGuard?.Stop(); // assigned further down: the window cannot show before that
                 _vm.WindowDeactivated();
+            }
+            else if (IsLoaded)
+            {
+                _focusGuard?.Start();
             }
         };
 

@@ -104,15 +104,49 @@ public sealed class GamepadInput : IDisposable
                 _enabled = value;
                 _swallow = true; // what is held when the window comes back is not a press
                 _repeating = null;
-                _sdl.Wanted = value;
+                _sdl.Wanted = value && !_resting;
             }
         }
     }
 
     public void Start()
     {
-        _sdl.Wanted = _enabled;
-        _timer.Start();
+        _started = true;
+        _sdl.Wanted = _enabled && !_resting;
+        if (!_resting)
+        {
+            _timer.Start();
+        }
+    }
+
+    private bool _started, _resting;
+
+    /// <summary>
+    /// The window is hidden (behind the game, in the tray): no polling at all, the 60 Hz timer and SDL stop until it is
+    /// shown again. The game's controllers are the game's; the overlay shows the window, which wakes this.
+    /// </summary>
+    public bool Resting
+    {
+        get => _resting;
+        set
+        {
+            if (_resting == value)
+            {
+                return;
+            }
+            _resting = value;
+            _swallow = true; // what is held when the window comes back is not a press
+            _repeating = null;
+            _sdl.Wanted = _enabled && !value;
+            if (value)
+            {
+                _timer.Stop();
+            }
+            else if (_started)
+            {
+                _timer.Start();
+            }
+        }
     }
 
     public void Dispose()

@@ -898,18 +898,25 @@
               <Ellipse Stroke="{DynamicResource Brush.Track}" StrokeThickness="4" Margin="2" />
               <Path Data="M22,4 A18,18 0 0 1 40,22" Stroke="{TemplateBinding Foreground}" StrokeThickness="4"
                     StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-              <Grid.Triggers>
-                <EventTrigger RoutedEvent="Loaded">
-                  <BeginStoryboard>
-                    <Storyboard>
-                      <DoubleAnimation Storyboard.TargetName="Turn" Storyboard.TargetProperty="Angle" From="0" To="360"
-                                       Duration="0:0:0.9" RepeatBehavior="Forever" />
-                    </Storyboard>
-                  </BeginStoryboard>
-                </EventTrigger>
-              </Grid.Triggers>
             </Grid>
           </Viewbox>
+          <!-- turns only while it can be seen: a collapsed spinner, or one in the window hidden behind the game, costs
+               nothing (it used to start on Loaded and turn at 60 fps for the rest of the session) -->
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsVisible" Value="True">
+              <Trigger.EnterActions>
+                <BeginStoryboard x:Name="Spin">
+                  <Storyboard>
+                    <DoubleAnimation Storyboard.TargetName="Turn" Storyboard.TargetProperty="Angle" From="0" To="360"
+                                     Duration="0:0:0.9" RepeatBehavior="Forever" />
+                  </Storyboard>
+                </BeginStoryboard>
+              </Trigger.EnterActions>
+              <Trigger.ExitActions>
+                <StopStoryboard BeginStoryboardName="Spin" />
+              </Trigger.ExitActions>
+            </Trigger>
+          </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>
     </Setter>

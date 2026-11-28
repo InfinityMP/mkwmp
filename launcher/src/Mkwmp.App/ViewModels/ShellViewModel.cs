@@ -707,6 +707,31 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             }
         });
 
+    /// <summary>The window is hidden (behind the game, in the tray): the clock and battery stop; shown again, they are read at once.</summary>
+    public bool Resting
+    {
+        get => _resting;
+        set
+        {
+            if (_resting == value)
+            {
+                return;
+            }
+            _resting = value;
+            if (value)
+            {
+                _clock.Stop();
+            }
+            else
+            {
+                Tick();
+                _clock.Start();
+            }
+        }
+    }
+
+    private bool _resting;
+
     private void Tick()
     {
         ClockText = DateTime.Now.ToString("t", S.Culture); // 15:07, or 3:07 PM where the language writes it so

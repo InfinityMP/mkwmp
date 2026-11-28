@@ -42,7 +42,11 @@ public sealed partial class Launcher
     }
 
     /// <summary>The game is being started (or waited for): what it leaves from now on is this session's.</summary>
-    internal void GameStarting() => _gameStarted = _clock.GetUtcNow();
+    internal void GameStarting()
+    {
+        _gameStarted = _clock.GetUtcNow();
+        ToastBridge.ExpectGame(); // the mod draws the toasts once it asks: no window over the game before it had the time to
+    }
 
     /// <summary>
     /// The game ended (<paramref name="exitCode"/> null: it was not ours to wait for). A crash

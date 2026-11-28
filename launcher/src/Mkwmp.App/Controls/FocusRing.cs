@@ -42,6 +42,8 @@ public sealed class FocusRing : FrameworkElement
         IsHitTestVisible = false;
         Unloaded += (_, _) => _turn?.BeginAnimation(RotateTransform.AngleProperty, null);
         Loaded += (_, _) => OnActiveChanged();
+        // the turn runs only while the ring can be seen: the Play tile keeps its focus in the window hidden behind the game
+        IsVisibleChanged += (_, _) => OnActiveChanged();
     }
 
     public bool IsActive
@@ -72,7 +74,7 @@ public sealed class FocusRing : FrameworkElement
 
     private void OnActiveChanged()
     {
-        if (IsActive && IsLoaded)
+        if (IsActive && IsLoaded && IsVisible)
         {
             EnsureBrush();
             var turn = new DoubleAnimation(0, 360, TimeSpan.FromSeconds(5)) { RepeatBehavior = RepeatBehavior.Forever };

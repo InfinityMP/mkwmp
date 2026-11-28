@@ -114,6 +114,23 @@ public sealed class ToastBridge
         }
     }
 
+    /// <summary>
+    /// A game is starting: its mod gets <see cref="Fallback"/> to ask for the toasts before the window over the game
+    /// shows one. Without this the first toast of a session (before the mod's first poll) opened that window: a topmost
+    /// transparent one over the game, which can take a full-screen game out of its direct flip and cost frames.
+    /// </summary>
+    public void ExpectGame()
+    {
+        lock (_gate)
+        {
+            var now = _clock.GetTimestamp();
+            if (_seenAt is not { } at || _clock.GetElapsedTime(at) >= Fallback)
+            {
+                _seenAt = now;
+            }
+        }
+    }
+
     /// <summary>What the game is shown now (a copy of the last <see cref="Publish"/>).</summary>
     public GameToastSnapshot Shown
     {

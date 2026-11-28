@@ -376,6 +376,23 @@ public sealed class LobbyAndInGameTests
     }
 
     [Fact]
+    public void A_starting_game_gets_15_s_to_ask_before_the_window_over_it_shows_a_toast()
+    {
+        var clock = new StepClock();
+        using var api = new LocalApi(new Host(), clock);
+        var bridge = api.Toasts;
+        bridge.AttachWindow();
+        Assert.False(bridge.GameDraws);
+        // PLAY: the mod has not asked yet, but no topmost window goes over the game for a toast of its first seconds
+        bridge.ExpectGame();
+        clock.Advance(TimeSpan.FromSeconds(14));
+        Assert.True(bridge.GameDraws);
+        bridge.ExpectGame(); // a second start inside the grace does not extend it
+        clock.Advance(TimeSpan.FromSeconds(2));
+        Assert.False(bridge.GameDraws); // the mod never asked (an old one, or none): the window shows them
+    }
+
+    [Fact]
     public async Task A_toast_is_dismissed_from_the_game_and_nothing_else()
     {
         var clock = new StepClock();
