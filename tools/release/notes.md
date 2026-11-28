@@ -1,3 +1,15 @@
+**mkwmp 1.6.1-rc.1** (Alpha test version): Nextendo room codes, mkw-recomp 0.1.19-mkwmp, 60 FPS offline again.
+
+This is a test version for the Alpha channel (Settings › Updates › Update Channel). To go back, choose Stable: the launcher offers "Return to Stable".
+
+- **Nextendo private rooms**: showing a room's code no longer closes the game.
+- **Room codes on the in-game page**: a centred number pad on MKWMP servers, the keyboard with letters on Nextendo.
+- **mkw-recomp 0.1.19-mkwmp**, MKWMP's build of 0.1.19, installed by the launcher (same game, nothing to set up again). New in Settings: Mute, Join left and right Joy-Con, Free textures between races, and Vietnamese, Ukrainian, Indonesian, Arabic and Hindi. Virtual core gate now shows its real state.
+- **60 FPS offline again**: offline, the game runs as it does without the mod.
+- **The launcher comes back in front** when the game closes, and rests while it is hidden behind the game.
+- **Crash screen** says when Windows ran out of memory and how to fix it; bug reports always fit GitHub's 25 MB limit.
+
+---
 **mkwmp 1.6.0**: real-time cheat checks, the in-game page in the launcher's look with mkw-recomp's settings and Friends, Previous Races (last 5, 48 h), no cheating settings online.
 
 The launcher installs this update by itself from 1.4.4. From 1.4.3, accept the update when it offers it. **Nextendo Network support in MKWMP is still experimental.**
