@@ -58,9 +58,13 @@ draft)
   cargo zigbuild --release --manifest-path rust/Cargo.toml -p mkwmp --target x86_64-unknown-linux-musl
   cp rust/target/x86_64-pc-windows-gnu/release/server.exe "$out/server/server.exe"
   cp rust/target/x86_64-unknown-linux-musl/release/server "$out/server/server"
+  # The release's notes: only this version's section, the top of notes.md up to its first "---" (the older
+  # versions' sections below it stay in the file, never in the release).
+  awk '/^---[[:space:]]*$/ { exit } { print }' tools/release/notes.md > "$out/notes.md"
+  grep -q "mkwmp $version" "$out/notes.md" || { echo "tools/release/notes.md: the top section is not mkwmp $version" >&2; exit 1; }
   # A draft is private and creates no tag; publishing tags the commit below.
   gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --draft $pre \
-    --target "$(git rev-parse HEAD)" --title "mkwmp $version" --notes-file tools/release/notes.md
+    --target "$(git rev-parse HEAD)" --title "mkwmp $version" --notes-file "$out/notes.md"
   echo "draft $tag ready, servers in $out/server; Windows runs tools/release/windows.ps1 next (the working file $work)"
   ;;
 publish)

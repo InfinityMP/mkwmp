@@ -5,6 +5,9 @@ Manual, from two machines; nothing is released by CI. The detail is in the heade
 
 1. Set the version: `<Version>` in `launcher/Directory.Build.props` (and `version` in `rust/Cargo.toml` when the
    server changed). Write the notes at the top of `tools/release/notes.md` and the section in `CHANGELOG.md`.
+   The release gets only that top section (up to its first `---`), never the older versions below it. The notes say
+   what this version changes: no line on how old versions update (1.4.3, 1.4.4...) and no "Nextendo is
+   experimental" note.
 2. Mac: `tools/release/release.sh draft` (the servers, the draft).
 3. Windows: `tools/release/windows.ps1 -Zig <zig.exe>` (the launcher, the helper, the game's files; one working file
    uploaded to the draft).
