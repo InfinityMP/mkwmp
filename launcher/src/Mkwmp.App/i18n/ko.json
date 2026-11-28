@@ -667,6 +667,7 @@
   "core.gs.tonemap_missing": "필요한 프로그램은 준비 작업에서 만들어집니다. 추가하려면 게임을 다시 준비하세요(업데이트하면 자동으로 됩니다).",
   "core.gs.locked_env": "환경 변수 {name}에서 설정됨",
   "core.gs.owned_logic_hz": "온라인에서는 60으로 고정됩니다. 레이스의 모든 플레이어가 같은 빈도로 게임을 실행해야 합니다.",
+  "core.online.hacks_refused": "mkw-recomp의 핵({keys})이 켜져 있는 동안에는 온라인 플레이가 꺼집니다. MKWMP가 이를 끄지 못했습니다: {why}",
   "core.gs.owned_fullscreen": "SteamOS에서는 MKWMP가 켜짐으로 고정합니다: 게임이 항상 화면 전체에 표시됩니다",
   "core.gs.folder_gone": "게임 폴더가 없어졌습니다: {folder}",
   "core.gs.read_only": "{file}: 읽기 전용이라 게임 설정이 잠겨 있습니다",

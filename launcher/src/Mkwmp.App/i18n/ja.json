@@ -667,6 +667,7 @@
   "core.gs.tonemap_missing": "必要なプログラムはセットアップで作られます。追加するには、ゲームをもう一度セットアップしてください（アップデートでも行われます）。",
   "core.gs.locked_env": "環境変数 {name} で設定されています",
   "core.gs.owned_logic_hz": "オンライン中は60に固定されます。レースに参加する全員が、同じ頻度でゲームを動かす必要があります。",
+  "core.online.hacks_refused": "mkw-recompのハック（{keys}）がオンの間はオンラインで遊べません。MKWMPはオフにできませんでした：{why}",
   "core.gs.owned_fullscreen": "SteamOSではMKWMPがオンに固定しています：ゲームは常に画面全体に表示されます",
   "core.gs.folder_gone": "ゲームのフォルダーがなくなっています：{folder}",
   "core.gs.read_only": "{file} は読み取り専用です：ゲームの設定はロックされています",

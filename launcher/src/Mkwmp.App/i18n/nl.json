@@ -667,6 +667,7 @@
   "core.gs.tonemap_missing": "De programma's ervan worden door de setup gemaakt. Doorloop de setup van het spel opnieuw (een update doet dat) om ze toe te voegen.",
   "core.gs.locked_env": "Ingesteld door de omgevingsvariabele {name}",
   "core.gs.owned_logic_hz": "Online vergrendeld op 60: elke speler in een race moet het spel op dezelfde frequentie draaien.",
+  "core.online.hacks_refused": "Online spelen staat uit zolang de hacks van mkw-recomp aan staan ({keys}), en MKWMP kon ze niet uitzetten: {why}",
   "core.gs.owned_fullscreen": "Door MKWMP aan gehouden op SteamOS: het spel vult daar altijd het hele scherm",
   "core.gs.folder_gone": "De map van het spel is verdwenen: {folder}",
   "core.gs.read_only": "{file} is alleen-lezen: de instellingen van het spel zijn vergrendeld",

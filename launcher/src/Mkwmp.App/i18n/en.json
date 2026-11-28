@@ -683,6 +683,7 @@
   "core.gs.tonemap_missing": "Its programs are made by the setup. Set the game up again (an update does it) to add them.",
   "core.gs.locked_env": "Set by the environment variable {name}",
   "core.gs.owned_logic_hz": "Locked to 60 while online: every player in a race must run the game at the same rate.",
+  "core.online.hacks_refused": "Online play is off while mkw-recomp's hacks are on ({keys}), and MKWMP could not turn them off: {why}",
   "core.gs.owned_fullscreen": "Kept on by MKWMP on SteamOS: the game always fills the screen there",
   "core.gs.folder_gone": "The game's folder is gone: {folder}",
   "core.gs.read_only": "{file} is read-only: the game's settings are locked",

@@ -667,6 +667,7 @@
   "core.gs.tonemap_missing": "Jego programy powstają podczas przygotowania gry. Przygotuj grę ponownie (robi to aktualizacja), aby je dodać.",
   "core.gs.locked_env": "Ustawione przez zmienną środowiskową {name}",
   "core.gs.owned_logic_hz": "Zablokowane na 60 podczas gry online: każdy gracz w wyścigu musi mieć grę działającą z tą samą częstotliwością.",
+  "core.online.hacks_refused": "Gra online jest wyłączona, dopóki hacki mkw-recomp są włączone ({keys}), a MKWMP nie mógł ich wyłączyć: {why}",
   "core.gs.owned_fullscreen": "MKWMP trzyma to włączone w SteamOS: gra zawsze wypełnia tam cały ekran",
   "core.gs.folder_gone": "Folder gry zniknął: {folder}",
   "core.gs.read_only": "{file} jest tylko do odczytu: ustawienia gry są zablokowane",

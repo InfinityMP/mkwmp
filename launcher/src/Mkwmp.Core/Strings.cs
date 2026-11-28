@@ -436,6 +436,9 @@ public static class Strings
 
 
     public static string GameSettingsOwnedLogicHz => T("core.gs.owned_logic_hz");
+
+    /// <summary>Online refused: mkw-recomp's Hacks settings (<paramref name="keys"/>) are on and could not be turned off (<paramref name="why"/>).</summary>
+    public static string OnlineHacksRefused(string keys, string why) => F("core.online.hacks_refused", ("keys", keys), ("why", why));
     public static string GameSettingsOwnedFullscreen => T("core.gs.owned_fullscreen");
     public static string GameLibsNoTools => T("core.gs.libs_no_tools");
     public static string GameSettingRefusedToggle => T("core.gs.refused_toggle");

@@ -667,6 +667,7 @@
   "core.gs.tonemap_missing": "I suoi programmi vengono creati dalla configurazione. Configura di nuovo il gioco (lo fa un aggiornamento) per aggiungerli.",
   "core.gs.locked_env": "Impostata dalla variabile d'ambiente {name}",
   "core.gs.owned_logic_hz": "Bloccata a 60 quando sei online: in una gara tutti i giocatori devono far girare il gioco alla stessa frequenza.",
+  "core.online.hacks_refused": "Il gioco online è disattivato finché gli hack di mkw-recomp sono attivi ({keys}) e MKWMP non è riuscito a disattivarli: {why}",
   "core.gs.owned_fullscreen": "Tenuta attiva da MKWMP su SteamOS: lì il gioco occupa sempre tutto lo schermo",
   "core.gs.folder_gone": "La cartella del gioco non c'è più: {folder}",
   "core.gs.read_only": "{file} è di sola lettura: le impostazioni del gioco sono bloccate",

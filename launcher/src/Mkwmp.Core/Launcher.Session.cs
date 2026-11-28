@@ -181,6 +181,7 @@ public sealed partial class Launcher
         {
             throw new LauncherException($"{integration.Summary} ({string.Join("; ", integration.Lines)})");
         }
+        EnforceOnlineLocks(target, install); // before a seat: refused here when a hack is on and cannot be taken out
         var address = string.Create(CultureInfo.InvariantCulture, $"127.0.0.1:{(_local.Port != 0 ? _local.Port : s.LocalPort)}");
         // Always the current server's lobby and certificate: a stale file from another server would make the game reject this one.
         void Write(string? ticket, string toLobby) =>
@@ -219,7 +220,7 @@ public sealed partial class Launcher
             {
                 Note("starting the game");
                 GameStarting();
-                game = target.Launch(install, new LaunchOptions(s.LaunchCommand.Length == 0 ? null : s.LaunchCommand, s.DebugMode));
+                game = target.Launch(install, new LaunchOptions(s.LaunchCommand.Length == 0 ? null : s.LaunchCommand, s.DebugMode, Online: true));
             }
             else
             {
@@ -309,6 +310,7 @@ public sealed partial class Launcher
             if (_nextendoSession)
             {
                 EnforceOnlineOwned(target, install); // the game goes online all the same: what online play needs of its settings
+                EnforceOnlineLocks(target, install);
             }
             EnforceOverlayOwned(target, install);
             SyncModSettings(target, install, force: true);
@@ -317,7 +319,7 @@ public sealed partial class Launcher
             {
                 Note("starting the game");
                 GameStarting();
-                game = target.Launch(install, new LaunchOptions(s.LaunchCommand.Length == 0 ? null : s.LaunchCommand, s.DebugMode));
+                game = target.Launch(install, new LaunchOptions(s.LaunchCommand.Length == 0 ? null : s.LaunchCommand, s.DebugMode, Online: _nextendoSession));
             }
             else
             {

@@ -112,6 +112,9 @@ public sealed class MkwRecompTarget : IGameTarget
     public IReadOnlyList<(string Id, string Value, string Why)> OnlineOwnedSettings =>
         [("logic_hz", "60", Strings.GameSettingsOwnedLogicHz)];
 
+    /// <summary>mkw-recomp's hacks out of mkw.ini before an online session (<see cref="RecompSettings.OnlineHacks"/>).</summary>
+    public IReadOnlyList<string> EnforceOnlineLocks(GameInstall install) => RecompSettings.EnforceOnlineHacks(this, install);
+
     /// <summary>mkw-recomp's <c>menu_shortcut</c>, the one that leaves the overlay's buttons alone (<see cref="RecompSettings.MenuShortcutFor"/>).</summary>
     public IReadOnlyList<(string Id, string Value)> OverlayOwnedSettings(Overlay.OverlayShortcut shortcut) =>
         [(RecompSettings.MenuShortcut, RecompSettings.MenuShortcutFor(shortcut))];
@@ -524,6 +527,10 @@ public sealed class MkwRecompTarget : IGameTarget
             // /S: cmd takes off exactly the outer quotes, so the command arrives as the player wrote it.
             : new ProcessStartInfo(Environment.GetEnvironmentVariable("ComSpec") is { Length: > 0 } cmd ? cmd : "cmd.exe", $"/S /C \"{command}\"") { CreateNoWindow = true };
         GameEnvironment(start, install);
+        if (options.Online)
+        {
+            StripOnlineHacks(start.Environment, _note);
+        }
         if (options.Debug)
         {
             start.Environment[DebugTrace] = "1";
@@ -535,6 +542,18 @@ public sealed class MkwRecompTarget : IGameTarget
             return null;
         }
         return Start(start);
+    }
+
+    /// <summary>An <c>MKW_*</c> variable wins over mkw.ini (cfg.c raw_get): online, the hacks go from the game's environment too.</summary>
+    internal static void StripOnlineHacks(IDictionary<string, string?> environment, Action<string> note)
+    {
+        foreach (var name in RecompSettings.OnlineHacks.Select(key => "MKW_" + key))
+        {
+            if (environment.Remove(name))
+            {
+                note($"game environment: {name}=(removed) (online: mkw-recomp's hacks are off)");
+            }
+        }
     }
 
     /// <summary>The mod's opt-in deep trace (native/probe/src/npln.c: every NPLN call, packet dumps), turned on by Debug mode.</summary>

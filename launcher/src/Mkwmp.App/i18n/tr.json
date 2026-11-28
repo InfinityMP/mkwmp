@@ -667,6 +667,7 @@
   "core.gs.tonemap_missing": "Programlarını kurulum üretir. Bunları eklemek için oyunu yeniden kur (bir güncelleme de bunu yapar).",
   "core.gs.locked_env": "{name} ortam değişkeni tarafından ayarlanmış",
   "core.gs.owned_logic_hz": "Çevrimiçiyken 60'a kilitlenir: bir yarıştaki her oyuncu oyunu aynı hızda çalıştırmalıdır.",
+  "core.online.hacks_refused": "mkw-recomp hileleri açıkken ({keys}) çevrimiçi oyun kapalıdır ve MKWMP bunları kapatamadı: {why}",
   "core.gs.owned_fullscreen": "SteamOS'ta MKWMP tarafından açık tutulur: oyun orada her zaman tüm ekranı kaplar",
   "core.gs.folder_gone": "Oyunun klasörü yok: {folder}",
   "core.gs.read_only": "{file} salt okunur: oyunun ayarları kilitli",

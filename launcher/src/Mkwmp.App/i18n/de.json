@@ -667,6 +667,7 @@
   "core.gs.tonemap_missing": "Seine Programme erzeugt die Einrichtung. Richte das Spiel erneut ein (ein Update erledigt das), um sie hinzuzufügen.",
   "core.gs.locked_env": "Durch die Umgebungsvariable {name} festgelegt",
   "core.gs.owned_logic_hz": "Online auf 60 festgelegt: Alle Spieler eines Rennens müssen das Spiel mit derselben Rate ausführen.",
+  "core.online.hacks_refused": "Online-Spiel ist aus, solange die Hacks von mkw-recomp an sind ({keys}), und MKWMP konnte sie nicht ausschalten: {why}",
   "core.gs.owned_fullscreen": "Von MKWMP unter SteamOS eingeschaltet gehalten: Das Spiel füllt dort immer den Bildschirm",
   "core.gs.folder_gone": "Der Ordner des Spiels ist weg: {folder}",
   "core.gs.read_only": "{file} ist schreibgeschützt: Die Einstellungen des Spiels sind gesperrt",

@@ -266,6 +266,19 @@ public sealed partial class Launcher
         }
     }
 
+    /// <summary>
+    /// Before an online session: what no player online may use goes from the game's settings (mkw-recomp's Hacks tab).
+    /// Throws <see cref="LauncherException"/> when one is on and cannot be taken out: PLAY is refused with that reason.
+    /// </summary>
+    private void EnforceOnlineLocks(IGameTarget target, GameInstall install)
+    {
+        var removed = target.EnforceOnlineLocks(install);
+        if (removed.Count > 0)
+        {
+            Note($"game settings: {string.Join(", ", removed)} taken out of mkw.ini for online play (mkw-recomp's hacks are off online)");
+        }
+    }
+
     /// <summary>For <see cref="RefreshGame"/>: the settings follow the game folder's two-second look.</summary>
     private void FollowGameSettings()
     {

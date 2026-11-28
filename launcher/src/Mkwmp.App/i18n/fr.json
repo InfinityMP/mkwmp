@@ -667,6 +667,7 @@
   "core.gs.tonemap_missing": "Ses programmes sont créés par la préparation. Prépare de nouveau le jeu (une mise à jour le fait) pour les ajouter.",
   "core.gs.locked_env": "Défini par la variable d'environnement {name}",
   "core.gs.owned_logic_hz": "Verrouillé à 60 en ligne : tous les joueurs d'une course doivent faire tourner le jeu à la même fréquence.",
+  "core.online.hacks_refused": "Le jeu en ligne est coupé tant que les hacks de mkw-recomp sont activés ({keys}), et MKWMP n'a pas pu les couper : {why}",
   "core.gs.owned_fullscreen": "Maintenu activé par MKWMP sous SteamOS : le jeu y occupe toujours tout l'écran",
   "core.gs.folder_gone": "Le dossier du jeu a disparu : {folder}",
   "core.gs.read_only": "{file} est en lecture seule : les paramètres du jeu sont verrouillés",

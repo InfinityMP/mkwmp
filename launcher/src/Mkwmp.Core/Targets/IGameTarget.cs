@@ -211,6 +211,13 @@ public interface IGameTarget
     IReadOnlyList<(string Id, string Value, string Why)> OnlineOwnedSettings => [];
 
     /// <summary>
+    /// Before an online session: takes out of the game's settings what no player online may use (mkw-recomp: its Hacks
+    /// tab). Returns what it took out, for the log; throws <see cref="LauncherException"/> when one is on and cannot be
+    /// taken out (online is refused).
+    /// </summary>
+    IReadOnlyList<string> EnforceOnlineLocks(GameInstall install) => [];
+
+    /// <summary>
     /// The game's own settings that would fight the overlay for the player's
     /// <paramref name="shortcut"/> (mkw-recomp: its menu's pad shortcut), with the value that does
     /// not. Online or not: the launcher writes them before every start and whenever the shortcut
@@ -407,7 +414,8 @@ public sealed record SessionFile(string Server, string Name, string Launcher, st
 
 /// <param name="CustomCommand">The player's own start command (Settings › Game), or null for the target's.</param>
 /// <param name="Debug">Settings › Support › Debug mode, confirmed at PLAY: the game starts with the mod's deep trace.</param>
-public sealed record LaunchOptions(string? CustomCommand, bool Debug = false);
+/// <param name="Online">The game will go online (an MKWMP server or Nextendo): the target leaves out what online play may not have (mkw-recomp's hacks).</param>
+public sealed record LaunchOptions(string? CustomCommand, bool Debug = false, bool Online = false);
 
 public interface IGameProcess : IDisposable
 {

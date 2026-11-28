@@ -257,6 +257,53 @@ public static partial class RecompSettings
         }
     }
 
+    /// <summary>
+    /// mkw-recomp's Hacks tab (settings_tabs.cpp tab_hacks) and the scripted input, none of which a player online may use
+    /// (the user's rule, 2026-11-28: "lock everything up"): the whole game faster (TURBO; TURBO_SPEED does nothing without
+    /// it), frames frozen and stepped (FREEZE_KEYS), the same random numbers every session, "the same items" (SEED), the
+    /// save unlocked (UNLOCK_ALL), a race started by itself (QUICK_RACE), other courses than the room's (CLASSIC_GP,
+    /// CLASSIC_VS), movies skipped (SKIP_MOVIES), and input played from a file (INPUT_SCRIPT). Each one's default is
+    /// "off", so online they are simply taken out of mkw.ini and out of the game's environment. LOGIC_HZ is locked
+    /// already (MkwRecompTarget.OnlineOwnedSettings); the runtime and the mod hold the rest while the game runs.
+    /// </summary>
+    internal static readonly string[] OnlineHacks =
+        ["TURBO", "TURBO_SPEED", "FREEZE_KEYS", "SEED", "UNLOCK_ALL", "QUICK_RACE", "CLASSIC_GP", "CLASSIC_VS", "SKIP_MOVIES", "INPUT_SCRIPT"];
+
+    /// <summary>
+    /// Before an online start: every <see cref="OnlineHacks"/> line goes from mkw.ini. Returns the keys it took out (for
+    /// the log). Throws <see cref="LauncherException"/> naming them when one is set and the file cannot be changed (the
+    /// game running, a read-only file): online is refused rather than played with a hack on.
+    /// </summary>
+    public static IReadOnlyList<string> EnforceOnlineHacks(IGameTarget target, GameInstall install) => EnforceOnlineHacks(target, install, RealEnv);
+
+    internal static IReadOnlyList<string> EnforceOnlineHacks(IGameTarget target, GameInstall install, Func<string, string?> env)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (PathFor(install, env) is not { } path)
+        {
+            return []; // MKW_GAME_DIR or an unknown runtime: the file is not this one; the mod refuses online if a hack is on
+        }
+        var file = FileValues(path);
+        var set = OnlineHacks.Where(file.ContainsKey).ToList();
+        if (set.Count == 0)
+        {
+            return [];
+        }
+        if (target.IsRunning(install))
+        {
+            throw new LauncherException(Strings.OnlineHacksRefused(string.Join(", ", set), GameIsRunning));
+        }
+        try
+        {
+            Save(path, [.. set.Select(k => new KeyValuePair<string, string?>(k, null))]);
+        }
+        catch (LauncherException e)
+        {
+            throw new LauncherException(Strings.OnlineHacksRefused(string.Join(", ", set), e.Message), e);
+        }
+        return set;
+    }
+
     /// <summary>The edits applied to the file through a temporary one; false when nothing changed. Throws <see cref="LauncherException"/> with why it could not be written.</summary>
     private static bool Save(string path, IReadOnlyList<KeyValuePair<string, string?>> edits)
     {
