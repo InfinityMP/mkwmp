@@ -170,6 +170,22 @@ static void presence_end(void) {
     if (token[0] && base[0]) seatapi_presence_end(base, token);
 }
 
+int friendsvc_presence(char *base, size_t base_cap, char *token, size_t token_cap) {
+    plat_lock_shared(&g_lock);
+    int ok = g_token[0] && g_id.base[0] && snprintf(base, base_cap, "%s", g_id.base) < (int)base_cap &&
+             snprintf(token, token_cap, "%s", g_token) < (int)token_cap;
+    plat_unlock_shared(&g_lock);
+    return ok;
+}
+
+void friendsvc_presence_lapsed(const char *token) {
+    plat_lock(&g_lock);
+    int was = token && token[0] && !strcmp(g_token, token);
+    if (was) g_token[0] = 0;
+    plat_unlock(&g_lock);
+    if (was && g_wake) plat_event_set(g_wake);
+}
+
 // ---- actions (the core's worker)
 static void job_act(void *arg) {
     (void)arg;

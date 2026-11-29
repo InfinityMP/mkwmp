@@ -153,6 +153,13 @@ int ui_open(const char *page_id) {
     return ok;
 }
 
+const MkwUiApi *ui_api(void) {
+    plat_lock_shared(&g_lock);
+    const MkwUiApi *ui = g_ui;
+    plat_unlock_shared(&g_lock);
+    return ui;
+}
+
 void ui_invalidate(void) {
     plat_lock(&g_lock);
     if (g_ui) g_ui->invalidate(g_ui->ctx);

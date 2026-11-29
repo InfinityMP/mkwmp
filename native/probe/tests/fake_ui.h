@@ -66,6 +66,39 @@ void fake_ui_value_text(const char *item_id, const char *text);
 // names, "" for none. 1 when it is registered.
 int fake_ui_activate(uint32_t kind, const char *id, char *page, size_t cap);
 
+// The welcome steps (MkwUiApi.welcome; not part of fake_ui_dump): 1 when step `id` is registered, with its flags
+// (MKW_UI_WELCOME_*) and the page it opens.
+int fake_ui_welcome(const char *id, uint32_t *flags, char *page, size_t cap);
+// A document (MkwUiApi.document_set): its length in bytes (text copied into out), -1 when there is none.
+int fake_ui_document(const char *id, char *out, size_t cap);
+// The table's document_set and the builder's document are there (default) or NULL, as on a runtime without them
+// (takes effect at the next fake_ui_reset). Lines of the builder added with them:
+//   row_text <id> "<label>" "<text>" cap=N flags=N min=N max=N [hint="<hint>"]   (row_text2)
+//   ask <id> "<title>" "<text>" [a|b] normal|primary|danger        document <id>
+void fake_ui_no_documents(int on);
+// The player answered the question `ask_id` of the next build: answer i, or -1 for Cancel / Back.
+void fake_ui_answer(const char *ask_id, int answer);
+
+// The builder's `progress` entry (added within version 1) is there (default) or NULL, as on a runtime without it.
+void fake_ui_no_progress(int on);
+// ---- canvases and textures
+// What one run of a canvas's draw callback put into MkwUiCanvas.triangles (all lists added up).
+typedef struct FakeCanvasResult {
+    int calls, lists;                         // triangles calls, lists in them
+    uint32_t vertices, indices, commands;
+    uint32_t untextured;                      // commands with no texture (the runtime would leave them out)
+    uint32_t max_texture;                     // the highest texture handle a command names
+    uint32_t bad;                             // commands that reach outside their list, indices outside the vertices
+    int has_box;
+    float min_x, min_y, max_x, max_y;         // the vertices' box
+} FakeCanvasResult;
+// Runs the draw callback of the canvas `id` of the last build, in a box of width x height pixels and dt seconds since
+// its last frame. 1 when there is such a canvas.
+int fake_ui_canvas(const char *id, float width, float height, float dt, FakeCanvasResult *out);
+// texture_create, texture_update and texture_destroy calls that did something (since the process started; created is
+// since fake_ui_reset).
+void fake_ui_texture_calls(int *created, int *updated, int *destroyed);
+
 // ---- the host's side
 // The host is done with the plugin's UI: its on_close callback, then every registration goes (as ui_ext.c's
 // owner_close). 1 when a callback ran. The owner can be used again afterwards (mkw_ui_init again).

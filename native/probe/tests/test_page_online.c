@@ -86,10 +86,9 @@ int main(int argc, char **argv) {
     build();
     assert(!strstr(g_text, "on.hacks"));
     // the entries that come with later packages
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/lobby", 1, g_text, sizeof g_text) == 3);
-    EXPECT_TEXT(g_text, "section \"Current Lobby\"\ntext normal \"The players in your room, while you are in one.\"\n"
-                        "text dim \"Not here yet: it comes with a later version of the mod.\"\n");
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/races", 1, g_text, sizeof g_text) == 3 && strstr(g_text, "section \"Previous Races\"\n"));
+    // (Current Lobby and Previous Races are M6's now: tests/test_lobby.c; here only that they are the page's entries)
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/lobby", 1, g_text, sizeof g_text) >= 2 && strstr(g_text, "section \"Current Lobby\"\n"));
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/races", 1, g_text, sizeof g_text) >= 2 && strstr(g_text, "section \"Previous Races\"\n"));
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/voice", 1, g_text, sizeof g_text) == 3 && strstr(g_text, "section \"Voice\"\n"));
     assert(fake_ui_close() == 1);
 

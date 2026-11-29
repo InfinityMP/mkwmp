@@ -49,8 +49,10 @@ static const char kRegistered[] =
     "nav options/notifications \"Notifications\" icon=bell order=50\n"
     "nav options/nextendo \"Nextendo\" icon=star order=60\n"
     "nav options/about \"About\" icon=info order=70\n"
+    "nav options/updates \"Updates\" icon=download order=80\n"
     "page hidden-servers content \"Hidden servers\"\n"
     "page blocked content \"Blocked Players\"\n"
+    "page privacy content \"Privacy Policy\"\n"
     "page online sidebar \"Online\"\n"
     "nav online/status \"Status\" icon=signal order=10\n"
     "nav online/friends \"Friends\" icon=friends order=20\n"
@@ -58,12 +60,16 @@ static const char kRegistered[] =
     "nav online/races \"Previous Races\" icon=flag order=40\n"
     "nav online/voice \"Voice\" icon=mic order=50\n"
     "page friends content \"Friends\"\n"
+    "page player content \"Player\"\n"
+    "page race content \"Race\"\n"
+    "page report content \"Report Abuse\"\n"
+    "page welcome content \"Welcome to MKWMP\"\n"
+    "page camera-test content \"Camera test\"\n"
     "tab online \"Online\" icon=globe page=online order=0\n"
+    "home online-setup card \"Set up online play\" \"Pick a network, register or sign in. Offline play works without it.\" icon=globe page=welcome order=-10 tone=warn\n"
     "home friends dock \"Friends\" icon=friends page=friends order=0\n"
     "home friends-online sidebar \"Friends\" \"0 online\" icon=friends page=friends order=0 tone=dim\n";
-enum { N_REGISTERED = 20 };
-
-#define COMING "text dim \"Not here yet: it comes with a later version of the mod. Until then the MKWMP launcher sets this up.\"\n"
+enum { N_REGISTERED = 28 };
 
 // Waits (at most 5 s) until the core's state says so.
 static int wait_state(int (*done)(const OnlineSnapshot *s)) {
@@ -209,13 +215,6 @@ static void test_core(void) {
 }
 
 // ---- the UI on the fake extension
-static void expect_coming(const char *entry, const char *section, const char *text) {
-    char want[1024];
-    snprintf(want, sizeof want, "section \"%s\"\ntext normal \"%s\"\n" COMING, section, text);
-    assert(fake_ui_build(strchr(entry, '/') ? MKW_UI_NAV_ITEM : MKW_UI_PAGE, entry, 1, g_text, sizeof g_text) == 3);
-    EXPECT_TEXT(g_text, want);
-}
-
 static void test_ui(uint32_t host) {
     const char *where = host == MKW_UI_HOST_GAME ? "Running in the game." : "Running in the start screen.";
     char want[1024], page[64];
@@ -237,8 +236,16 @@ static void test_ui(uint32_t host) {
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/profile", 1, g_text, sizeof g_text) >= 2 &&
            !strncmp(g_text, "section \"Profile\"\n", 18));
     // options/servers is M2's (tests/test_servers.c builds it, against a fake beholder: never the real one here)
-    expect_coming("options/privacy", "Privacy", "The privacy policy of the server you play on, and your consent to it.");
-    expect_coming("options/voice", "Voice & Camera", "Microphone, output, volumes, the camera, and the players you muted.");
+    // options/privacy and the pages welcome and privacy are M3's (tests/test_welcome.c): here only that they build
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/privacy", 1, g_text, sizeof g_text) >= 2 && !strncmp(g_text, "section \"Privacy Policy\"\n", 25));
+    assert(fake_ui_build(MKW_UI_PAGE, "privacy", 1, g_text, sizeof g_text) >= 2 && !strncmp(g_text, "section \"Privacy Policy\"\n", 25));
+    assert(fake_ui_build(MKW_UI_PAGE, "welcome", 1, g_text, sizeof g_text) >= 2 && !strncmp(g_text, "section \"Welcome to MKWMP\"\n", 27));
+    assert(fake_ui_activate(MKW_UI_HOME_ITEM, "online-setup", page, sizeof page) && !strcmp(page, "welcome"));
+    // options/voice and the camera test are M7's (tests/test_voice_page.c): here only that they build
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/voice", 1, g_text, sizeof g_text) >= 1 &&
+           !strncmp(g_text, "section \"Voice\"\n", 16));
+    assert(fake_ui_build(MKW_UI_PAGE, "camera-test", 1, g_text, sizeof g_text) >= 1 &&
+           !strncmp(g_text, "section \"Camera test\"\n", 22));
     // options/notifications, the page friends and the page online's entries are M4's and M5's (tests/test_friendsvc.c,
     // tests/test_page_online.c): here only that they build
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/notifications", 1, g_text, sizeof g_text) >= 1 &&
@@ -251,7 +258,11 @@ static void test_ui(uint32_t host) {
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/status", 1, g_text, sizeof g_text) >= 1 && !strncmp(g_text, "section \"Status\"\n", 17));
     assert(fake_ui_build(MKW_UI_PAGE, "friends", 1, g_text, sizeof g_text) >= 1 && !strncmp(g_text, "section \"Friends\"\n", 18));
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/friends", 1, g_text, sizeof g_text) >= 1 && !strncmp(g_text, "section \"Friends\"\n", 18));
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/lobby", 1, g_text, sizeof g_text) == 3 && !strncmp(g_text, "section \"Current Lobby\"\n", 24));
+    // online/lobby, online/races and the pages player, race and report are M6's (tests/test_lobby.c): here only that they build
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/lobby", 1, g_text, sizeof g_text) >= 2 && !strncmp(g_text, "section \"Current Lobby\"\n", 24));
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/races", 1, g_text, sizeof g_text) >= 2 && !strncmp(g_text, "section \"Previous Races\"\n", 25));
+    assert(fake_ui_build(MKW_UI_PAGE, "player", 1, g_text, sizeof g_text) >= 1 && fake_ui_build(MKW_UI_PAGE, "race", 1, g_text, sizeof g_text) >= 1 &&
+           fake_ui_build(MKW_UI_PAGE, "report", 1, g_text, sizeof g_text) >= 1 && !strncmp(g_text, "section \"Report Abuse\"\n", 23));
     // the dock item opens the page (the runtime does the opening: the fake says which)
     assert(fake_ui_activate(MKW_UI_HOME_ITEM, "friends", page, sizeof page) && !strcmp(page, "friends"));
 
@@ -305,7 +316,7 @@ static void test_ui(uint32_t host) {
     // on_close: the worker is gone and so is every registration, taken away by the mod itself before it returns
     int logs = fake_ui_log_count();
     assert(fake_ui_close() == 1);
-    assert(fake_ui_log_count() > logs && /* the friends service may have logged meanwhile */ strstr(fake_ui_last_log(), "20 registration(s) removed"));
+    assert(fake_ui_log_count() > logs && /* the friends service may have logged meanwhile */ strstr(fake_ui_last_log(), "28 registration(s) removed"));
     assert(fake_ui_count(MKW_UI_ANY) == 0 && !mkwmp_ui_running() && !online_core_running() && online_core_threads() == 0);
     assert(!ui_toast(MKW_UI_TONE_INFO, NULL, "late", NULL) && !ui_page((MkwUiPage){.layout = 2, .id = "late"}));
     assert(fake_ui_close() == 0);   // the runtime forgot the callback: nothing is called twice
@@ -313,7 +324,13 @@ static void test_ui(uint32_t host) {
 
     // the player turns the mod on again (the start screen calls mkw_ui_init again): everything is back
     assert(mkwmp_ui_start(ui, "1.7.0-test") && fake_ui_dump(g_text, sizeof g_text) == N_REGISTERED);
-    EXPECT_TEXT(g_text, kRegistered);
+    {   // the settings above (server, name, PIN, consent) are an online setup: the welcome's card is hidden now (M3)
+        char hidden[sizeof kRegistered + 16];
+        const char *card_end = strstr(kRegistered, "tone=warn\n");
+        assert(card_end);
+        snprintf(hidden, sizeof hidden, "%.*stone=warn flags=4\n%s", (int)(card_end - kRegistered), kRegistered, card_end + 10);
+        EXPECT_TEXT(g_text, hidden);
+    }
     assert(online_core_threads() == 1);
 
     // a callback faulted: the runtime took the registrations away and tells the mod, which stops its core
@@ -367,7 +384,7 @@ static void test_library(const char *path, const char *mod_dir) {
     assert(strstr(g_text, "row_action about.account \"Account in this profile\" \"Luz\"\n"));
     // Play or Quit: on_close leaves nothing; the mod enabled again: mkw_ui_init again
     assert(fake_ui_close() == 1 && fake_ui_count(MKW_UI_ANY) == 0);
-    assert(strstr(fake_ui_last_log(), "20 registration(s) removed"));
+    assert(strstr(fake_ui_last_log(), "28 registration(s) removed"));
     assert(init(fake_ui_api(), MKW_UI_VERSION, &message) == 0 && fake_ui_count(MKW_UI_ANY) == N_REGISTERED);
     assert(fake_ui_close() == 1 && fake_ui_count(MKW_UI_ANY) == 0);
     printf("library: mkw_ui_init without a plugin API registers %d, on_close removes them, twice\n", N_REGISTERED);

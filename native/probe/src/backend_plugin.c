@@ -53,6 +53,7 @@
 #include "nnssl.h"
 #include "online/friendsvc.h"    // native mode: the friends list the game's own friend list reads
 #include "online/nx_friends.h"   // native mode on the other network: the mod's own account (brings nextendo_auth.h)
+#include "online/update.h"       // native mode: a required update holds online play; the updater's quit
 #include "overlay.h"
 #include "plat.h"
 #include "probe.h"
@@ -62,6 +63,7 @@
 #include "seat.h"
 #include "seatd.h"
 #include "swkbdhook.h"
+#include "ui/page_lobby.h"       // native mode: the lobby and the cheat flags kept by the mod (brings achook.h, rosterhook.h)
 #include "ui/page_online.h"
 #include "ui/ui.h"
 #include "voice.h"
@@ -421,7 +423,13 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
         // menu_redirect). The seat and the friends list are the mod's pages' to show.
         mkwmp_log("overlay: off in native mode: the runtime's overlay shows the mod's Online tab and its toasts");
         seatd_on_seat(mkwmp_online_seat);
+        seatd_on_join(update_online_gate);   // a required update holds online play only (online/update.h, decision D6)
+        if (api->size >= offsetof(MkwPluginApi, quit) + sizeof api->quit && api->quit)
+            update_set_quit(api->quit);   // "Update and restart": the game ends itself, then the updater swaps
         if (!mkwmp_config_nextendo()) friends_set_source(friendsvc_local_request);   // the service's list, not a second sign-in
+        // the lobby's members and the cheat checks' flags stay in the process: Current Lobby, Previous Races (ui/page_lobby.h)
+        roster_set_sink(mkwmp_lobby_roster);
+        ac_set_sink(mkwmp_lobby_flag);
     } else {
         seatd_watch_friends();   // direct mode: seatd's own watcher (nothing unless seatd was started)
         // Guide / Select+Start / Select held bring the launcher over the game (overlay.h); the launcher's toasts and, on

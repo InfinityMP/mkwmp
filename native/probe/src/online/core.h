@@ -84,6 +84,12 @@ void online_core_snapshot(OnlineSnapshot *out);
 typedef void (*OnlineEdit)(OnlineSnapshot *s, void *arg);
 void online_core_edit(OnlineEdit edit, void *arg);
 
+// Something that follows the state (the welcome's home card, ui/page_welcome.c): fn() runs after every
+// online_core_edit, on the thread that edited (the worker, a service's thread), with no lock of the core held. It must
+// be cheap and must not call online_core_edit. Kept for the process's life; the same fn twice is one. 1 kept, 0 when 4
+// are there already.
+int online_core_on_change(void (*fn)(void));
+
 // Runs job(arg) on the worker, after the jobs queued before it. 1 queued; 0 when the core is not running or 32 wait.
 // A job dropped by a stop is never called: arg must not be something only the job frees.
 typedef void (*OnlineJob)(void *arg);

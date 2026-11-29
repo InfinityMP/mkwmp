@@ -5,13 +5,14 @@
 
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 enum {
     ID_MAX = 64, TITLE_MAX = 128, TEXT_MAX = 256,   // the registry's, with the NUL
     MAX_REGS = 96, MAX_SETTINGS = 48, MAX_EVENTS = 32,
     LIMIT_PAGES = 16, LIMIT_NAVS = 48, LIMIT_TABS = 4, LIMIT_HOME = 8, LIMIT_TOASTS = 4,
-    EV_ACTIVATE = 1, EV_VALUE = 2,
+    EV_ACTIVATE = 1, EV_VALUE = 2, EV_ANSWER = 3,
 };
 
 typedef struct Reg {
@@ -48,6 +49,8 @@ static struct {
     uint32_t invalidations;
     char last_log[1024], opened[ID_MAX];
 } F;
+
+static struct { char id[ID_MAX]; char *text; size_t len; } g_docs[4];   // MkwUiApi.document_set's texts
 
 static const char *const kTones[] = {"normal", "dim", "info", "ok", "warn", "error"};
 static const char *tone_name(uint32_t tone) { return tone < sizeof kTones / sizeof kTones[0] ? kTones[tone] : "?"; }
@@ -91,7 +94,7 @@ static Reg *find(uint32_t kind, const char *id, const char *parent) {
 
 static int count(uint32_t kind) {
     int n = 0;
-    for (int i = 0; i < F.nregs; i++) n += kind == MKW_UI_ANY || F.regs[i].kind == kind;
+    for (int i = 0; i < F.nregs; i++) n += kind == MKW_UI_ANY ? F.regs[i].kind != MKW_UI_WELCOME : F.regs[i].kind == kind;   // a welcome step is not counted with the rest
     return n;
 }
 
@@ -207,6 +210,9 @@ static int api_remove(void *ctx, uint32_t kind, const char *id) {
     (void)ctx;
     if (!id) return 0;
     plat_lock(&g_lock);
+    if (kind == MKW_UI_ANY || kind == MKW_UI_DOCUMENT)
+        for (int i = 0; i < 4; i++)
+            if (g_docs[i].text && !strcmp(g_docs[i].id, id)) free(g_docs[i].text), g_docs[i].text = NULL, g_docs[i].id[0] = 0, n++;
     for (int i = F.nregs - 1; i >= 0; i--) {
         Reg *r = &F.regs[i];
         char full[ID_MAX * 2 + 2];
@@ -219,6 +225,78 @@ static int api_remove(void *ctx, uint32_t kind, const char *id) {
     plat_unlock(&g_lock);
     return n;
 }
+
+// ---- the welcome steps (at most 2) and the documents (at most 4, 256 KiB each); a step is not in fake_ui_dump
+static int api_welcome(void *ctx, const MkwUiWelcome *src) {
+    MkwUiWelcome w;
+    (void)ctx;
+    if (!take(&w, sizeof w, src, offsetof(MkwUiWelcome, order) + sizeof w.order) || !w.page || !id_ok(w.page)) return refuse();
+    Reg r = {.kind = MKW_UI_WELCOME, .flags = w.flags, .order = w.order};
+    copy(r.id, sizeof r.id, id_ok(w.id) ? w.id : "");
+    copy(r.page, sizeof r.page, w.page);
+    return set(&r, 2);
+}
+
+static void docs_free(void) {
+    for (int i = 0; i < 4; i++) free(g_docs[i].text), g_docs[i].text = NULL, g_docs[i].id[0] = 0;
+}
+static int api_document_set(void *ctx, const char *id, const char *utf8, size_t len) {
+    (void)ctx;
+    if (!id_ok(id)) return refuse();
+    int ok = 0;
+    plat_lock(&g_lock);
+    int at = -1, free_at = -1;
+    for (int i = 0; i < 4; i++) {
+        if (!strcmp(g_docs[i].id, id)) at = i;
+        if (!g_docs[i].id[0] && free_at < 0) free_at = i;
+    }
+    if (!utf8) {
+        if (at >= 0) free(g_docs[at].text), g_docs[at].text = NULL, g_docs[at].id[0] = 0;
+        ok = 1;
+    } else if (!F.faulted && (at >= 0 || free_at >= 0)) {
+        if (at < 0) at = free_at;
+        if (len > 256 * 1024) len = 256 * 1024;
+        char *copy_of = malloc(len + 1);
+        if (copy_of) {
+            memcpy(copy_of, utf8, len), copy_of[len] = 0;
+            free(g_docs[at].text);
+            g_docs[at].text = copy_of, g_docs[at].len = len;
+            copy(g_docs[at].id, sizeof g_docs[at].id, id);
+            ok = 1;
+        }
+    }
+    if (!ok) F.refusals++;
+    plat_unlock(&g_lock);
+    return ok;
+}
+
+int fake_ui_document(const char *id, char *out, size_t cap) {
+    int n = -1;
+    plat_lock_shared(&g_lock);
+    for (int i = 0; i < 4; i++)
+        if (g_docs[i].text && !strcmp(g_docs[i].id, id)) {
+            n = (int)g_docs[i].len;
+            if (cap) snprintf(out, cap, "%s", g_docs[i].text);
+        }
+    plat_unlock_shared(&g_lock);
+    return n;
+}
+
+int fake_ui_welcome(const char *id, uint32_t *flags, char *page, size_t cap) {
+    int found = 0;
+    plat_lock_shared(&g_lock);
+    Reg *r = find(MKW_UI_WELCOME, id, "");
+    if (r) {
+        found = 1;
+        if (flags) *flags = r->flags;
+        if (page && cap) copy(page, cap, r->page);
+    }
+    plat_unlock_shared(&g_lock);
+    return found;
+}
+
+static int g_no_documents;
+void fake_ui_no_documents(int on) { g_no_documents = on; }
 
 static void api_invalidate(void *ctx) {
     (void)ctx;
@@ -284,11 +362,16 @@ static uint32_t api_texture_create(void *ctx, int w, int h, const uint8_t *rgba,
     (void)ctx, (void)flags;
     return rgba && w > 0 && h > 0 && row_bytes >= w * 4 ? (uint32_t)plat_inc(&F.textures) : 0;
 }
+static int g_tex_updates, g_tex_destroys;   // since the process started (fake_ui_texture_calls)
 static int api_texture_update(void *ctx, uint32_t texture, const uint8_t *rgba, int row_bytes) {
     (void)ctx, (void)row_bytes;
+    if (texture && rgba) plat_inc(&g_tex_updates);
     return texture && rgba;
 }
-static void api_texture_destroy(void *ctx, uint32_t texture) { (void)ctx, (void)texture; }
+static void api_texture_destroy(void *ctx, uint32_t texture) {
+    (void)ctx;
+    if (texture) plat_inc(&g_tex_destroys);
+}
 
 static void api_on_fault(void *ctx, void (*cb)(void *user), void *user) {
     (void)ctx;
@@ -306,6 +389,7 @@ static void api_on_close(void *ctx, void (*cb)(void *user), void *user) {
 
 void fake_ui_reset(uint32_t host, const char *mod_dir) {
     plat_lock(&g_lock);
+    docs_free();
     memset(&F, 0, sizeof F);
     copy(F.mod_dir, sizeof F.mod_dir, mod_dir);
     F.api = (MkwUiApi){
@@ -315,7 +399,7 @@ void fake_ui_reset(uint32_t host, const char *mod_dir) {
         .nav_item = api_nav_item, .tab = api_tab, .home_item = api_home_item, .toast = api_toast, .remove = api_remove,
         .invalidate = api_invalidate, .open = api_open, .texture_create = api_texture_create,
         .texture_update = api_texture_update, .texture_destroy = api_texture_destroy, .on_fault = api_on_fault,
-        .on_close = api_on_close};
+        .on_close = api_on_close, .welcome = api_welcome, .document_set = g_no_documents ? NULL : api_document_set};
     plat_unlock(&g_lock);
 }
 
@@ -419,7 +503,7 @@ int fake_ui_dump(char *out, size_t cap) {
     put_sorted(&t, MKW_UI_TAB, NULL);
     put_sorted(&t, MKW_UI_HOME_ITEM, NULL);
     put_sorted(&t, MKW_UI_TOAST, NULL);
-    int n = F.nregs;
+    int n = count(MKW_UI_ANY);
     plat_unlock_shared(&g_lock);
     return n;
 }
@@ -595,13 +679,103 @@ static void b_list_end(const MkwUiBuilder *b) {
     put(&pass_of(b)->t, "list_end\n");
 }
 
+// The canvases of the last build (the test's thread): fake_ui_canvas runs the draw callback of one.
+static struct { char id[ID_MAX]; MkwUiDrawFn draw; void *user; } g_canvas[8];
+static int g_ncanvas;
+
 static void b_canvas(const MkwUiBuilder *b, const char *id, float width, float height, MkwUiDrawFn draw, void *user) {
-    (void)draw, (void)user;
+    if (g_ncanvas < 8) {
+        copy(g_canvas[g_ncanvas].id, sizeof g_canvas[0].id, id);
+        g_canvas[g_ncanvas].draw = draw, g_canvas[g_ncanvas].user = user;
+        g_ncanvas++;
+    }
     pass_of(b)->n++;
     put(&pass_of(b)->t, "canvas %s %gx%g\n", s(id), (double)width, (double)height);
 }
 
+// What a canvas drew: the runtime's rules for a list (a command outside its list or an index outside the vertices is
+// left out; here it is counted as bad).
+static FakeCanvasResult *g_result;
+static void canvas_triangles(const MkwUiCanvas *c, const MkwDrawList *lists, int n) {
+    FakeCanvasResult *r = g_result;
+    (void)c;
+    r->calls++;
+    for (int i = 0; i < n; i++) {
+        const MkwDrawList *l = &lists[i];
+        r->lists++, r->vertices += l->n_vtx, r->indices += l->n_idx, r->commands += l->n_cmd;
+        for (uint32_t v = 0; v < l->n_vtx; v++) {
+            if (!r->has_box || l->vtx[v].x < r->min_x) r->min_x = l->vtx[v].x;
+            if (!r->has_box || l->vtx[v].y < r->min_y) r->min_y = l->vtx[v].y;
+            if (!r->has_box || l->vtx[v].x > r->max_x) r->max_x = l->vtx[v].x;
+            if (!r->has_box || l->vtx[v].y > r->max_y) r->max_y = l->vtx[v].y;
+            r->has_box = 1;
+        }
+        for (uint32_t k = 0; k < l->n_cmd; k++) {
+            const MkwDrawCmd *cmd = &l->cmd[k];
+            if (!cmd->texture) r->untextured++;
+            else if (cmd->texture > r->max_texture) r->max_texture = cmd->texture;
+            if (cmd->idx_count % 3 || cmd->idx_offset + cmd->idx_count > l->n_idx) { r->bad++; continue; }
+            for (uint32_t x = 0; x < cmd->idx_count; x++)
+                if (cmd->vtx_offset + l->idx[cmd->idx_offset + x] >= l->n_vtx) r->bad++;
+        }
+    }
+}
+
+int fake_ui_canvas(const char *id, float width, float height, float dt, FakeCanvasResult *out) {
+    memset(out, 0, sizeof *out);
+    for (int i = 0; i < g_ncanvas; i++) {
+        if (strcmp(g_canvas[i].id, id)) continue;
+        MkwUiCanvas c = {.size = sizeof c, .width = width, .height = height, .scale = 1, .dt = dt, .triangles = canvas_triangles};
+        g_result = out;
+        g_canvas[i].draw(&c, g_canvas[i].user);
+        g_result = NULL;
+        return 1;
+    }
+    return 0;
+}
+
+void fake_ui_texture_calls(int *created, int *updated, int *destroyed) {
+    if (created) *created = (int)F.textures;
+    if (updated) *updated = g_tex_updates;
+    if (destroyed) *destroyed = g_tex_destroys;
+}
+
+static int g_no_progress;
+void fake_ui_no_progress(int on) { g_no_progress = on; }
+static void b_progress(const MkwUiBuilder *b, const char *label, float fraction, const char *text, uint32_t tone) {
+    pass_of(b)->n++;
+    put(&pass_of(b)->t, "progress \"%s\" %.2f \"%s\" %s\n", s(label), (double)fraction, s(text), tone_name(tone));
+}
+
 static int b_was_activated(const MkwUiBuilder *b, const char *id) { return event_of(b, id, EV_ACTIVATE) != NULL; }
+
+static int b_row_text2(const MkwUiBuilder *b, const char *id, const char *label, const char *hint, char *buf, int cap,
+                       const MkwUiTextRule *rule) {
+    const Event *e = event_of(b, id, EV_VALUE);
+    if (e && cap > 0) snprintf(buf, (size_t)(cap < 256 ? cap : 256), "%s", e->text);
+    pass_of(b)->n++;
+    put(&pass_of(b)->t, "row_text %s \"%s\" \"%s\" cap=%d flags=%u", s(id), s(label), buf, cap, rule ? (unsigned)rule->flags : 0u);
+    if (rule) put(&pass_of(b)->t, " min=%d max=%d", (int)rule->min_chars, (int)rule->max_chars);
+    if (hint && *hint) put(&pass_of(b)->t, " hint=\"%s\"", hint);
+    put(&pass_of(b)->t, "\n");
+    return e != NULL;
+}
+
+static int b_ask(const MkwUiBuilder *b, const char *id, const char *title, const char *text, const char *const *answers,
+                 int n, uint32_t style) {
+    static const char *const styles[] = {"normal", "primary", "danger"};
+    const Event *e = event_of(b, id, EV_ANSWER);
+    pass_of(b)->n++;
+    put(&pass_of(b)->t, "ask %s \"%s\" \"%s\"", s(id), s(title), s(text));
+    put_names(&pass_of(b)->t, answers, n);
+    put(&pass_of(b)->t, " %s\n", style < 3 ? styles[style] : "?");
+    return e ? (e->ivalue < 0 ? -1 : 1 + e->ivalue) : 0;
+}
+
+static void b_document(const MkwUiBuilder *b, const char *doc_id) {
+    pass_of(b)->n++;
+    put(&pass_of(b)->t, "document %s\n", s(doc_id));
+}
 
 int fake_ui_build(uint32_t kind, const char *id, int opened, char *out, size_t cap) {
     static Pass p;   // the test's thread only
@@ -616,6 +790,7 @@ int fake_ui_build(uint32_t kind, const char *id, int opened, char *out, size_t c
     F.nevents = 0;
     uint32_t host = F.api.host;
     plat_unlock(&g_lock);
+    g_ncanvas = 0;
     if (!build) return -1;
     p.t = (Text){out, cap, 0};
     p.b = (MkwUiBuilder){
@@ -624,7 +799,8 @@ int fake_ui_build(uint32_t kind, const char *id, int opened, char *out, size_t c
         .image = b_image, .disabled = b_disabled, .row_toggle = b_row_toggle, .row_choice = b_row_choice,
         .row_range = b_row_range, .row_text = b_row_text, .row_action = b_row_action, .button = b_button,
         .card = b_card, .list_begin = b_list_begin, .list_item = b_list_item, .list_end = b_list_end,
-        .canvas = b_canvas, .was_activated = b_was_activated};
+        .canvas = b_canvas, .was_activated = b_was_activated, .progress = g_no_progress ? NULL : b_progress,
+        .row_text2 = b_row_text2, .ask = b_ask, .document = g_no_documents ? NULL : b_document};
     build(&p.b, user);
     return p.n;
 }
@@ -645,6 +821,7 @@ void fake_ui_press_action(const char *item_id, int action) { event(item_id, EV_A
 void fake_ui_value_int(const char *item_id, int value) { event(item_id, EV_VALUE, value, 0, NULL); }
 void fake_ui_value_num(const char *item_id, double value) { event(item_id, EV_VALUE, 0, value, NULL); }
 void fake_ui_value_text(const char *item_id, const char *text) { event(item_id, EV_VALUE, 0, 0, text); }
+void fake_ui_answer(const char *ask_id, int answer) { event(ask_id, EV_ANSWER, answer, 0, NULL); }
 
 int fake_ui_activate(uint32_t kind, const char *id, char *page, size_t cap) {
     plat_lock_shared(&g_lock);
@@ -668,6 +845,7 @@ static int end(int fault) {
     if (cb) cb(user);
     plat_lock(&g_lock);
     F.nregs = 0, F.nevents = 0;   // "registrations are gone when it returns"
+    docs_free();
     plat_unlock(&g_lock);
     return cb != NULL;
 }

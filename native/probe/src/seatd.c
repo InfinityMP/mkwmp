@@ -43,8 +43,8 @@ static const char *nt(int id) { return C.lang_pt ? N_PT[id] : N_EN[id]; }
 
 // ---- mutes, kept in the mod's settings as "id:name,..." (lock held)
 static void mutes_load(void) {
+    if (!C.setting_get) return;   // no settings: the list kept in memory is all there is
     g_nmutes = 0;
-    if (!C.setting_get) return;
     for (int k = 1; k <= MUTE_KEYS; k++) {
         char key[16], list[1100];
         snprintf(key, sizeof key, "mutes.%d", k);
@@ -245,6 +245,14 @@ void seatd_on_seat(void (*sink)(const SeatdSeat *seat)) {
     plat_unlock(&g_lock);
 }
 
+static int (*g_join_gate)(const char *server, char *why, size_t cap);
+
+void seatd_on_join(int (*gate)(const char *server, char *why, size_t cap)) {
+    plat_lock(&g_lock);
+    g_join_gate = gate;
+    plat_unlock(&g_lock);
+}
+
 // The players of a view's "room" object ({"lobby":..,"ussid":3,"ussids":[3,5,12],..}): how many ids it lists.
 static int room_players(const char *room) {
     const char *p = room ? strstr(room, "\"ussids\"") : NULL;
@@ -335,6 +343,15 @@ static int seat(char *buf, size_t cap, const char **body) {
         mkwmp_event("seat: session gone (server restarted or timed out): joining again");
         g_sid[0] = g_skey[0] = 0;
     }
+    if (g_join_gate) {   // a required update: online play waits for it, offline play is never touched (decision D6)
+        SeatApiResult gate;
+        memset(&gate, 0, sizeof gate);
+        if (g_join_gate(C.server, gate.message, sizeof gate.message)) {
+            gate.status = 409;
+            snprintf(gate.code, sizeof gate.code, "UPDATE_REQUIRED");
+            return refused(&gate, buf, cap, body);
+        }
+    }
     r = seatapi_join(C.server, C.name, C.pin, &v);
     if (restored(&r)) r = seatapi_join(C.server, C.name, C.pin, &v);
     if (r.status == 201 || r.status == 200) {
@@ -397,6 +414,7 @@ static int gain(const char *key) {
 
 static int voice_get(char *buf, size_t cap, const char **body) {
     char on[8], input[512], output[512];
+    mutes_load();   // the settings are the list's truth: Options > Voice & Camera (ui/page_voice.c) edits them live
     setting("voice", C.voice ? "1" : "0", on, sizeof on);
     setting("voice_input", "", input, sizeof input);
     setting("voice_output", "", output, sizeof output);

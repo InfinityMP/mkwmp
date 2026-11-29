@@ -33,6 +33,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -99,6 +100,17 @@ struct VideoOut {
     int64_t said = 0;
 };
 VideoOut g_video_out;
+
+// The device tests (mkwmp_voice.h, MKWMP_VOICE_TEST_API): the audio engine run for the settings page with no relay. While one
+// runs the network thread leaves the engine alone (step 5 of NetLoop). `lock` guards the engine's start and stop for both.
+struct TestState {
+    std::mutex lock;
+    bool active = false;
+    std::atomic<bool> failed{false};
+};
+TestState g_test;
+std::atomic<bool> g_test_active{false}; // g_test.active, readable without the lock
+constexpr uint8_t kTestSeat = 23;       // a seat of the engine no relay state names while a test runs
 
 std::atomic<bool> g_thread_started{false};
 std::atomic<SOCKET> g_socket{INVALID_SOCKET};
@@ -409,7 +421,9 @@ void NetLoop() {
             if (g.room_mode && g.relay == wire::kVersionRooms && !g.state.room_id) subscribed = false;
         }
 
-        // 5. the engine: settings, start/stop, gates
+        // 5. the engine: settings, start/stop, gates (not while a device test holds it: mkwmp_voice_test_*)
+        std::lock_guard engine_lock(g_test.lock);
+        if (g_test.active) { applied_once = false; continue; }
         if (!applied_once || want.input != applied.input || want.output != applied.output) audio::SetDevices(want.input, want.output);
         audio::SetMicGain(audio::VolumeGain(audio::ValidVolume(want.input_gain)));
         audio::SetVolume(audio::VolumeGain(audio::ValidVolume(want.output_gain)));
@@ -685,6 +699,118 @@ MKWMP_VOICE_API int mkwmp_voice_room_state(mkwmp_voice_room *out) {
                                      static_cast<uint8_t>((m.flags & wire::kMemberBound) != 0)};
     }
     return 1;
+}
+
+} // extern "C"
+
+// ---- device tests
+
+namespace {
+std::atomic<bool> g_test_hear{false};
+std::atomic<int64_t> g_test_poll{0}; // when the page last asked for the level or the status
+
+void TestEnd();
+
+// A test needs its page: nobody asked for the level or the status for 3 s (the page was left, the player closed the
+// menu) and the microphone and output are let go. One thread for the process, started with the first test.
+void TestWatch() {
+    for (;;) {
+        SleepMs(250);
+        if (!g_test_active.load() || NowMs() - g_test_poll.load() <= 3000) continue;
+        std::lock_guard lock(g_test.lock);
+        if (g_test.active && NowMs() - g_test_poll.load() > 3000) {
+            Logf("voice: device test ended: nobody asked for its level for 3 s");
+            TestEnd();
+        }
+    }
+}
+std::atomic<bool> g_watch_started{false};
+
+// The engine's send hook while a test runs: with "hear myself" the packet goes straight back to the engine as a talker
+// (the whole path: encode, jitter buffer, decode, mix), else nowhere.
+void TestSend(const uint8_t *opus, size_t size, uint8_t flags, uint16_t seq, uint32_t ts) {
+    if (g_test_hear.load()) audio::Receive(kTestSeat, seq, ts, flags, opus, size);
+}
+
+// Under g_test.lock. Starts the engine for a test on these devices and levels; 0 when it cannot (chat holds the
+// devices, no audio system, no device).
+int TestBegin(const char *input_id, const char *output_id, int input_gain, int output_gain) {
+    if (!g_test.active && audio::Running()) return 0; // voice chat in a room has the devices open
+    audio::SetDevices(input_id ? input_id : "", output_id ? output_id : "");
+    audio::SetMicGain(audio::VolumeGain(audio::ValidVolume(input_gain)));
+    audio::SetVolume(audio::VolumeGain(audio::ValidVolume(output_gain)));
+    audio::SetSilenced(kTestSeat, false);
+    if (!audio::Running() && !audio::Start(TestSend)) { g_test.failed = true; return 0; }
+    audio::SetSilenced(kTestSeat, false);
+    g_test.active = true;
+    g_test_active = true;
+    g_test.failed = false;
+    g_test_poll = NowMs();
+    if (!g_watch_started.exchange(true)) std::thread(TestWatch).detach();
+    return 1;
+}
+
+void TestEnd() { // under g_test.lock
+    if (!g_test.active) return;
+    g_test.active = false;
+    g_test_active = false;
+    g_test_hear = false;
+    audio::SetTransmit(false, false);
+    audio::Stop();
+}
+} // namespace
+
+extern "C" {
+
+MKWMP_VOICE_API int mkwmp_voice_test_api(void) { return MKWMP_VOICE_TEST_API; }
+
+MKWMP_VOICE_API int mkwmp_voice_test_mic(int on, int hear_myself, const char *input_id, const char *output_id, int input_gain,
+                                         int output_gain) {
+    std::lock_guard lock(g_test.lock);
+    if (!on) { TestEnd(); return 1; }
+    if (!TestBegin(input_id, output_id, input_gain, output_gain)) return 0;
+    g_test_hear = hear_myself != 0;
+    audio::SetTransmit(hear_myself != 0, false);
+    audio::MicPeak();
+    return 1;
+}
+
+MKWMP_VOICE_API int mkwmp_voice_test_chime(const char *output_id, int output_gain) {
+    std::lock_guard lock(g_test.lock);
+    const bool was = g_test.active;
+    // a chime alone keeps the microphone out of it: the engine is started as for any test, the capture is not listened to
+    if (!was && !TestBegin("", output_id, 100, output_gain)) return 0;
+    if (was) audio::SetVolume(audio::VolumeGain(audio::ValidVolume(output_gain)));
+    audio::PlayChime(audio::VolumeGain(audio::ValidVolume(output_gain)));
+    return 1;
+}
+
+MKWMP_VOICE_API int mkwmp_voice_test_level(void) {
+    if (!g_test_active.load()) return 0;
+    g_test_poll = NowMs();
+    const float peak = audio::MicPeak();
+    return static_cast<int>(std::lround(std::clamp(peak, 0.0f, 1.0f) * 100.0f));
+}
+
+MKWMP_VOICE_API int mkwmp_voice_test_status(void) {
+    int st = 0;
+    if (g_test_active.load()) {
+        g_test_poll = NowMs();
+        st |= MKWMP_VOICE_TEST_ACTIVE;
+        if (g_test_hear.load()) st |= MKWMP_VOICE_TEST_HEARING;
+        if (audio::ListenOnly()) st |= MKWMP_VOICE_TEST_NO_MIC;
+        if (audio::ChimePlaying()) st |= MKWMP_VOICE_TEST_CHIME;
+    } else if (audio::Running()) {
+        st |= MKWMP_VOICE_TEST_BUSY;
+    }
+    if (g_test.failed) st |= MKWMP_VOICE_TEST_FAILED;
+    return st;
+}
+
+MKWMP_VOICE_API void mkwmp_voice_test_stop(void) {
+    std::lock_guard lock(g_test.lock);
+    TestEnd();
+    g_test.failed = false;
 }
 
 } // extern "C"

@@ -12,11 +12,16 @@
 #include "ui.h"
 
 #include "../online/core.h"
+#include "page_about.h"
 #include "page_friends.h"
+#include "page_lobby.h"
 #include "page_online.h"
+#include "page_privacy.h"
 #include "page_profile.h"
 #include "page_nextendo.h"
+#include "page_welcome.h"
 #include "page_servers.h"
+#include "page_voice.h"
 
 #include <stdio.h>
 
@@ -83,6 +88,8 @@ int mkwmp_ui_pages_register(void) {
     page_profile_register(10);         // M1: replaces the "profile" placeholder above (same id)
     mkwmp_page_servers_register(20);   // M2: replaces the "servers" placeholder above (same id), adds "hidden-servers"
     mkwmp_page_nextendo_register(60);  // M8: replaces the "nextendo" placeholder above (same id), adds "blocked"
+    mkwmp_page_privacy_register(30);   // M3: replaces the "privacy" placeholder above (same id), adds the page "privacy"
+    mkwmp_page_about_register(80);     // M11: adds options/updates after About (the update check, the mod's updater)
 
     // the in-game overlay's tab
     ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_SIDEBAR_CONTENT, .id = "online", .title = "Online"});
@@ -99,5 +106,8 @@ int mkwmp_ui_pages_register(void) {
                             .page = "friends"});
     mkwmp_page_friends_register(50, 20);   // M4: replaces "friends", its dock item and options/notifications; adds online/friends, the side entry
     mkwmp_page_online_register(10);        // M5: replaces online/status; adds online/lobby, races, voice (placeholders)
+    mkwmp_page_lobby_register(30, 40);     // M6: replaces online/lobby and online/races (same ids); adds "player", "race", "report"
+    mkwmp_page_welcome_register(-10);       // M3: the page "welcome", its welcome step and the WARN home card
+    mkwmp_page_voice_register(40, 50);     // M7: replaces options/voice and online/voice (after M5's); adds "camera-test"
     return 1;
 }

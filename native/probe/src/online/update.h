@@ -1,0 +1,88 @@
+// Updates of the mod (work package M11 of docs/native-ui/PHASE3-MOD-ONLINE.md, section 4.11, decisions D2 and D6).
+//
+// Detection: the project's release list, read exactly as the launcher reads it (launcher/src/Mkwmp.Core/Updates/
+// Updater.cs): GET {api}/repos/anarqz/mkwmp/releases?per_page=50, api https://api.github.com unless MKWMP_UPDATE_API
+// names a test server; the tags "v<version>" and "alpha-v<version>-rc.N"; never a draft; on the stable channel never
+// a pre-release, on the alpha channel (setting update_channel = alpha) release candidates too; the highest version
+// above the running one by the semver order. The answer is kept for six hours in the mod's data folder
+// (update-check.txt): the start screen asks on its own at most that often, the game never does (it shows what the
+// start screen found), "Check now" always asks. Nothing in the list is trusted: it only says a version exists.
+//
+// Installing: the mod does not touch its own files. update_install starts the updater that ships in the mod's folder
+// (mkwmp-updater.exe, mkwmp-updater.sh: src/updater/) with the version and the tag, and asks the host to quit; the
+// updater downloads, VERIFIES the release's signature and hashes, waits until the game is gone, swaps and starts the
+// game again. A release is offered for that only when it carries mkwmp-mod-<version>.zip with SHA256SUMS and
+// SHA256SUMS.sig.
+//
+// Required for online play (D6): a seat server may say the oldest mod it lets online, "minModVersion" in
+// GET /seat/v1/status. A mod older than that refuses Online Play on that server and says why; offline play is never
+// affected, and a server without the field asks for nothing.
+//
+// No runtime header here (the online core's rule): the host is reached through online/core.h and the hooks below.
+// The file the check keeps is per install, not per player: it is in MKWMP_DATA_DIR or the user's data folder
+// ("mkwmp"), not in the "ui" extension's data_dir, which is one player profile's.
+#ifndef MKWMP_ONLINE_UPDATE_H
+#define MKWMP_ONLINE_UPDATE_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+typedef enum {
+    UPDATE_NONE,        // not asked yet
+    UPDATE_DEV,         // the running version is no release's ("dev"): nothing to compare
+    UPDATE_CURRENT,     // no release is newer
+    UPDATE_AVAILABLE,   // `latest` is newer
+    UPDATE_FAILED,      // the list could not be read (`error`)
+    UPDATE_STARTED,     // the updater runs and waits for the game to close
+} UpdateState;
+
+enum { UPDATE_NOTES = 1500, UPDATE_CACHE_SECONDS = 6 * 3600 };
+
+typedef struct UpdateView {
+    int state;                  // UPDATE_*
+    int checking;               // a check is queued or runs
+    int alpha;                  // the channel takes release candidates
+    char current[48];           // the running version
+    char latest[48], tag[64];   // AVAILABLE, STARTED
+    char notes[UPDATE_NOTES];   // the release's own notes (its first section), cut
+    int has_package;            // the release carries the mod's package and its signed list
+    int can_install;            // ... and the updater is in the mod's folder
+    char error[160];            // FAILED, or why the updater did not start
+    int64_t checked_at;         // seconds since 1970 of the last answer; 0: never
+    // D6
+    char min_version[48];       // the oldest mod the server lets online; "" when it asks for none
+    char min_server[160];       // the server that said so
+    int online_blocked;         // the running version is older than min_version
+} UpdateView;
+
+// Called when the mod's UI starts in a host (ui/page_about.c): version the mod's, mod_dir its folder, where
+// ONLINE_HOST_*. Reads the kept answer. In the start screen, for a release's version in an installed mod (mod.json
+// in mod_dir) whose kept answer is older than six hours, it also queues a check.
+void update_start(const char *version, const char *mod_dir, int where);
+void update_view(UpdateView *out);
+// Queues a check on the core's worker; 1 queued. Nothing for a development build.
+int update_check(void);
+// 1: release candidates too. Stored in the setting update_channel; the kept answer is dropped and a check queued.
+void update_set_alpha(int alpha);
+// Starts the updater for `latest` and asks the host to quit. 1 when the updater started; 0 with `error` otherwise.
+int update_install(void);
+// Called (any thread) after the state changed: the page builds again, the home card comes or goes.
+void update_on_change(void (*fn)(void));
+
+// ---- D6
+// What a server's status body says: remembers its minModVersion (none: forgets the one of that server).
+void update_seat_status(const char *server, const char *status_body);
+// 1 when the running mod is too old for the server last told, with the words for the player in why.
+int update_online_refusal(char *why, size_t cap);
+// The one call for the game's sign-in, before it takes a seat: asks base (the seat server's address) for its status,
+// then answers as update_online_refusal. Blocks for the request (at most 10 s); a server that does not answer
+// refuses nothing here.
+int update_online_gate(const char *base, char *why, size_t cap);
+
+// ---- the host and the tests
+void update_set_quit(void (*fn)(void));   // how the host is asked to quit (the game: MkwPluginApi.quit); NULL: it is not
+void update_set_spawn(int (*fn)(const char *exe, const char *args));   // NULL: a detached process
+void update_set_api(const char *base);        // NULL: MKWMP_UPDATE_API, else https://api.github.com
+void update_set_data_dir(const char *dir);    // NULL: MKWMP_DATA_DIR, else the user's data folder
+
+#endif

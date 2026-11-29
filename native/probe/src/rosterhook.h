@@ -31,4 +31,12 @@ int roster_rows(RosterRow *out, int max);
 // How many matches started (a fresh referee key each), and the last key (key may be NULL).
 uint32_t roster_match_seq(char key[ROSTER_KEY_CAP]);
 
+// Native mode (no launcher; docs/native-ui/PHASE3-MOD-ONLINE.md section 4.7): each roster goes to sink, in the
+// process, instead of the launcher's POST /local/v1/roster, at the same pace and from the same worker thread (never
+// the game's). event: ROSTER_EV_*; key: the referee key of a MATCH, else ""; r: the members (none for LEFT). Set
+// before the hooks go in; NULL: the launcher again.
+enum { ROSTER_EV_CHANGE, ROSTER_EV_MATCH, ROSTER_EV_LEFT };
+typedef void (*RosterSink)(int event, const char *key, const Roster *r);
+void roster_set_sink(RosterSink sink);
+
 #endif

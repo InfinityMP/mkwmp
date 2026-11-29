@@ -156,7 +156,8 @@ typedef struct {
 // GET /seat/v1/reports (presence bearer): the caller's open report; *has 0 when none. 200 on success.
 SeatApiResult seatapi_report_get(const char *base, const char *token, SeatApiReport *out, int *has);
 // POST /seat/v1/reports {name, reason, details, kind?}: 201 filed. 409 REPORT_ACTIVE (one open at a time), 404
-// REPORT_UNKNOWN (no such player), 400 REPORT_SELF / REPORT_INVALID, 429 (5 tries a day). details may be "" (cut at 500).
+// REPORT_UNKNOWN (no such player), 400 REPORT_SELF / REPORT_INVALID, 429 (5 tries a day). details may be "" (cut at 500
+// characters).
 // kind: "voice" or "camera", sent as the body's optional `kind`; NULL or "": the field is left out, which is what a
 // server that does not list the kind in its status must get (seatapi_report_kinds; it files a voice report).
 SeatApiResult seatapi_report_file(const char *base, const char *token, const char *name, const char *reason,

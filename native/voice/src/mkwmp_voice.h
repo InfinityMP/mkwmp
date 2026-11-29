@@ -111,6 +111,36 @@ MKWMP_VOICE_API void mkwmp_voice_video_receiver(mkwmp_voice_video_fn fn, void *u
 /* The room as the relay last said. Returns 1 while in room mode with a state from the relay, else 0 (*out zeroed). */
 MKWMP_VOICE_API int mkwmp_voice_room_state(mkwmp_voice_room *out);
 
+/* ---- Device tests (the mod's Options > Voice & Camera page). MKWMP_VOICE_ABI and MKWMP_VOICE_ROOM_API stay as they were: a
+ * library without this part has no mkwmp_voice_test_api, and the page then offers no test. The page lists the devices
+ * with mkwmp_voice_devices_json (usable before mkwmp_voice_init and without a relay), then tests them here. A test runs
+ * the audio engine on the chosen devices with no relay: the microphone's level (what would leave the PC, after the
+ * level setting), "hear myself" (the voice goes through the codec and back to the output, as a friend would hear it)
+ * and a chime on the output. Every call but test_mic and test_chime returns at once; those two may wait up to 3 s for
+ * the devices: call them from a thread that is not the UI's or the game's. A test is refused (0) while voice chat runs
+ * in a friend room, and the relay client leaves the engine alone while one runs. A test needs its page: when neither
+ * test_level nor test_status is called for 3 s, the library ends it itself (the microphone and the output are let go). */
+#define MKWMP_VOICE_TEST_API 1
+enum {
+    MKWMP_VOICE_TEST_ACTIVE = 1,  /* a test runs: the engine is on the chosen devices */
+    MKWMP_VOICE_TEST_HEARING = 2, /* hear myself is on */
+    MKWMP_VOICE_TEST_NO_MIC = 4,  /* no microphone could be opened: the level stays 0 */
+    MKWMP_VOICE_TEST_CHIME = 8,   /* the chime is playing */
+    MKWMP_VOICE_TEST_BUSY = 16,   /* voice chat has the devices: no test now */
+    MKWMP_VOICE_TEST_FAILED = 32  /* the last start failed (no audio system, no device) */
+};
+typedef int (*mkwmp_voice_test_api_fn)(void);
+MKWMP_VOICE_API int mkwmp_voice_test_api(void); /* MKWMP_VOICE_TEST_API */
+/* on: starts (or changes) the microphone test on these devices (UTF-8 ids, "" = system default) and levels 1..100; off:
+ * ends every test. hear_myself plays the voice back. 1 done, 0 refused or failed (mkwmp_voice_test_status says why). */
+MKWMP_VOICE_API int mkwmp_voice_test_mic(int on, int hear_myself, const char *input_id, const char *output_id, int input_gain, int output_gain);
+/* Plays the chime on the output (starting the engine for it when no test runs). 1 done, 0 refused or failed. */
+MKWMP_VOICE_API int mkwmp_voice_test_chime(const char *output_id, int output_gain);
+/* The loudest part of the microphone since the last call, 0..100 (0 when no test runs). */
+MKWMP_VOICE_API int mkwmp_voice_test_level(void);
+MKWMP_VOICE_API int mkwmp_voice_test_status(void); /* MKWMP_VOICE_TEST_* */
+MKWMP_VOICE_API void mkwmp_voice_test_stop(void);
+
 #ifdef __cplusplus
 }
 #endif

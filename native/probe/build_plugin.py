@@ -91,6 +91,28 @@ NATIVE_UI_LIBS_WIN = NATIVE_UI_LIBS_WIN + ["-lws2_32", "-lcrypt32"]
 # (ui/page_friends.c). M5, the page "online" behind the overlay's tab: status, seat and queue, the hacks card
 # (ui/page_online.c).
 NATIVE_UI = NATIVE_UI + ["online/friendwatch.c", "online/friendsvc.c", "ui/page_friends.c", "ui/page_online.c"]
+# M6, the lobby, the saved races and reports: the current lobby in memory (online/lobby.c), Previous Races, the last 5
+# for 48 hours in races/races.json (online/races.c), Report Abuse (online/report.c), and their pages: Online > Current
+# Lobby and "player" (ui/page_lobby.c, which rosterhook.c and achook.c feed in native mode), Online > Previous Races
+# and "race" (ui/page_races.c), "report" (ui/page_report.c)
+NATIVE_UI = NATIVE_UI + ["online/lobby.c", "online/races.c", "online/report.c", "ui/page_lobby.c", "ui/page_races.c",
+                         "ui/page_report.c"]
+# M7, voice and camera: the voice library's device lists, tests, room and mutes (online/voicedev.c), Options > Voice &
+# Camera and Online > Voice (ui/page_voice.c), the camera test page (ui/page_camera_test.c) and the canvases' shared
+# rectangles (ui/canvas.c). They call the camera library's loader (camlib.c), the log and the name hash.
+NATIVE_UI = NATIVE_UI + ["online/voicedev.c", "ui/canvas.c", "ui/page_voice.c", "ui/page_camera_test.c"]
+NATIVE_UI_NEEDS = NATIVE_UI_NEEDS + ["camlib.c", "log.c", "uuid5.c"]
+# M3, welcome and privacy: the first-run page (network, server, gamertag with its PIN shown once, consent or the
+# Nextendo sign-in), the home card while online play is not set up (ui/page_welcome.c), the privacy policy of the
+# server and the consent (ui/page_privacy.c)
+NATIVE_UI = NATIVE_UI + ["ui/page_privacy.c", "ui/page_welcome.c"]
+# M11, updates: the release list and the hand-over to the mod's updater (online/update.c), Options > Updates
+# (ui/page_about.c), and the version order both share with the updater (updater/upd_semver.c)
+NATIVE_UI = NATIVE_UI + ["online/update.c", "ui/page_about.c", "updater/upd_semver.c"]
+# the updater itself, a program of its own in the mod's folder (src/updater/): mkwmp-updater.exe on Windows from these,
+# mkwmp-updater.sh on Linux as it is
+UPDATER = ["updater/updater.c", "updater/upd_crypto.c", "updater/upd_zip.c", "updater/upd_semver.c"]
+UPDATER_SH = SRC / "updater" / "mkwmp-updater.sh"
 WIN_PLAT = WIN_PLAT + ["plat_secret_win.c"]
 POSIX_HTTP = POSIX_HTTP + ["plat_secret_posix.c"]
 # the controller under Wine / Proton (XInput asked at load; a no-op elsewhere, so in both builds)
@@ -110,11 +132,20 @@ WARN = ["-Wall", "-Wextra", "-Werror"]
 EMBED = "-Wno-c23-extensions"   # fonts.c: #embed, in every C mode of zig's clang
 
 
-def run(cmd):
+def run(cmd, env=None):
     print("+", " ".join(cmd), flush=True)
-    r = subprocess.run(cmd)
+    r = subprocess.run(cmd, env=env)
     if r.returncode != 0:
         sys.exit(r.returncode)
+
+
+def test_env(folder, **more):
+    """The environment of a test of the mod: no proxy for the loopback, and MKWMP_DATA_DIR in `folder` (a temporary
+    one), so nothing a test starts (the other network's service, the saved races) reads or writes the user's own data
+    folder (%LOCALAPPDATA%\\mkwmp, ~/.local/share/mkwmp)."""
+    import os
+    return dict(os.environ, NO_PROXY="127.0.0.1", no_proxy="127.0.0.1",
+                MKWMP_DATA_DIR=str(pathlib.Path(folder) / "env-data"), **more)
 
 
 def ingame_objects(zig, target, out_dir):
@@ -209,12 +240,79 @@ def test_ui(zig, lib):
          str(HERE / "tests" / "test_ui_core.c"), str(HERE / "tests" / "fake_ui.c")]
         + [str(SRC / s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
         + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
-    with tempfile.TemporaryDirectory() as mod_dir:
-        run([str(exe), str(lib), mod_dir])
+    with tempfile.TemporaryDirectory() as tmp:
+        mod_dir = pathlib.Path(tmp) / "mod"
+        mod_dir.mkdir()
+        run([str(exe), str(lib), str(mod_dir)], env=test_env(tmp))
     test_account(zig, windows, target, out_dir)
     test_servers(zig, windows, target, out_dir)
     test_nx_account(zig, windows, target, out_dir)
     test_friends_online(zig, windows, target, out_dir)
+    test_voice_page(zig, windows, target, out_dir)
+    test_welcome(zig, windows, target, out_dir)
+
+
+def test_welcome(zig, windows, target, out_dir):
+    """tests/test_welcome.c for the host (M3): the welcome page, the privacy page and the home card
+    (ui/page_welcome.c, ui/page_privacy.c) against the fake "ui" extension, a fake seat server (tests/fake_seat.py) and
+    a fake Nextendo provider (tests/fake_nextendo.py), both on 127.0.0.1: never a real one. Every file is under a
+    temporary folder."""
+    import os
+    import tempfile
+    import time
+    exe = out_dir / ("test_welcome.exe" if windows else "test_welcome")
+    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
+         str(HERE / "tests" / "test_welcome.c"), str(HERE / "tests" / "fake_ui.c")]
+        + [str(SRC / s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
+        + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
+    with tempfile.TemporaryDirectory() as tmp:
+        ports = []
+        fakes = []
+        try:
+            for script in ("fake_seat.py", "fake_nextendo.py"):
+                portfile = pathlib.Path(tmp) / ("port-" + script)
+                fakes.append(subprocess.Popen([sys.executable, "-I", str(HERE / "tests" / script), str(portfile)]))
+                ports.append(portfile)
+            for portfile in ports:
+                for _ in range(200):
+                    if portfile.exists() and portfile.read_text():
+                        break
+                    time.sleep(0.05)
+                else:
+                    sys.exit("build_plugin.py: a fake server did not start")
+            work = pathlib.Path(tmp) / "work"
+            work.mkdir()
+            env = dict(os.environ, NO_PROXY="127.0.0.1", no_proxy="127.0.0.1", MKWMP_DATA_DIR=str(work / "env-data"))
+            cmd = [str(exe), f"http://127.0.0.1:{ports[0].read_text()}", f"http://127.0.0.1:{ports[1].read_text()}", str(work)]
+            print("+", " ".join(cmd), flush=True)
+            r = subprocess.run(cmd, env=env)
+            if r.returncode:
+                sys.exit(r.returncode)
+        finally:
+            for fake in fakes:
+                fake.kill()
+
+
+def test_voice_page(zig, windows, target, out_dir):
+    """tests/test_voice_page.c for the host (M7): Options > Voice & Camera, Online > Voice and the camera test page
+    (ui/page_voice.c, ui/page_camera_test.c, online/voicedev.c, camlib.c) against the fake "ui" extension and a fake
+    voice library and camera library. With the voice library that native/voice built, its first ABI and its device
+    tests are checked through the mod's own loader too. Every file is under a temporary folder."""
+    import tempfile
+    exe = out_dir / ("test_voice_page.exe" if windows else "test_voice_page")
+    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
+         str(HERE / "tests" / "test_voice_page.c"), str(HERE / "tests" / "fake_ui.c")]
+        + [str(SRC / s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
+        + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
+    voice_dir = VOICE if windows else VOICE / "linux"
+    voice_lib = voice_dir / ("mkwmp-voice.dll" if windows else "libmkwmp-voice.so")
+    with tempfile.TemporaryDirectory() as tmp:
+        work = pathlib.Path(tmp) / "work"
+        mod_dir = pathlib.Path(tmp) / "mod"
+        work.mkdir()
+        mod_dir.mkdir()
+        cmd = [str(exe), str(work), str(mod_dir)] + ([str(voice_dir)] if voice_lib.exists() else [])
+        run(cmd, env=test_env(tmp))
 
 
 def test_friends_online(zig, windows, target, out_dir):
@@ -225,7 +323,7 @@ def test_friends_online(zig, windows, target, out_dir):
     import os
     import tempfile
     import time
-    for name in ("test_friendsvc", "test_page_online"):
+    for name in ("test_friendsvc", "test_page_online", "test_lobby"):
         exe = out_dir / (name + (".exe" if windows else ""))
         run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
              str(HERE / "tests" / (name + ".c")), str(HERE / "tests" / "fake_ui.c")]
@@ -274,7 +372,7 @@ def test_account(zig, windows, target, out_dir):
                 time.sleep(0.05)
             else:
                 sys.exit("build_plugin.py: tests/fake_seat.py did not start")
-            env = dict(os.environ, NO_PROXY="127.0.0.1", no_proxy="127.0.0.1")
+            env = test_env(tmp)
             cmd = [str(exe), f"http://127.0.0.1:{portfile.read_text()}"]
             print("+", " ".join(cmd), flush=True)
             r = subprocess.run(cmd, env=env)
@@ -314,7 +412,7 @@ def test_servers(zig, windows, target, out_dir):
                     sys.exit("build_plugin.py: tests/fake_beholder.py did not start")
             work = pathlib.Path(tmp) / "work"
             work.mkdir()
-            env = dict(os.environ, NO_PROXY="127.0.0.1", no_proxy="127.0.0.1")
+            env = test_env(tmp)
             cmd = [str(exe), str(files[0]), str(files[1]), str(work)]
             print("+", " ".join(cmd), flush=True)
             r = subprocess.run(cmd, env=env)
@@ -383,7 +481,7 @@ def test(zig, so):
                 if portfile.exists() and portfile.read_text():
                     break
                 time.sleep(0.05)
-            env = dict(os.environ, MKWMP_TEST_SERVER=f"http://127.0.0.1:{portfile.read_text()}")
+            env = test_env(tmp, MKWMP_TEST_SERVER=f"http://127.0.0.1:{portfile.read_text()}")
             print("+", exe, so, flush=True)
             r = subprocess.run([str(exe), str(so), str(SRC / "npln.c")], env=env)
             if r.returncode:
@@ -395,7 +493,7 @@ def test(zig, so):
             for mode in ("v3", "v2", "game100"):
                 mod_dir = pathlib.Path(tmp) / f"camera-{mode}"
                 mod_dir.mkdir()
-                run([str(cam), str(so), str(mod_dir), mode])
+                run([str(cam), str(so), str(mod_dir), mode], env=env)
             # seatd.c alone (not exported by the .so): with the core sources it needs
             seatd = OUT / "linux" / "test_seatd"
             run([zig, "cc", "-target", "x86_64-linux-gnu", "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(seatd),
@@ -405,7 +503,7 @@ def test(zig, so):
                 + ["-lpthread", "-ldl"])
             home = pathlib.Path(tmp) / "home"
             home.mkdir()
-            run([str(seatd), env["MKWMP_TEST_SERVER"], str(home)])
+            run([str(seatd), env["MKWMP_TEST_SERVER"], str(home)], env=env)
         finally:
             server.kill()
 
@@ -434,6 +532,7 @@ def package(version):
             print("package:", dst.relative_to(root), flush=True)
     if not any((mod / "plugin").iterdir()):
         sys.exit("build_plugin.py --package: no plugin library was built")
+    package_updater(root, mod)
     meta = {"title": "MKWMP online play", "version": version, "has_plugin": True}
     (mod / "mod.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     z = OUT / "mkwmp-mod.zip"
@@ -442,6 +541,83 @@ def package(version):
             if f.is_file():
                 out.write(f, f.relative_to(root).as_posix())
     print("packaged", z, z.stat().st_size, "bytes", flush=True)
+
+
+RUNTIME_PIN = HERE / "runtime.pin"
+
+
+def build_updater(zig):
+    """build/plugin/windows/mkwmp-updater.exe: the mod's updater as it ships (src/updater/updater.c says what it does).
+    A program of the window subsystem (no console flashes when the mod starts it), with the release key only."""
+    out_dir = OUT / "windows"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / "mkwmp-updater.exe"
+    run([zig, "cc", "-target", "x86_64-windows-gnu", "-O2", "-Wall", "-Wextra", "-Werror", "-Wl,--subsystem,windows", "-o", str(out)]
+        + [str(SRC / s) for s in UPDATER] + ["-lwinhttp", "-lshell32", "-luser32", "-lgdi32"])
+    print("built", out, out.stat().st_size, "bytes", flush=True)
+    return out
+
+
+def check_updater_linux(zig):
+    """The updater's C sources for Linux, -Werror (they build there for the tests; Linux ships the shell script)."""
+    out_dir = OUT / "linux"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    run([zig, "cc", "-target", "x86_64-linux-gnu", "-O2", "-Wall", "-Wextra", "-Werror", "-o", str(out_dir / "mkwmp-updater-check")]
+        + [str(SRC / s) for s in UPDATER])
+
+
+def package_updater(root, mod):
+    """The updater into the mod's folder: mkwmp-updater.exe (when built), mkwmp-updater.sh, and runtime.pin when
+    native/probe/runtime.pin exists: the mkw-recomp build this mod version needs, which the updater installs when the
+    player's is another (the file's keys: src/updater/updater.c, step 3). Without the file an update is the mod's
+    files alone."""
+    for src, name in ((OUT / "windows" / "mkwmp-updater.exe", "mkwmp-updater.exe"), (UPDATER_SH, "mkwmp-updater.sh"),
+                      (RUNTIME_PIN, "runtime.pin")):
+        if src.exists():
+            (mod / name).write_bytes(src.read_bytes().replace(b"\r\n", b"\n") if name.endswith((".sh", ".pin")) else src.read_bytes())
+            print("package:", (mod / name).relative_to(root), flush=True)
+
+
+def test_update(zig, windows, target, out_dir):
+    """M11. tests/test_update.c for the host (online/update.c, ui/page_about.c) against the fake "ui" extension and a
+    fake release list on 127.0.0.1 (tests/fake_release.py serve); then tests/test_updater.py: the updater itself
+    (src/updater/) against fake install folders and fake releases signed with the tests' key, as a test build (that
+    key added, a step of the swap can be made to fail), as it ships (the release key only) and, on Linux, the shell
+    script. Never GitHub, never a real server; every file under a temporary folder."""
+    import tempfile
+    import time
+    exe = out_dir / ("test_update.exe" if windows else "test_update")
+    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
+         str(HERE / "tests" / "test_update.c"), str(HERE / "tests" / "fake_ui.c")]
+        + [str(SRC / s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
+        + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
+    fake = HERE / "tests" / "fake_release.py"
+    with tempfile.TemporaryDirectory() as tmp:
+        portfile = pathlib.Path(tmp) / "port"
+        server = subprocess.Popen([sys.executable, "-I", str(fake), "serve", str(portfile)])
+        try:
+            for _ in range(200):
+                if portfile.exists() and portfile.read_text():
+                    break
+                time.sleep(0.05)
+            else:
+                sys.exit("build_plugin.py: tests/fake_release.py did not start")
+            work = pathlib.Path(tmp) / "work"
+            work.mkdir()
+            run([str(exe), f"http://127.0.0.1:{portfile.read_text()}", str(work)], env=test_env(tmp))
+        finally:
+            server.kill()
+    key = subprocess.run([sys.executable, "-I", str(fake), "key"], capture_output=True, text=True, check=True).stdout.strip()
+    libs = ["-lwinhttp", "-lshell32", "-luser32", "-lgdi32"] if windows else []
+    suffix = ".exe" if windows else ""
+    built = {}
+    for name, define in (("mkwmp-updater-test", [f'-DUPDATER_TEST_KEY="{key}"']), ("mkwmp-updater-shipped", [])):
+        built[name] = out_dir / (name + suffix)
+        run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror"] + define + ["-o", str(built[name])]
+            + [str(SRC / s) for s in UPDATER] + libs)
+    with tempfile.TemporaryDirectory() as tmp:
+        run([sys.executable, "-I", str(HERE / "tests" / "test_updater.py"), "--updater", str(built["mkwmp-updater-test"]),
+             "--shipped", str(built["mkwmp-updater-shipped"]), "--sh", str(UPDATER_SH)], env=test_env(tmp, TMP=tmp, TEMP=tmp, TMPDIR=tmp))
 
 
 def main():
@@ -470,10 +646,15 @@ def main():
         so = build_linux(zig, args.version)
     if (not only_host and args.target in ("windows", "all")) or (ui_test and windows_host):
         dll = build_windows(zig, args.version)
+    if so and not only_host:
+        check_updater_linux(zig)
+    if dll and not only_host:
+        build_updater(zig)
     if args.test_ingame or (args.test and platform.system() == "Linux"):
         test_ingame(zig)
     if ui_test:
         test_ui(zig, dll if windows_host else so)
+        test_update(zig, windows_host, "x86_64-windows-gnu" if windows_host else "x86_64-linux-gnu", OUT / "test-ui")
     if args.test:
         test(zig, so)
     if args.package:

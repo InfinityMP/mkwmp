@@ -210,6 +210,10 @@ def main():
         exe = build / f"voice_engine_test{exe_suffix}"
         link(zig, flags + [str(TESTS / "voice_engine_test.cpp"), f"@{erst}"] + libs, exe)
         runs.append(exe)
+        # the device tests' exports: the microphone's peak and the chime in the engine, and the built library's test API
+        exe = build / f"voice_devtest{exe_suffix}"
+        link(zig, flags + [str(TESTS / "voice_devtest.cpp"), f"@{erst}"] + libs, exe)
+        runs.append(exe)
         # friend rooms and video end to end: two copies of the library just built and a relay inside the test
         exe = build / f"voice_room_test{exe_suffix}"
         link(zig, flags + [str(TESTS / "voice_room_test.cpp")] + libs, exe)
@@ -227,6 +231,8 @@ def main():
         args_ = [str(exe)] + ([str(out)] if exe.name == "voice_pulse_smoke" else [])
         if exe.stem == "voice_room_test":
             args_ += [str(out), str(build)]
+        if exe.stem == "voice_devtest":
+            args_ += [str(out)]
         r = subprocess.run(args_)
         if r.returncode != 0:
             sys.exit(f"{exe.name} failed")

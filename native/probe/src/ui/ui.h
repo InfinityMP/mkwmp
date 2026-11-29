@@ -53,6 +53,9 @@ int ui_toast(uint32_t tone, const char *id, const char *title, const char *text)
 // Takes a registration away (a sidebar entry is "page/entry"; a page takes its entries along). How many went.
 int ui_remove(uint32_t kind, const char *id);
 int ui_open(const char *page_id);      // shows a page of the mod's over the current one (NULL: back)
+// The table the UI runs on (it stays valid until the process ends), NULL when the UI does not run: for what the
+// helpers do not wrap (textures for a canvas: texture_create, texture_update, texture_destroy).
+const MkwUiApi *ui_api(void);
 void ui_invalidate(void);
 static inline MkwUiIcon ui_icon(const char *name) {   // an icon of the runtime's set ("friends", "user", "globe"...)
     return (MkwUiIcon){.kind = name ? MKW_UI_ICON_NAMED : MKW_UI_ICON_NONE, .name = name};

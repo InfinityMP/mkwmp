@@ -46,6 +46,9 @@ typedef struct {
 // sink is called on the thread that asked (the game's, the keepalive's) with seatd's lock held: it must return at
 // once and call nothing of seatd. NULL: nobody is told. Native mode: the Online tab's status and the queue's toast.
 void seatd_on_seat(void (*sink)(const SeatdSeat *seat));
+// Native mode: asked before every new join (not a heartbeat) with the seat server's address; non-zero refuses the seat
+// with why (online/update.h update_online_gate: a mod too old for this server to play online). NULL: nothing is asked.
+void seatd_on_join(int (*gate)(const char *server, char *why, size_t cap));
 // launcher.c's direct handler: the same contract as its HTTP answers (status, body in buf).
 int seatd_request(const char *method, const char *path, const char *json, char *buf, size_t cap, const char **body);
 // The device list the voice engine last reported

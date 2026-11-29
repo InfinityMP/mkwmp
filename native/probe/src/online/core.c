@@ -44,6 +44,29 @@ void online_core_snapshot(OnlineSnapshot *out) {
     plat_unlock_shared(&g_lock);
 }
 
+static PlatLock g_change_lock = PLAT_LOCK_INIT;
+static void (*g_change_hooks[4])(void);
+static int g_nchange;
+
+int online_core_on_change(void (*fn)(void)) {
+    int kept = 0;
+    plat_lock(&g_change_lock);
+    for (int i = 0; i < g_nchange && !kept; i++) kept = g_change_hooks[i] == fn;
+    if (!kept && fn && g_nchange < 4) g_change_hooks[g_nchange++] = fn, kept = 1;
+    plat_unlock(&g_change_lock);
+    return kept;
+}
+
+static void changed(void) {
+    for (int i = 0;; i++) {
+        plat_lock_shared(&g_change_lock);
+        void (*fn)(void) = i < g_nchange ? g_change_hooks[i] : NULL;
+        plat_unlock_shared(&g_change_lock);
+        if (!fn) break;
+        fn();
+    }
+}
+
 void online_core_edit(OnlineEdit edit, void *arg) {
     plat_lock(&g_lock);
     uint32_t rev = g_state.rev;
@@ -53,6 +76,7 @@ void online_core_edit(OnlineEdit edit, void *arg) {
     void *ctx = g_host.ctx;
     plat_unlock(&g_lock);
     if (invalidate) invalidate(ctx);
+    changed();
 }
 
 int online_core_setting_get(const char *key, char *out, size_t cap) {

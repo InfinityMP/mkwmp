@@ -24,6 +24,22 @@ void camlib_want(int on, const char *device, int mirror, int width, int height, 
 void camlib_stop_now(void);
 // The settings are on screen: load the library and keep the device list fresh for the next seconds.
 void camlib_show_devices(void);
+// The camera test page is on screen (the native UI, ui/page_camera_test.c): capture from this device, mirrored or not,
+// for the next 1.5 seconds; every call while the page shows keeps it going, so it stops by itself shortly after the page
+// is left. Whatever camlib_want asks for (the game's camera in a friend room) takes precedence.
+void camlib_preview(const char *device, int mirror, int width, int height, int fps);
+
+// Tests: these functions in place of the library file (NULL: the file). Set before the first call of the above.
+typedef struct CamlibFns {
+    void (*init)(void (*log)(const char *line));
+    int (*devices_json)(char *buf, int cap);
+    void (*start)(const char *device, int width, int height, int fps, int mirror);
+    void (*set_mirror)(int mirror);
+    void (*stop)(void);
+    int (*frame)(uint8_t *rgba, int cap, uint32_t *serial);
+    int (*status)(void);   // MKWMP_CAMERA_*
+} CamlibFns;
+void camlib_test_library(const CamlibFns *fns);
 // {"devices":[{"id","name"}]} as last listed; 0 while there is none yet.
 int camlib_devices_json(char *out, size_t cap);
 // The newest picture when its serial is not *serial (see mkwmp_camera_frame); 0 otherwise.

@@ -107,6 +107,9 @@ static int g_head, g_count;
 static PlatLock g_qlock = PLAT_LOCK_INIT;
 static PlatEvent *g_wake;
 static volatile int32_t g_off;   // nobody to tell
+static AcSink g_sink;            // native mode: the mod's own lobby and toasts, not a launcher
+
+void ac_set_sink(AcSink sink) { g_sink = sink; }
 
 static void enqueue(const struct ac_flag *f, const struct who *w) {
     if (plat_load(&g_off) || !g_wake) return;
@@ -157,6 +160,17 @@ static void sender(void *arg) {
         plat_unlock(&g_qlock);
         if (!have) { plat_event_wait(g_wake, PLAT_FOREVER); continue; }
         if (plat_load(&g_off)) continue;
+        AcSink sink = g_sink;
+        if (sink) {   // native mode: marked in the mod's own Current Lobby, said by the runtime's toasts
+            const struct ac_flag *f = &it.f;
+            AcFlagOut flag = {.uid = it.uid, .name = it.name, .rule = ac_rule_name(f->rule), .high = f->level == AC_HIGH,
+                              .item = f->kind, .item_name = ac_kind_name(f->kind), .count = f->count, .limit = f->limit,
+                              .seconds = f->seconds, .speed = (double)f->speed, .bound = (double)f->bound, .frame = f->frame,
+                              .detail = f->detail, .race = it.race};
+            if (last != -3) last = -3, mkwmp_log("anticheat: the mod takes the flags itself (Current Lobby)");
+            sink(&flag);
+            continue;
+        }
         if (mkwmp_config()->direct) {
             plat_store(&g_off, 1);
             mkwmp_log("anticheat: no MKWMP launcher runs this game: flags stay in this log");

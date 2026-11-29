@@ -512,14 +512,21 @@ SeatApiResult seatapi_report_get(const char *base, const char *token, SeatApiRep
 }
 
 // s as the inside of a JSON string: quotes and backslashes escaped, control characters dropped (the server drops
-// them too), at most max bytes of s.
+// them too), at most max characters of s (UTF-8: never half of one; it ends at bytes that are not one).
 static void json_escape(const char *s, size_t max, char *out, size_t cap) {
-    size_t k = 0;
-    for (size_t i = 0; s[i] && i < max && k + 2 < cap; i++) {
+    size_t k = 0, chars = 0;
+    for (size_t i = 0; s[i] && chars < max;) {
         unsigned char c = (unsigned char)s[i];
+        size_t n = c < 0x80 ? 1 : (c & 0xe0) == 0xc0 ? 2 : (c & 0xf0) == 0xe0 ? 3 : (c & 0xf8) == 0xf0 ? 4 : 0;
+        for (size_t j = 1; j < n; j++)
+            if (((unsigned char)s[i + j] & 0xc0) != 0x80) n = 0;
+        if (!n || k + n + 2 > cap) break;
+        i += n;
         if (c < 0x20 || c == 0x7f) continue;
+        chars++;
         if (c == '"' || c == '\\') out[k++] = '\\';
-        out[k++] = (char)c;
+        memcpy(out + k, s + i - n, n);
+        k += n;
     }
     out[k] = 0;
 }
@@ -530,7 +537,7 @@ int seatapi_report_body(char *json, size_t cap, const char *name, const char *re
     for (size_t i = 0; i < sizeof reasons / sizeof *reasons; i++) known |= reason && !strcmp(reason, reasons[i]);
     if (kind && !kind[0]) kind = NULL;
     if (!json || !seatapi_name_ok(name) || !known || (kind && strcmp(kind, "voice") && strcmp(kind, "camera"))) return 0;
-    char esc[2 * SEATAPI_REPORT_DETAILS_MAX + 1];
+    char esc[4 * SEATAPI_REPORT_DETAILS_MAX + 2];
     json_escape(details ? details : "", SEATAPI_REPORT_DETAILS_MAX, esc, sizeof esc);
     int n = snprintf(json, cap, "{\"name\":\"%s\",\"reason\":\"%s\",\"details\":\"%s\"%s%s%s}", name, reason, esc,
                      kind ? ",\"kind\":\"" : "", kind ? kind : "", kind ? "\"" : "");
@@ -539,7 +546,7 @@ int seatapi_report_body(char *json, size_t cap, const char *name, const char *re
 
 SeatApiResult seatapi_report_file(const char *base, const char *token, const char *name, const char *reason,
                                   const char *details, const char *kind, SeatApiReport *out) {
-    char json[2 * SEATAPI_REPORT_DETAILS_MAX + 160], body[2048];
+    char json[4 * SEATAPI_REPORT_DETAILS_MAX + 160], body[2048];
     if (!seatapi_report_body(json, sizeof json, name, reason, details, kind)) {
         SeatApiResult r = {400, 0, "REPORT_INVALID", "a player's name and one of the reasons"};
         return r;
