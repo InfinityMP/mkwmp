@@ -1,0 +1,83 @@
+// A fake of mkw-recomp's "ui" extension (src/mkw_ui.h) for the mod's tests: an MkwUiApi that keeps what a plugin
+// registers, with the registry's rules for ids, kinds and limits (runtime/ui/shell/registry.c of the fork), and an
+// MkwUiBuilder that writes each descriptor of a build as one line of text, so a test compares a page with a string.
+// What the player would do is injected before a build (fake_ui_press, fake_ui_value_*) and reported by that build as
+// the runtime reports it: the row's function returns 1 with the new value written, was_activated says 1. One plugin,
+// no drawing, no guard: a fault in a callback is the test's.
+//
+// Threads: the table's entries may be called from any thread, as the runtime's. Builds, events and the calls below
+// are the test's thread.
+//
+// The lines (strings in double quotes, as given; an absent optional part is left out):
+//   registrations, fake_ui_dump: pages in the order they came, each followed by its sidebar entries by order; then
+//   the tabs, the home items and the toasts
+//     page <id> content|sidebar "<title>" [flags=N]
+//     nav <page>/<id> "<label>" [icon=<name>] order=N [badge=N] [flags=N]
+//     tab <id> "<title>" [icon=<name>] [page=<id>] order=N [badge=N] [flags=N]
+//     home <id> dock|card|sidebar "<title>" ["<subtitle>"] [icon=<name>] [page=<id>] order=N [badge=N] [tone=<tone>] [flags=N]
+//     toast <id> <tone> "<title>" "<text>" [page=<id>]
+//   descriptors, fake_ui_build
+//     section "<title>"                      text <tone> "<text>"            busy "<text>"
+//     spacer <height>                        image <texture> <w>x<h>        disabled on|off
+//     row_toggle <id> "<label>" on|off
+//     row_choice <id> "<label>" <current> [a|b|c]
+//     row_range <id> "<label>" <value> <lo>..<hi> step <step> fmt "<fmt>"
+//     row_text <id> "<label>" "<text>" cap=N flags=N [hint="<hint>"]
+//     row_action <id> "<label>" ["<value>"]
+//     button <id> "<label>" normal|primary|danger
+//     card <id> "<title>" "<text>" [icon=<name>] <tone>
+//     list_begin <id> ["<empty text>"]       list_item <id> "<title>" "<detail>" [icon=<name>] [badge=N] [a|b]
+//     list_end                               canvas <id> <w>x<h>
+//   tones: normal dim info ok warn error; a badge of -1 is a dot
+#ifndef MKWMP_FAKE_UI_H
+#define MKWMP_FAKE_UI_H
+
+#include "../src/mkw_ui.h"
+
+// Forgets everything (registrations, settings, events, counters, callbacks) and makes the table one of host
+// (MKW_UI_HOST_*) with mod_dir (may be NULL: "").
+void fake_ui_reset(uint32_t host, const char *mod_dir);
+const MkwUiApi *fake_ui_api(void);
+// An MkwPluginApi.extension for a fake plugin table: the table above for ("ui", 1), else NULL; counts its calls.
+const void *fake_ui_extension(const char *name, uint32_t version);
+int fake_ui_extension_calls(void);
+
+// The mod's settings (mkwmp.ini), in memory. value NULL removes the key.
+void fake_ui_setting(const char *key, const char *value);
+int fake_ui_setting_is(const char *key, const char *value);
+
+// ---- what is registered
+int fake_ui_dump(char *out, size_t cap);          // the lines above; returns how many registrations
+int fake_ui_count(uint32_t kind);                 // MKW_UI_ANY: all
+int fake_ui_has(uint32_t kind, const char *id);   // a sidebar entry: "page/entry"
+int fake_ui_refusals(void);                       // registrations the fake refused (a bad id, a limit, a closed owner)
+
+// ---- builds and events
+// Runs the build callback of a page, a sidebar entry ("page/entry") or a tab without a page, and writes its
+// descriptors into out. opened: MkwUiBuilder.opened. Returns how many descriptors, -1 when there is no such
+// registration or it has no build. The events injected since the last build are handed to this one and then dropped.
+int fake_ui_build(uint32_t kind, const char *id, int opened, char *out, size_t cap);
+void fake_ui_press(const char *item_id);                      // a button, a row_action, a card, a list item
+void fake_ui_press_action(const char *item_id, int action);   // a list item's action 0 to 3
+void fake_ui_value_int(const char *item_id, int value);       // a toggle (0 / 1), a choice (the index)
+void fake_ui_value_num(const char *item_id, double value);    // a range
+void fake_ui_value_text(const char *item_id, const char *text);
+// A home item or a toast pressed: its activate callback runs (when it has one); page (may be NULL) gets the page it
+// names, "" for none. 1 when it is registered.
+int fake_ui_activate(uint32_t kind, const char *id, char *page, size_t cap);
+
+// ---- the host's side
+// The host is done with the plugin's UI: its on_close callback, then every registration goes (as ui_ext.c's
+// owner_close). 1 when a callback ran. The owner can be used again afterwards (mkw_ui_init again).
+int fake_ui_close(void);
+// A callback faulted: every registration goes, new ones are refused until fake_ui_reset, the on_fault callback runs.
+// 1 when a callback ran.
+int fake_ui_fault(void);
+uint32_t fake_ui_invalidations(void);
+// Waits until invalidate was called more than `above` times; 0 when ms passed first.
+int fake_ui_wait_invalidations(uint32_t above, uint32_t ms);
+const char *fake_ui_opened(void);     // the last MkwUiApi.open: the page, "" for back, NULL when none was asked
+int fake_ui_log_count(void);
+const char *fake_ui_last_log(void);   // the last line logged through the table ("" before any); the test's thread only
+
+#endif

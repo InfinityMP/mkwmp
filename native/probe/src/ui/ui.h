@@ -1,0 +1,68 @@
+// The mod's UI through mkw-recomp's "ui" extension (mkw_ui.h): the three modes the mod runs in, the life of its UI in
+// a host, and the registration helpers its pages use. Descriptors only: the runtime lays out and draws; nothing here
+// draws, and nothing here touches the game (this code also runs in the start screen's process, which has no game).
+// docs/native-ui/PHASE3-MOD-ONLINE.md, sections 4.1 and 6.1.
+#ifndef MKWMP_UI_H
+#define MKWMP_UI_H
+
+#include "../mkw_ui.h"
+
+// ---- the mode, chosen once when the process starts
+typedef enum {
+    MKWMP_MODE_NONE,       // not chosen yet
+    MKWMP_MODE_LAUNCHER,   // the MKWMP launcher runs: it holds the seat and shows everything; the mod registers no UI
+    MKWMP_MODE_NATIVE,     // no launcher, and the runtime has the "ui" extension: the online core and the mod's pages
+    MKWMP_MODE_DIRECT,     // no launcher, no extension (mkw-recomp 0.1.20-mkwmp, upstream): the mod signs in itself
+} MkwmpMode;
+const char *mkwmp_mode_name(MkwmpMode mode);
+
+// 1 when ui is a table this mod can use: version 1 or newer, reaching on_close, every entry the helpers call there.
+int mkwmp_ui_table_ok(const MkwUiApi *ui);
+// The game's process, from mkw_plugin_init. launcher: the launcher mkwmp.toml names is in charge. Then the extension
+// is not even asked for (asking opens the mod's UI in the runtime). On a runtime whose table ends before `extension`
+// (every released one) the entry is never read: direct. *ui gets the table in native mode, else NULL.
+MkwmpMode mkwmp_mode_game(int launcher, const MkwPluginApi *api, const MkwUiApi **ui);
+// The start screen's process, from mkw_ui_init (there is no MkwPluginApi there): the launcher or native; a table
+// this mod cannot use gives MKWMP_MODE_NONE (decline).
+MkwmpMode mkwmp_mode_start_screen(int launcher, const MkwUiApi *ui);
+
+// ---- the UI's life in this process (native mode)
+// Starts the online core (online/core.h) on ui's settings and log, registers the mod's pages, tab and home items
+// (ui/pages.c) and asks for on_close and on_fault. version: the mod's (About). 1 when the UI runs after the call (a
+// second call with the table it runs on changes nothing); 0 when the table is not usable, the core has no worker or
+// the runtime refused the Options page: nothing is left registered then.
+int mkwmp_ui_start(const MkwUiApi *ui, const char *version);
+// What on_close does: the core's worker stopped and joined, then every registration removed. Any thread but the
+// core's worker. Nothing when the UI does not run.
+void mkwmp_ui_stop(void);
+int mkwmp_ui_running(void);
+const char *mkwmp_ui_version(void);   // mkwmp_ui_start's ("" before)
+uint32_t mkwmp_ui_host(void);         // MKW_UI_HOST_* of the running UI, else 0
+
+// ---- registration helpers. Each fills the struct's size, registers or updates by id (as the table's entries: the
+// runtime keeps a copy) and remembers the id, so the stop above takes it away again. 1 done, 0 refused or no UI. Any
+// thread.
+int ui_page(MkwUiPage page);
+int ui_nav(MkwUiNavItem item);         // an entry of a SIDEBAR_CONTENT page's sidebar
+int ui_tab(MkwUiTab tab);
+int ui_home(MkwUiHomeItem item);
+// A toast: one with the id of a toast still shown replaces it; id NULL: a new one each call. Not remembered (the
+// runtime takes it away itself).
+int ui_toast(uint32_t tone, const char *id, const char *title, const char *text);
+// Takes a registration away (a sidebar entry is "page/entry"; a page takes its entries along). How many went.
+int ui_remove(uint32_t kind, const char *id);
+int ui_open(const char *page_id);      // shows a page of the mod's over the current one (NULL: back)
+void ui_invalidate(void);
+static inline MkwUiIcon ui_icon(const char *name) {   // an icon of the runtime's set ("friends", "user", "globe"...)
+    return (MkwUiIcon){.kind = name ? MKW_UI_ICON_NAMED : MKW_UI_ICON_NONE, .name = name};
+}
+// 1 when b has every entry of version 1's builder (a build callback returns at once otherwise).
+static inline int ui_builder_ok(const MkwUiBuilder *b) {
+    return b && b->size >= offsetof(MkwUiBuilder, was_activated) + sizeof b->was_activated;
+}
+
+// ui/pages.c: registers the mod's pages, tab and home items through the helpers above; 0 when the Options page was
+// refused. Called by mkwmp_ui_start.
+int mkwmp_ui_pages_register(void);
+
+#endif

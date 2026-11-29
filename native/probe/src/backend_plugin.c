@@ -28,7 +28,14 @@
 //
 // Types: the probe's Cpu (recomp.h) starts with MkwCpu's guaranteed prefix (x0..x31, sp, pc), and both are passed by
 // pointer, so a GuestFn is handed to the runtime as an MkwGuestFn as it is. Nothing here reads past that prefix.
-#include "mkw_plugin.h"
+//
+// Modes (docs/native-ui/PHASE3-MOD-ONLINE.md section 6.1; ui/ui.h), chosen once per process: "launcher" (a running
+// MKWMP launcher: everything above, untouched), "direct" (no launcher, a runtime without the "ui" extension: the mod's
+// own sign-in above, untouched) and "native" (no launcher, a runtime with the extension, mkw_ui.h): as direct, plus
+// the online core (online/core.h) and the mod's pages, tab and home items, drawn by the runtime from descriptors. The
+// start screen is a process of its own that loads this library for its second export, mkw_ui_init, with no
+// MkwPluginApi: nothing of the game is touched there.
+#include "mkw_ui.h"   // brings mkw_plugin.h
 #include "winepad.h"   // the controller under Wine / Proton: XInput asked at load (winepad.h)
 
 #include "breadcrumbs.h"
@@ -53,6 +60,7 @@
 #include "seat.h"
 #include "seatd.h"
 #include "swkbdhook.h"
+#include "ui/ui.h"
 #include "voice.h"
 
 #include <stdarg.h>
@@ -67,6 +75,10 @@
 // from this string: every entry is taken by the size of its table (overlay.c, ingame.h, camera.c).
 #define MKWMP_RECOMP_VERSION "0.1.20"
 #define MKWMP_RECOMP_FORK "-mkwmp"
+
+#ifndef MKWMP_VERSION
+#define MKWMP_VERSION "dev"
+#endif
 
 static int recomp_supported(const char *version) {
     size_t n = strlen(MKWMP_RECOMP_VERSION), m = strlen(MKWMP_RECOMP_FORK);
@@ -83,6 +95,8 @@ static const MkwPluginApi *g_api;
 static int g_active;                     // probe_register registered overrides (mkwmp.toml or MKWMP_ENABLE)
 static int g_needs_setup;                // enabled, but no account set up by the launcher: said at game load
 static int g_seat_early;                 // take the seat when the game loads (seat mode "start")
+static MkwmpMode g_mode;                 // launcher, native or direct: chosen once (mkw_plugin_init, or mkw_ui_init in
+                                         // the start screen)
 
 // The SDK names whose stock handlers the fs overrides chain to: npln.c's kRegs entries for ov_fs_open_file ...
 // (the COFF backend takes the same handlers from mkw.exe's ov_open_file ... symbols).
@@ -370,5 +384,48 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
         mkwmp_log("camera: off: online play is not set up");
         camera_set_off_reason("online play is not set up (sign in with the MKWMP launcher)");
     }
+    // The mode, last: nothing above depends on it, and a refusal above leaves no UI to take back. A launcher is in
+    // charge when mkwmp.toml still names one here: use_settings forgot one that does not answer (on plugin API 1 it
+    // cannot tell, and such a runtime has no extension either).
+    const MkwUiApi *ui = NULL;
+    g_mode = mkwmp_mode_game(mkwmp_config()->launcher_port != 0, api, &ui);
+    if (g_mode == MKWMP_MODE_NATIVE && !mkwmp_ui_start(ui, MKWMP_VERSION)) {
+        mkwmp_log("plugin: the runtime's \"ui\" extension did not take the mod's pages: direct mode");
+        g_mode = MKWMP_MODE_DIRECT;
+    }
+    mkwmp_log("plugin: mode %s%s", mkwmp_mode_name(g_mode),
+              g_mode == MKWMP_MODE_NATIVE ? " (the runtime draws the mod's pages: \"ui\" extension)"
+              : g_mode == MKWMP_MODE_LAUNCHER ? " (the MKWMP launcher is in charge)" : " (no launcher, no \"ui\" extension)");
     return 0;
+}
+
+// ---- the second export (mkw_ui.h): the runtime's "ui" extension, in both processes
+// The start screen (ui->host MKW_UI_HOST_LAUNCHER) loads the library for this alone: mkw_plugin_init is not called,
+// there is no MkwPluginApi and no game, so nothing here reaches g_api, g_rt or a hook, and the session log stays the
+// game's (the start screen's process outlives it on Windows): what happens is in the runtime's launcher.log. In the
+// game it is called after mkw_plugin_init returned 0, with the table extension("ui", 1) gave: the mode is chosen by
+// then, and in native mode the UI already runs on that table.
+// Returns 0 also when the mod registers nothing (launcher mode): declining would tell the player something is wrong.
+MKW_PLUGIN_EXPORT int mkw_ui_init(const MkwUiApi *ui, uint32_t ui_version, const char **message) {
+    static const char too_old[] = "MKWMP needs a newer mkw-recomp for its pages (\"ui\" extension version 1)";
+    static const char no_start[] = "MKWMP could not start its pages (see the log)";
+    if (!ui || ui_version < MKW_UI_VERSION || !mkwmp_ui_table_ok(ui)) {
+        if (message) *message = too_old;
+        return 1;
+    }
+    if (ui->host == MKW_UI_HOST_GAME) {
+        if (g_mode != MKWMP_MODE_NATIVE || mkwmp_ui_running()) return 0;   // not ours to show, or shown already
+        if (mkwmp_ui_start(ui, MKWMP_VERSION)) return 0;                   // closed since (never today): again
+        if (message) *message = no_start;
+        return 1;
+    }
+    if (g_mode == MKWMP_MODE_NONE) {   // once per start screen; a mod turned off and on again keeps its mode
+        plat_set_home(ui->mod_dir);    // mkwmp.toml: the mod's folder, else the game's (config.c)
+        g_mode = mkwmp_mode_start_screen(mkwmp_config()->launcher_port && launcher_alive(), ui);
+        ui->log(ui->ctx, "start screen: mode %s%s", mkwmp_mode_name(g_mode),
+                g_mode == MKWMP_MODE_LAUNCHER ? " (the MKWMP launcher runs: it shows online play, the mod registers nothing)" : "");
+    }
+    if (g_mode != MKWMP_MODE_NATIVE || mkwmp_ui_start(ui, MKWMP_VERSION)) return 0;
+    if (message) *message = no_start;
+    return 1;
 }

@@ -91,6 +91,11 @@ static inline void plat_sleep_ms(uint32_t ms) {
 // ---- threads (plat_win.c / plat_posix.c)
 // Start a detached thread running fn(arg). 1 on success.
 int plat_thread_start(void (*fn)(void *arg), void *arg);
+// A thread that is waited for (the online core's worker, which must be gone when its host closes): NULL on failure.
+// plat_thread_join returns once fn returned (at once when the system already ended the thread) and frees t.
+typedef struct PlatThread PlatThread;
+PlatThread *plat_thread_new(void (*fn)(void *arg), void *arg);
+void plat_thread_join(PlatThread *t);
 
 // ---- events, as Win32 events: auto-reset (a wait consumes the signal) or manual-reset (stays set until reset)
 typedef struct PlatEvent PlatEvent;

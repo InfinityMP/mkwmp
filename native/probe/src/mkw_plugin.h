@@ -1,3 +1,4 @@
+// Vendored from mkw-recomp (anarqz/mkw-recomp, branch native-ui) at ee41ec34bc43: runtime/plugin/mkw_plugin.h, last changed in 817ce3f 2026-11-29. Not edited here: native/probe/vendor_headers.py writes it.
 // mkw-recomp native plugin API, version 6 (version 1; a mod's settings and its options page in 2; images in 3; the pad
 // filter, the menu and the shown picture in 4; an overlay's triangles, textures and input in 5; the in-game menu's
 // settings for a plugin's own page in 6). The one header a plugin includes; it links against nothing of mkw-recomp.
@@ -400,6 +401,12 @@ typedef struct MkwPluginApi {
     // plugin refuses to go online then. The other bits are never returned. locked 0: as the settings say again;
     // returns 0. Any thread, as often as wanted (idempotent; the log says only what changed).
     int (*hacks_lock)(int locked);
+
+    // ---- named extensions (no version of their own in MKW_PLUGIN_API_VERSION: there when size reaches it)
+    // The table of the extension name at version or newer (an extension only grows, as this table), NULL when this
+    // runtime has none: "ui" is mkw_ui.h's MkwUiApi (pages, tabs, home items and toasts drawn by the runtime). The
+    // table is this plugin's and stays valid until the process ends. Any thread, from mkw_plugin_init on.
+    const void *(*extension)(const char *name, uint32_t version);
 } MkwPluginApi;
 
 enum {   // hacks_lock's result bits (it returns SEED and LOGIC_HZ only; the others name the hacks for completeness)

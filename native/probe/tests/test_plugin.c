@@ -2,7 +2,8 @@
 //
 //   python3 native/probe/build_plugin.py --test
 // or by hand:
-//   zig cc -target x86_64-linux-gnu -Wall -Wextra -Werror -o test_plugin native/probe/tests/test_plugin.c -ldl
+//   zig cc -target x86_64-linux-gnu -Wall -Wextra -Werror -o test_plugin native/probe/tests/test_plugin.c
+//          native/probe/tests/fake_ui.c -ldl -lpthread
 //   ./test_plugin native/probe/build/plugin/linux/mkwmp.so native/probe/src/npln.c
 //
 // Against mkw-recomp's plugin API version 1 (src/mkw_plugin.h, upstream's header). Checks: an old version and a short
@@ -12,11 +13,16 @@
 // installing no address override. A version 1 table (no mod settings) still loads.
 // With MKWMP_TEST_SERVER (build_plugin.py --test starts tests/fake_seat.py), also a version 2 init with the settings
 // the MKWMP launcher writes (consent18, server, pin, pin_name) signing in itself, and one without them staying off
-// (in child processes: the probe's state is global). The mod has no options page and no settings tab of its own: it
-// exports mkw_plugin_init only and never calls settings_tab.
+// (in child processes: the probe's state is global). The mod has no options page of the older kind (mkw_mod_page) and
+// no settings tab: it exports mkw_plugin_init and mkw_ui_init only and never calls settings_tab.
+// The mode (docs/native-ui/PHASE3-MOD-ONLINE.md section 6.1): the tables above have no "ui" extension, so each of
+// those starts is direct, as before the extension existed; a table whose extension gives the fake "ui" table
+// (fake_ui.h) is native: the mod's pages are registered when init returns, the runtime's mkw_ui_init call that follows
+// changes nothing, and on_close takes them away.
 #define _GNU_SOURCE
 #undef NDEBUG
 #include "../src/mkw_plugin.h"
+#include "fake_ui.h"
 
 #include <assert.h>
 #include <dlfcn.h>
@@ -157,7 +163,9 @@ int main(int argc, char **argv) {
     MkwPluginInit init = (MkwPluginInit)dlsym(so, "mkw_plugin_init");
     assert(init);
     assert(!dlsym(so, "npln_register") && !dlsym(so, "g_rt"));   // nothing else is exported
-    assert(!dlsym(so, "mkw_mod_page"));                            // no options page: the launcher sets everything
+    assert(!dlsym(so, "mkw_mod_page"));                            // no options page of the older kind
+    MkwUiInit ui_init = (MkwUiInit)dlsym(so, "mkw_ui_init");        // the "ui" extension's entry (mkw_ui.h)
+    assert(ui_init);
 
     MkwPluginApi api = {
         .size = sizeof api, .version = MKW_PLUGIN_API_VERSION, .port_version = "0.1.20", .game_version = "1.8.0",
@@ -233,6 +241,53 @@ int main(int argc, char **argv) {
     printf("mkwmp.log written in mod_dir (%zu bytes), mkwmp.env applied:\n%s", strlen(text), text);
 
     assert(strstr(text, "runtime without mod settings (plugin API 1)"));
+    assert(strstr(text, "plugin: mode direct"));   // no launcher, a table that ends before `extension`
+
+    // ---- a runtime with the "ui" extension and no launcher: native mode (in a child: the probe's state is global)
+    {
+        pid_t child = fork();
+        if (!child) {
+            char dirn[600];
+            snprintf(dirn, sizeof dirn, "%s/native", dir);
+            mkdir(dirn, 0755);
+            fake_ui_reset(MKW_UI_HOST_GAME, dirn);
+            MkwPluginApi nat = api;
+            nat.mod_dir = dirn;
+            nat.language = "en";
+            nat.profile_name = "Player";
+            nat.setting_get = v2_get;
+            nat.setting_set = v2_set;
+            nat.on_exit = v2_on_exit;
+            nat.settings_tab = v2_settings_tab;
+            nat.extension = fake_ui_extension;
+            const char *m = NULL;
+            if (init(&nat, MKW_PLUGIN_API_VERSION, &m)) _exit(30);
+            if (fake_ui_extension_calls() != 1) _exit(31);
+            if (fake_ui_count(MKW_UI_ANY) != 13 || fake_ui_refusals()) _exit(32);   // tests/test_ui_core.c has the list
+            if (!fake_ui_has(MKW_UI_PAGE, "options") || !fake_ui_has(MKW_UI_TAB, "online") ||
+                !fake_ui_has(MKW_UI_HOME_ITEM, "friends"))
+                _exit(33);
+            // the runtime's call after mkw_plugin_init returned 0, with the same table: nothing twice
+            if (ui_init(fake_ui_api(), MKW_UI_VERSION, &m) || fake_ui_count(MKW_UI_ANY) != 13) _exit(34);
+            char lp[700];
+            snprintf(lp, sizeof lp, "%s/mkwmp.log", dir);
+            FILE *lf = fopen(lp, "rb");
+            if (!lf) _exit(35);
+            static char t3[1 << 16];
+            t3[fread(t3, 1, sizeof t3 - 1, lf)] = 0;
+            fclose(lf);
+            if (!strstr(t3, "plugin: mode native")) { fputs(t3, stderr); _exit(36); }
+            if (g_tabs != 0) _exit(37);                    // still no tab in mkw-recomp's settings
+            // the game ends: on_close leaves nothing registered and no thread of the core
+            if (fake_ui_close() != 1 || fake_ui_count(MKW_UI_ANY) != 0) _exit(38);
+            _exit(0);
+        }
+        int st = 0;
+        waitpid(child, &st, 0);
+        if (!WIFEXITED(st) || WEXITSTATUS(st)) fprintf(stderr, "child: status %d\n", WIFEXITED(st) ? WEXITSTATUS(st) : -1);
+        assert(WIFEXITED(st) && WEXITSTATUS(st) == 0);
+        printf("a table with the \"ui\" extension: native mode, 13 registrations, removed at on_close\n");
+    }
 
     // ---- the plugin's own sign-in with the launcher's settings, against the fake seat server
     const char *server = getenv("MKWMP_TEST_SERVER");

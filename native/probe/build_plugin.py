@@ -1,16 +1,24 @@
 #!/usr/bin/env python3
 """Build the probe as a native mkw-recomp plugin (src/mkw_plugin.h: mkw-recomp's plugin API version 1) with zig cc.
 
-    python build_plugin.py [--zig PATH] [--version X.Y.Z] [--target linux|windows|all] [--test] [--test-ingame] [--package]
+    python build_plugin.py [--zig PATH] [--version X.Y.Z] [--target linux|windows|all] [--test] [--test-ingame] [--test-ui] [--package]
 
 Produces build/plugin/linux/mkwmp.so (x86_64-linux-gnu) and build/plugin/windows/mkwmp.dll (x86_64-windows-gnu, a
 plain DLL, not the winmm.dll proxy): the core sources of build.py (minus the winmm loader and the COFF backend, as
 build_linux.py), the plat files of the target (with its HTTP: WinHTTP, or libcurl loaded at run
 time; and its TLS client for the game's ghost transfers: Schannel, or OpenSSL loaded at run time), the plugin's seat client (seatapi.c, seatd.c), the GameChat camera (camera.c, camcodec.c, camlib.c; plugin
 API 3), the chat room on the relay (roomnet.c), the overlay trigger (overlay.c) and src/backend_plugin.c. No options page or
-settings tab: the MKWMP launcher sets everything. Both export only mkw_plugin_init (Linux: a version script, linked with --no-undefined). --test also builds tests/test_plugin.c and runs
+settings tab: the MKWMP launcher sets everything. Both export only mkw_plugin_init and mkw_ui_init (Linux: a version script, linked with --no-undefined). --test also builds tests/test_plugin.c and runs
 it against the Linux .so (on a Linux host): a fake MkwPluginApi, no runtime needed. Runs in CI
 (.github/workflows/probe-linux.yml).
+
+The native UI (docs/native-ui/PHASE3-MOD-ONLINE.md): on a mkw-recomp with the "ui" extension (src/mkw_ui.h) and no
+MKWMP launcher running, the mod registers its pages, tab and home items with the runtime, which draws them
+(src/ui/), over an online core that needs no plugin API (src/online/): the start screen's process loads the library
+for mkw_ui_init alone. --test-ui builds tests/test_ui_core.c for the host (Windows or Linux) with those sources and a
+fake extension (tests/fake_ui.c) and runs it, then again against the host's plugin library (built first when this run
+does not build it anyway): its mkw_ui_init with no MkwPluginApi. --test runs it too, on Linux.
+src/mkw_plugin.h and src/mkw_ui.h are the fork's, copied by vendor_headers.py.
 
 The in-game overlay (src/ingame.h, src/ingame/: the launcher's toasts and its overlay page drawn in the game's frames)
 is C++: its sources and the vendored Dear ImGui 1.91.8 (third_party/imgui, as Infinity's overlay vendors it) are
@@ -52,11 +60,16 @@ PLUGIN_ONLY = ["seatapi.c", "seatd.c", "camera.c", "camcodec.c", "camlib.c", "ch
 PLUGIN_ONLY = PLUGIN_ONLY + ["nnssl.c", "ghost.c"]
 WIN_PLAT = ["plat_win.c", "plat_net_win.c", "plat_http_win.c", "plat_tls_win.c"]
 POSIX_HTTP = ["plat_http_posix.c", "plat_tls_posix.c"]
-VERSION_SCRIPT = "{ global: mkw_plugin_init; local: *; };\n"
+# the two exports: the plugin API's entry, and the "ui" extension's (mkw_ui.h; the start screen looks for its name in
+# the file before it loads the library)
+VERSION_SCRIPT = "{ global: mkw_plugin_init; mkw_ui_init; local: *; };\n"
+# the native UI: the online core (no plugin API in it) and the registrations through the "ui" extension
+NATIVE_UI = ["online/core.c", "ui/ui.c", "ui/pages.c"]
 # the controller under Wine / Proton (XInput asked at load; a no-op elsewhere, so in both builds)
 PLUGIN_ONLY = PLUGIN_ONLY + ["winepad.c"]
 # the game's codes (Room ID) on the overlay's keyboard: nn::swkbd::ShowKeyboard (swkbdhook.c)
 PLUGIN_ONLY = PLUGIN_ONLY + ["swkbdhook.c"]
+PLUGIN_ONLY = PLUGIN_ONLY + NATIVE_UI
 # the in-game overlay (src/ingame.h): its C part (the embedded fonts), its C++ parts, and the mod's own Dear ImGui
 INGAME = SRC / "ingame"
 IMGUI = HERE / "third_party" / "imgui"
@@ -127,7 +140,7 @@ def build_windows(zig, version):
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / "mkwmp.dll"
     objects = ingame_objects(zig, "x86_64-windows-gnu", out_dir)
-    # only __declspec(dllexport) symbols are exported (mkw_plugin_init), no import library is needed
+    # only __declspec(dllexport) symbols are exported (mkw_plugin_init, mkw_ui_init), no import library is needed
     run([zig, "cc", "-target", "x86_64-windows-gnu", "-shared", "-O2",
          "-Wall", "-Wextra", "-Werror", EMBED, f'-DMKWMP_VERSION="{version}"', "-o", str(out)]
         + [str(SRC / s) for s in core() + WIN_PLAT + PLUGIN_ONLY + INGAME_C + [BACKEND]] + objects
@@ -152,12 +165,32 @@ def test_ingame(zig):
     run([str(exe), str(HERE / "tests" / "data")])
 
 
+def test_ui(zig, lib):
+    """tests/test_ui_core.c for the host: mode choice, online core and registrations against the fake "ui" extension,
+    then the plugin library's own mkw_ui_init (lib: the host's mkwmp.dll / mkwmp.so)."""
+    import tempfile
+    windows = platform.system() == "Windows"
+    if not windows and (platform.system() != "Linux" or platform.machine() not in ("x86_64", "AMD64")):
+        sys.exit("build_plugin.py --test-ui: needs a Windows or an x86_64 Linux host")
+    target = "x86_64-windows-gnu" if windows else "x86_64-linux-gnu"
+    out_dir = OUT / "test-ui"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    exe = out_dir / ("test_ui_core.exe" if windows else "test_ui_core")
+    # the sources alone, with the one plat file: they must need nothing else of the mod (no plugin API, no log)
+    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
+         str(HERE / "tests" / "test_ui_core.c"), str(HERE / "tests" / "fake_ui.c")]
+        + [str(SRC / s) for s in NATIVE_UI + (["plat_win.c"] if windows else ["plat_posix.c"])]
+        + ([] if windows else ["-lpthread", "-ldl"]))
+    with tempfile.TemporaryDirectory() as mod_dir:
+        run([str(exe), str(lib), mod_dir])
+
+
 def test(zig, so):
     if platform.system() != "Linux" or platform.machine() not in ("x86_64", "AMD64"):
         sys.exit("build_plugin.py --test: runs the x86_64 Linux .so, so it needs an x86_64 Linux host")
     exe = OUT / "linux" / "test_plugin"
     run([zig, "cc", "-target", "x86_64-linux-gnu", "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
-         str(HERE / "tests" / "test_plugin.c"), "-ldl"])
+         str(HERE / "tests" / "test_plugin.c"), str(HERE / "tests" / "fake_ui.c"), "-ldl", "-lpthread"])
     # the plugin's own sign-in (the launcher's settings) against a fake seat server (tests/fake_seat.py, plain HTTP)
     import os
     import tempfile
@@ -240,19 +273,27 @@ def main():
     ap.add_argument("--test-ingame", action="store_true",
                     help="build and run tests/test_ingame.cpp on the host (the in-game overlay; with it alone, "
                          "no library is built)")
+    ap.add_argument("--test-ui", action="store_true",
+                    help="build and run tests/test_ui_core.c on the host (the native UI's wiring, then the host's "
+                         "plugin library; with it alone, only that library is built)")
     ap.add_argument("--package", action="store_true", help="lay out build/plugin/mod/mkwmp/ and zip it")
     args = ap.parse_args()
     zig = args.zig or shutil.which("zig")
     if not zig:
         sys.exit("zig not found (Zig 0.15)")
-    so = None
-    only_ingame = args.test_ingame and not args.test and not args.package and not any(a.startswith("--target") for a in sys.argv)
-    if not only_ingame and (args.target in ("linux", "all") or args.test):
+    so = dll = None
+    windows_host = platform.system() == "Windows"
+    # only host tests asked for: no library is built but the one --test-ui runs against
+    only_host = (args.test_ingame or args.test_ui) and not args.test and not args.package and not any(a.startswith("--target") for a in sys.argv)
+    ui_test = args.test_ui or (args.test and platform.system() == "Linux")
+    if (not only_host and (args.target in ("linux", "all") or args.test)) or (ui_test and not windows_host):
         so = build_linux(zig, args.version)
-    if not only_ingame and args.target in ("windows", "all"):
-        build_windows(zig, args.version)
+    if (not only_host and args.target in ("windows", "all")) or (ui_test and windows_host):
+        dll = build_windows(zig, args.version)
     if args.test_ingame or (args.test and platform.system() == "Linux"):
         test_ingame(zig)
+    if ui_test:
+        test_ui(zig, dll if windows_host else so)
     if args.test:
         test(zig, so)
     if args.package:

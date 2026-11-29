@@ -1,0 +1,192 @@
+// The online core: see core.h. Two locks: g_life orders start and stop (held over the worker's join, never taken by
+// the worker), g_lock guards the state, the queue and the host's table (held for copies only, never while a job, an
+// edit's host call or the host's own code runs).
+#include "core.h"
+
+#include "../plat.h"
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
+enum { MAX_JOBS = 32 };
+
+static PlatLock g_life = PLAT_LOCK_INIT;
+static PlatLock g_lock = PLAT_LOCK_INIT;
+static OnlineSnapshot g_state;
+static OnlineHost g_host;        // the running core's; zero otherwise
+static int g_running, g_quit;
+static PlatThread *g_thread;
+static PlatEvent *g_wake;        // auto-reset, made once (plat events are never freed): a job waits, or the core stops
+static struct { OnlineJob fn; void *arg; } g_jobs[MAX_JOBS];
+static unsigned g_head, g_count;
+static int32_t g_threads;
+
+static OnlineHost host_now(void) {
+    plat_lock_shared(&g_lock);
+    OnlineHost h = g_host;
+    plat_unlock_shared(&g_lock);
+    return h;
+}
+
+int online_core_running(void) {
+    plat_lock_shared(&g_lock);
+    int on = g_running;
+    plat_unlock_shared(&g_lock);
+    return on;
+}
+
+int online_core_threads(void) { return (int)plat_load(&g_threads); }
+
+void online_core_snapshot(OnlineSnapshot *out) {
+    plat_lock_shared(&g_lock);
+    *out = g_state;
+    plat_unlock_shared(&g_lock);
+}
+
+void online_core_edit(OnlineEdit edit, void *arg) {
+    plat_lock(&g_lock);
+    uint32_t rev = g_state.rev;
+    if (edit) edit(&g_state, arg);
+    g_state.rev = rev + 1, g_state.running = g_running, g_state.where = g_running ? g_host.where : 0;   // the core's own
+    void (*invalidate)(void *) = g_running ? g_host.invalidate : NULL;
+    void *ctx = g_host.ctx;
+    plat_unlock(&g_lock);
+    if (invalidate) invalidate(ctx);
+}
+
+int online_core_setting_get(const char *key, char *out, size_t cap) {
+    OnlineHost h = host_now();
+    if (cap) out[0] = 0;
+    return h.setting_get ? h.setting_get(h.ctx, key, out, cap) : 0;
+}
+
+int online_core_setting_set(const char *key, const char *value) {
+    OnlineHost h = host_now();
+    return h.setting_set ? h.setting_set(h.ctx, key, value) : 0;
+}
+
+void online_core_log(const char *fmt, ...) {
+    OnlineHost h = host_now();
+    if (!h.log) return;
+    char line[512];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(line, sizeof line, fmt, ap);
+    va_end(ap);
+    h.log(h.ctx, line);
+}
+
+int online_core_post(OnlineJob job, void *arg) {
+    int queued = 0;
+    plat_lock(&g_lock);
+    if (g_running && job && g_count < MAX_JOBS) {
+        unsigned at = (g_head + g_count++) % MAX_JOBS;
+        g_jobs[at].fn = job, g_jobs[at].arg = arg;
+        queued = 1;
+    }
+    plat_unlock(&g_lock);
+    if (queued) plat_event_set(g_wake);
+    return queued;
+}
+
+// ---- the account as the settings have it (mkwmp.ini: consent18, server, pin_name, pin)
+typedef struct { int consent, has_pin; char server[256], name[64]; } Account;
+
+static void account_apply(OnlineSnapshot *s, void *arg) {
+    const Account *a = arg;
+    s->account_read = 1;
+    s->consent = a->consent, s->has_pin = a->has_pin;
+    memcpy(s->server, a->server, sizeof s->server);
+    memcpy(s->name, a->name, sizeof s->name);
+    s->reloads++;
+}
+
+static void job_reload(void *arg) {
+    (void)arg;
+    Account a = {0};
+    char consent[8] = "", pin[16] = "";
+    online_core_setting_get("consent18", consent, sizeof consent);
+    online_core_setting_get("server", a.server, sizeof a.server);
+    online_core_setting_get("pin_name", a.name, sizeof a.name);
+    online_core_setting_get("pin", pin, sizeof pin);
+    a.consent = !strcmp(consent, "1");
+    a.has_pin = pin[0] != 0;
+    online_core_edit(account_apply, &a);
+}
+
+int online_core_reload(void) { return online_core_post(job_reload, NULL); }
+
+// ---- the worker: the queue in order, asleep between jobs
+static void worker(void *arg) {
+    (void)arg;
+    for (;;) {
+        OnlineJob fn = NULL;
+        void *job_arg = NULL;
+        plat_lock(&g_lock);
+        int quit = g_quit;
+        if (!quit && g_count) {
+            fn = g_jobs[g_head].fn, job_arg = g_jobs[g_head].arg;
+            g_head = (g_head + 1) % MAX_JOBS, g_count--;
+        }
+        plat_unlock(&g_lock);
+        if (quit) break;
+        if (fn) fn(job_arg);
+        else plat_event_wait(g_wake, PLAT_FOREVER);
+    }
+    plat_add(&g_threads, -1);
+}
+
+static void running_set(const OnlineHost *host) {   // host NULL: stopped
+    plat_lock(&g_lock);
+    g_running = host != NULL, g_quit = host == NULL;
+    g_head = g_count = 0;
+    if (host) g_host = *host;
+    else memset(&g_host, 0, sizeof g_host);
+    g_state.rev++;
+    g_state.running = g_running, g_state.where = host ? host->where : 0;
+    if (host) {   // whatever a run before read may be another player's: empty until this one reads
+        g_state.account_read = g_state.consent = g_state.has_pin = 0;
+        g_state.server[0] = g_state.name[0] = 0;
+        g_state.reloads = 0;
+    }
+    plat_unlock(&g_lock);
+}
+
+int online_core_start(const OnlineHost *host) {
+    plat_lock(&g_life);
+    int on = online_core_running();
+    if (!on && host) {
+        if (!g_wake) g_wake = plat_event_new(0);
+        if (g_wake) {
+            running_set(host);
+            plat_inc(&g_threads);
+            g_thread = plat_thread_new(worker, NULL);
+            if (g_thread) {
+                on = 1;
+                online_core_reload();
+            } else {
+                plat_add(&g_threads, -1);
+                running_set(NULL);
+            }
+        }
+    }
+    plat_unlock(&g_life);
+    return on;
+}
+
+void online_core_stop(void) {
+    plat_lock(&g_life);
+    if (online_core_running()) {
+        // no new jobs and no host calls from here on; the job that runs now ends on its own (not from a job: the
+        // worker cannot wait for itself)
+        plat_lock(&g_lock);
+        g_running = 0, g_quit = 1;
+        plat_unlock(&g_lock);
+        plat_event_set(g_wake);
+        plat_thread_join(g_thread);
+        g_thread = NULL;
+        running_set(NULL);
+    }
+    plat_unlock(&g_life);
+}

@@ -1,0 +1,93 @@
+// What the mod registers with the runtime (ui.h's helpers over mkw_ui.h), in both hosts:
+//   - the page "options": the runtime opens it from Mods > MKWMP > Options. [sidebar | content], one entry per
+//     subject;
+//   - the page "online" and the in-game overlay's tab "Online" that shows it;
+//   - the page "friends" and the home screen's dock icon that opens it.
+// Work package M0 (docs/native-ui/PHASE3-MOD-ONLINE.md, section 6.3): the wiring, with placeholder content. Each
+// later package replaces one entry's build with its own file (ui/page_profile.c, ...). English only until the catalogs
+// (M9).
+//
+// A build callback runs on the runtime's UI thread, guarded: it only copies the core's snapshot and formats text. No
+// request, no file, no wait.
+#include "ui.h"
+
+#include "../online/core.h"
+
+#include <stdio.h>
+
+#define COMING "Not here yet: it comes with a later version of the mod. Until then the MKWMP launcher sets this up."
+
+typedef struct Coming {
+    const char *id, *label, *icon;
+    const char *text;   // what the entry will hold
+} Coming;
+
+static void build_coming(const MkwUiBuilder *b, void *user) {
+    const Coming *c = user;
+    if (!ui_builder_ok(b) || !c) return;
+    b->section(b, c->label);
+    b->text(b, MKW_UI_TONE_NORMAL, c->text);
+    b->text(b, MKW_UI_TONE_DIM, COMING);
+}
+
+// Options > About: the mod's version, the host, and the account the settings hold (read by the core's worker; the row
+// asks it to read again, which is the whole path a later page's action takes: event, worker, state, invalidate).
+static void build_about(const MkwUiBuilder *b, void *user) {
+    (void)user;
+    if (!ui_builder_ok(b)) return;
+    OnlineSnapshot s;
+    online_core_snapshot(&s);
+    char line[400];
+    b->section(b, "About");
+    snprintf(line, sizeof line, "MKWMP %s", mkwmp_ui_version());
+    b->text(b, MKW_UI_TONE_NORMAL, line);
+    b->text(b, MKW_UI_TONE_DIM, b->host == MKW_UI_HOST_GAME ? "Running in the game." : "Running in the start screen.");
+    if (!s.account_read) snprintf(line, sizeof line, "Reading...");
+    else if (!s.name[0] || !s.has_pin) snprintf(line, sizeof line, "Not set up");
+    else if (s.server[0]) snprintf(line, sizeof line, "%s on %s", s.name, s.server);
+    else snprintf(line, sizeof line, "%s", s.name);
+    if (b->row_action(b, "about.account", "Account in this profile", line, "Reads the mod's settings again."))
+        online_core_reload();
+}
+
+static const Coming kOptions[] = {
+    {"profile", "Profile", "user", "Your MKWMP name and PIN: sign up, use a PIN you already have, or delete the profile."},
+    {"servers", "Servers", "globe", "The servers with their latency, an address you type, and the servers you hid."},
+    {"privacy", "Privacy", "shield", "The privacy policy of the server you play on, and your consent to it."},
+    {"voice", "Voice & Camera", "mic", "Microphone, output, volumes, the camera, and the players you muted."},
+    {"notifications", "Notifications", "bell", "Which toasts about friends are shown: online, playing, requests."},
+    {"nextendo", "Nextendo", "star", "Your Nextendo Network account: sign in, sign out, your friend code."},
+};
+static const Coming kOnlineStatus = {"status", "Status", "signal",
+                                     "The server you are on, your seat or your place in line, and the room."};
+static const Coming kFriends = {"friends", "Friends", "friends",
+                                "Your friends, who is online or playing, and the requests you got and sent."};
+
+static void *user_of(const Coming *c) { return (void *)(uintptr_t)c; }
+
+int mkwmp_ui_pages_register(void) {
+    // Mods > MKWMP > Options
+    if (!ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_SIDEBAR_CONTENT, .id = "options", .title = "MKWMP"})) return 0;
+    int order = 0;
+    for (size_t i = 0; i < sizeof kOptions / sizeof kOptions[0]; i++)
+        ui_nav((MkwUiNavItem){.page = "options", .id = kOptions[i].id, .label = kOptions[i].label,
+                              .icon = ui_icon(kOptions[i].icon), .order = order += 10, .build = build_coming,
+                              .user = user_of(&kOptions[i])});
+    ui_nav((MkwUiNavItem){.page = "options", .id = "about", .label = "About", .icon = ui_icon("info"),
+                          .order = order += 10, .build = build_about});
+
+    // the in-game overlay's tab
+    ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_SIDEBAR_CONTENT, .id = "online", .title = "Online"});
+    ui_nav((MkwUiNavItem){.page = "online", .id = kOnlineStatus.id, .label = kOnlineStatus.label,
+                          .icon = ui_icon(kOnlineStatus.icon), .order = 10, .build = build_coming,
+                          .user = user_of(&kOnlineStatus)});
+    ui_tab((MkwUiTab){.where = MKW_UI_TAB_OVERLAY, .id = "online", .title = "Online", .icon = ui_icon("globe"),
+                      .page = "online"});
+
+    // the home screen's dock
+    ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "friends", .title = "Friends", .build = build_coming,
+                        .user = user_of(&kFriends)});
+    ui_home((MkwUiHomeItem){.kind = MKW_UI_HOME_DOCK, .id = "friends", .title = "Friends", .icon = ui_icon("friends"),
+                            .page = "friends"});
+    return 1;
+}
