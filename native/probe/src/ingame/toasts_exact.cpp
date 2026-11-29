@@ -32,6 +32,8 @@ float ToastCard(ImDrawList *dl, const Palette &pal, const Card &c, float x, floa
     const float rule = kRule;
     const float pad_x = kCardPadX, pad_y = kCardPadY, disc = kCardDisc, gap = kCardGap;
     const float text_w = (kStackWidth - 2 * rule - 2 * pad_x - disc - gap) * s;
+    NoteGlyphs(Toasts().bold, t.title.c_str()); // Korean, Japanese, Chinese, Thai: baked for this size next (#28)
+    NoteGlyphs(Toasts().regular, t.body.c_str());
     const auto title = Wrap(Toasts().bold, Px(28, s), t.title, text_w);
     const auto body = t.body.empty() ? std::vector<std::pair<const char *, const char *>>{} : Wrap(Toasts().regular, Px(24, s), t.body, text_w);
     const float title_line = 28 * kLine, body_line = std::max(32.0f, 24 * kLine); // the body's LineHeight 32 (a line is never shorter than the font's)

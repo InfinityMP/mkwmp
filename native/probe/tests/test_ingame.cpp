@@ -638,6 +638,28 @@ static void TestToastsExact(const std::string &toasts) {
     CHECK(Frame() && test::Boxes().size() == 3); // their time is over: they start to fade
     g_now += 300;
     CHECK(Frame() && test::Boxes().empty() && g_shown == 0);
+    // a toast in Korean (#28): Nunito has no Hangul; its glyphs are noted at the first frame and baked for its sizes once
+    {
+        const size_t textures_before = g_textures.size();
+        g_toasts_body = "{\"seq\":40,\"toasts\":[{\"id\":\"k1\",\"kind\":\"info\",\"title\":\"\\uac8c\\uc784 \\uc124\\uc815\",\"body\":\"\\uce5c\\uad6c\","
+                        "\"icon\":\"info\",\"expiresInMs\":5000,\"stayMs\":5000}]}";
+        CHECK(test::ToastPollStep() == 100 && Frame() && test::Boxes().size() == 1); // drawn with '?' this frame: noted
+        CHECK(Frame());                                                               // the font thread is asked
+        test::BuildFontsNow();
+        CHECK(g_textures.size() == textures_before + 1);
+        CHECK(Logged(" glyphs from ") || Logged("the glyphs asked for in no font of the system's")); // a host with no CJK font
+#ifdef _WIN32
+        CHECK(Logged(", 6 glyphs from malgun.ttf")); // 게임 설정 at bold 28 (4) and 친구 at regular 24 (2)
+#endif
+        CHECK(Frame() && !g_out.bad_texture && g_textures.size() == textures_before); // adopted
+        CHECK(Frame() && Frame());
+        test::BuildFontsNow(); // drawn now (or in no font): nothing new, no bake again
+        CHECK(g_textures.size() == textures_before);
+        g_now += 12000;
+        CHECK(Frame()); // its time is over: it fades
+        g_now += 300;
+        CHECK(Frame() && test::Boxes().empty());
+    }
 }
 
 // ================================================================ the page

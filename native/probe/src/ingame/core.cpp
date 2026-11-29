@@ -66,6 +66,8 @@ std::mutex g_font_lock;
 std::condition_variable g_font_cv;
 float g_font_want = 0;         // the scale asked for (0: none yet); under g_font_lock
 float g_font_done = 0;         // the scale the last bake was for (a failed one too)
+uint32_t g_glyphs_want = 0;    // GlyphsWanted() as the present thread last saw it (a glyph Nunito lacks was drawn); under g_font_lock
+uint32_t g_glyphs_done = 0;    // what the last bake was for
 FontSet *g_font_ready = nullptr; // baked and uploaded, not adopted yet
 uint32_t g_font_ready_tex = 0;
 std::atomic<bool> g_font_failed{false};
@@ -105,7 +107,7 @@ void Show(int on) {
 
 // ================================================================ the fonts
 // Any thread but the present thread: one bake for `scale`, uploaded as a texture of the plugin's.
-void BakeFonts(float scale) {
+void BakeFonts(float scale, uint32_t glyphs) {
     FontSet *set = BuildFonts(scale);
     uint32_t texture = 0;
     int w = 0, h = 0;
@@ -121,6 +123,7 @@ void BakeFonts(float scale) {
     {
         std::lock_guard<std::mutex> lock(g_font_lock);
         g_font_done = scale;
+        g_glyphs_done = glyphs;
         if (set && texture) {
             stale = g_font_ready, stale_tex = g_font_ready_tex; // one never adopted (the picture's size changed twice)
             g_font_ready = set, g_font_ready_tex = texture;
@@ -131,8 +134,10 @@ void BakeFonts(float scale) {
         FreeFonts(stale);
     }
     if (set && texture) {
-        Log("ingame: %s baked at scale %.2f (the page's text for %.2f), an atlas of %d x %d", set->nunito ? "Nunito" : "no Nunito: ImGui's own font",
-            static_cast<double>(set->scale), static_cast<double>(set->page_scale), w, h);
+        Log("ingame: %s baked at scale %.2f (the page's text for %.2f), an atlas of %d x %d%s%s%s", set->nunito ? "Nunito" : "no Nunito: ImGui's own font",
+            static_cast<double>(set->scale), static_cast<double>(set->page_scale), w, h,
+            set->foreign ? (", " + std::to_string(set->foreign) + " glyphs from ").c_str() : "", set->foreign ? set->foreign_from.c_str() : "",
+            !set->foreign && glyphs ? ", the glyphs asked for in no font of the system's" : "");
         Show(1); // the present thread adopts it at its next frame
         return;
     }
@@ -146,13 +151,15 @@ void BakeFonts(float scale) {
 void FontThread(void *) {
     for (;;) {
         float scale = 0;
+        uint32_t glyphs = 0;
         {
             std::unique_lock<std::mutex> lock(g_font_lock);
-            g_font_cv.wait(lock, [] { return g_font_want != 0 && g_font_want != g_font_done; });
+            g_font_cv.wait(lock, [] { return g_font_want != 0 && (g_font_want != g_font_done || g_glyphs_want != g_glyphs_done); });
             scale = g_font_want;
+            glyphs = g_glyphs_want;
         }
         if (g_faulted.load()) return;
-        BakeFonts(scale);
+        BakeFonts(scale, glyphs);
     }
 }
 
@@ -164,8 +171,10 @@ bool EnsureFonts(float height) {
     uint32_t ready_tex = 0;
     {
         std::lock_guard<std::mutex> lock(g_font_lock);
-        if (g_font_want != scale) {
+        const uint32_t glyphs = GlyphsWanted(); // the last frames drew a glyph no bake has (Korean, Japanese, Chinese, Thai)
+        if (g_font_want != scale || g_glyphs_want != glyphs) {
             g_font_want = scale;
+            g_glyphs_want = glyphs;
             g_font_cv.notify_one();
         }
         ready = g_font_ready, ready_tex = g_font_ready_tex;
@@ -691,12 +700,14 @@ bool ActionStep() { return ActionOne(false); }
 
 void BuildFontsNow() {
     float scale = 0;
+    uint32_t glyphs = 0;
     {
         std::lock_guard<std::mutex> lock(g_font_lock);
-        if (g_font_want == 0 || g_font_want == g_font_done) return;
+        if (g_font_want == 0 || (g_font_want == g_font_done && g_glyphs_want == g_glyphs_done)) return;
         scale = g_font_want;
+        glyphs = g_glyphs_want;
     }
-    BakeFonts(scale);
+    BakeFonts(scale, glyphs);
 }
 
 ToastStack &Stack() { return *g_stack; }

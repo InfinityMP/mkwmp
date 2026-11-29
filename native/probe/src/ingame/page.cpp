@@ -250,12 +250,16 @@ ImU32 C(uint32_t argb, float a = 1) { return Col(argb, a * g_p.alpha); }
 
 float TextW(Weight w, float em, const std::string &t) {
     if (t.empty()) return 0;
-    return FontFor(w, em)->CalcTextSizeA(Px(em, g_p.s), FLT_MAX, 0, t.c_str()).x / g_p.s;
+    ImFont *f = FontFor(w, em);
+    NoteGlyphs(f, t.c_str()); // Korean, Japanese, Chinese, Thai: baked for this size next (#28)
+    return f->CalcTextSizeA(Px(em, g_p.s), FLT_MAX, 0, t.c_str()).x / g_p.s;
 }
 
 void Text(Weight w, float em, float x, float y, uint32_t col, const std::string &t, float a = 1, const char *end = nullptr) {
     if (t.empty()) return;
-    g_p.dl->AddText(FontFor(w, em), Px(em, g_p.s), P(x, y), C(col, a), t.c_str(), end);
+    ImFont *f = FontFor(w, em);
+    NoteGlyphs(f, t.c_str(), end);
+    g_p.dl->AddText(f, Px(em, g_p.s), P(x, y), C(col, a), t.c_str(), end);
 }
 
 // One line, cut with "…" to fit `max` units.
@@ -617,6 +621,7 @@ void Avatar(float cx, float cy, float size, const std::string &initials, uint32_
     const float box = size - 36;
     if (box > 0 && !initials.empty()) {
         ImFont *f = FontFor(Weight::ExtraBold, 60);
+        NoteGlyphs(f, initials.c_str());
         const ImVec2 m = f->CalcTextSizeA(Px(30, 1), FLT_MAX, 0, initials.c_str()); // 30 units, the TextBlock's size
         const float k = std::min(box / std::max(1.0f, m.x), box / std::max(1.0f, m.y));
         const float em = 30 * k;

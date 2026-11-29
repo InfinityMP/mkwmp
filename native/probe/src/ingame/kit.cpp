@@ -4,11 +4,17 @@
 #include "kit.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
+#include <map>
+#include <mutex>
+
+#include "imgui_internal.h" // ImTextCharFromUtf8
 
 extern "C" {
 extern const unsigned char mkwmp_font_regular[], mkwmp_font_semibold[], mkwmp_font_bold[], mkwmp_font_extrabold[];
@@ -305,7 +311,171 @@ ImFont *EmbeddedFont(FontSet &set, Weight weight, float size, const ImWchar *ran
     return font;
 }
 
+// ---- the glyphs Nunito has not (NoteGlyphs)
+enum Script : unsigned { kHangul = 1, kKana = 2, kHan = 4, kThai = 8 };
+
+unsigned ScriptOf(unsigned c) {
+    if (c >= 0x0E00 && c <= 0x0E7F) return kThai;
+    if ((c >= 0x1100 && c <= 0x11FF) || (c >= 0x3130 && c <= 0x318F) || (c >= 0xA960 && c <= 0xA97F) || (c >= 0xAC00 && c <= 0xD7AF))
+        return kHangul;
+    if ((c >= 0x3040 && c <= 0x30FF) || (c >= 0x31F0 && c <= 0x31FF) || (c >= 0xFF65 && c <= 0xFF9F)) return kKana;
+    if ((c >= 0x2E80 && c <= 0x303F) || (c >= 0x3190 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFE30 && c <= 0xFE4F) ||
+        (c >= 0xFF00 && c <= 0xFFEF))
+        return kHan; // the CJK punctuation, ideographs and full-width forms
+    return 0;
+}
+
+using SizeKey = std::pair<int, int>; // a bake's weight, and its em in hundredths
+SizeKey KeyOf(Weight w, float em) { return {static_cast<int>(w), static_cast<int>(std::lround(em * 100))}; }
+
+constexpr size_t kMaxForeign = 6000; // every size together: bounds the atlas (a lobby of Chinese names stays well inside)
+
+std::mutex g_foreign_lock;
+std::map<SizeKey, std::vector<ImWchar>> g_foreign; // under g_foreign_lock: per size, the glyphs the next bake adds
+size_t g_foreign_count = 0;                        // under g_foreign_lock
+std::atomic<uint32_t> g_foreign_gen{0};
+std::map<SizeKey, std::vector<uint8_t>> g_noted;   // the present thread's: per size, a bit per BMP code point already noted
+
+// One bake's system fonts: read once, kept until the atlas is built (they are not the atlas's: freed with this).
+struct Foreign {
+    std::map<SizeKey, std::vector<ImWchar>> wanted;
+    std::vector<std::vector<unsigned char>> files;
+    std::deque<std::vector<ImWchar>> ranges; // the atlas reads them at Build: a deque keeps each where it is
+    int glyphs = 0;
+    std::string from;
+};
+
+bool ReadFile(const std::string &path, std::vector<unsigned char> &out) {
+    FILE *f = std::fopen(path.c_str(), "rb");
+    if (!f) return false;
+    bool ok = false;
+    if (std::fseek(f, 0, SEEK_END) == 0) {
+        const long size = std::ftell(f);
+        if (size > 1024 && size < (64L << 20) && std::fseek(f, 0, SEEK_SET) == 0) {
+            out.resize(static_cast<size_t>(size));
+            ok = std::fread(out.data(), 1, out.size(), f) == out.size();
+        }
+    }
+    std::fclose(f);
+    if (!ok) out.clear();
+    return ok;
+}
+
+// The first font of `names` that can be read, from Windows' fonts or (Linux, Proton through Z:) Noto's.
+void AddSystemFont(Foreign &f, std::initializer_list<const char *> names) {
+    std::vector<std::string> paths;
+#ifdef _WIN32
+    const char *windir = std::getenv("WINDIR");
+    const std::string fonts = std::string(windir && *windir ? windir : "C:\\Windows") + "\\Fonts\\";
+    const char *roots[] = {"Z:/usr/share/fonts/"};
+#else
+    const std::string fonts;
+    const char *roots[] = {"/usr/share/fonts/"};
+#endif
+    for (const char *name : names) {
+        if (name[0] == '/') { // a Linux font: under the roots
+            for (const char *root : roots) paths.push_back(std::string(root) + (name + 1));
+        } else if (!fonts.empty()) {
+            paths.push_back(fonts + name);
+        }
+    }
+    for (const std::string &path : paths) {
+        const size_t slash = path.find_last_of("\\/");
+        const std::string file = path.substr(slash == std::string::npos ? 0 : slash + 1);
+        if (f.from.find(file) != std::string::npos) return; // that very font is in already
+        std::vector<unsigned char> bytes;
+        if (!ReadFile(path, bytes)) continue;
+        f.files.push_back(std::move(bytes));
+        f.from += (f.from.empty() ? "" : ", ") + file;
+        return;
+    }
+}
+
+Foreign SystemFonts() {
+    Foreign f;
+    {
+        std::lock_guard<std::mutex> lock(g_foreign_lock);
+        f.wanted = g_foreign;
+    }
+    unsigned scripts = 0;
+    for (const auto &size : f.wanted)
+        for (ImWchar c : size.second) scripts |= ScriptOf(c);
+    if (!scripts) return f;
+    // in order: the first font that has a glyph draws it (Korean's Hanja from Malgun, Japanese kanji from Yu Gothic)
+    const auto noto = {"/noto-cjk/NotoSansCJK-Regular.ttc", "/opentype/noto/NotoSansCJK-Regular.ttc",
+                       "/google-noto-cjk/NotoSansCJK-Regular.ttc", "/noto/NotoSansCJK-Regular.ttc"};
+    if (scripts & kHangul) AddSystemFont(f, {"malgun.ttf", "gulim.ttc"});
+    if (scripts & kKana) AddSystemFont(f, {"YuGothR.ttc", "meiryo.ttc", "msgothic.ttc"});
+    if (scripts & kHan) AddSystemFont(f, {"msyh.ttc", "simsun.ttc", "YuGothR.ttc", "meiryo.ttc", "malgun.ttf"});
+    if (scripts & (kHangul | kKana | kHan)) AddSystemFont(f, noto); // Proton, Linux: or what the above lack
+    if (scripts & kThai)
+        AddSystemFont(f, {"LeelawUI.ttf", "leelawui.ttf", "tahoma.ttf", "/noto/NotoSansThai-Regular.ttf",
+                          "/truetype/noto/NotoSansThai-Regular.ttf", "/google-noto/NotoSansThai-Regular.ttf"});
+    return f;
+}
+
+// Into the font just added (MergeMode merges into the last one): the glyphs noted for its size, from the system's fonts.
+void MergeForeign(ImFontAtlas *atlas, Foreign &f, Weight weight, float em, float px) {
+    if (f.files.empty()) return;
+    const auto it = f.wanted.find(KeyOf(weight, em));
+    if (it == f.wanted.end() || it->second.empty()) return;
+    std::vector<ImWchar> glyphs = it->second;
+    std::sort(glyphs.begin(), glyphs.end());
+    glyphs.erase(std::unique(glyphs.begin(), glyphs.end()), glyphs.end());
+    std::vector<ImWchar> &r = f.ranges.emplace_back();
+    for (ImWchar c : glyphs) {
+        if (!r.empty() && r.back() + 1 == c) r.back() = c;
+        else r.push_back(c), r.push_back(c);
+    }
+    r.push_back(0);
+    for (std::vector<unsigned char> &file : f.files) {
+        ImFontConfig config;
+        config.MergeMode = true;
+        config.FontDataOwnedByAtlas = false;
+        config.OversampleH = 1;
+        config.OversampleV = 1;
+        config.PixelSnapH = true;
+        atlas->AddFontFromMemoryTTF(file.data(), static_cast<int>(file.size()), px, &config, r.data());
+    }
+    f.glyphs += static_cast<int>(glyphs.size());
+}
+
 } // namespace
+
+void NoteGlyphs(ImFont *font, const char *text, const char *end) {
+    if (!font || !text || !g_fonts) return;
+    if (!end) end = text + std::strlen(text);
+    const char *p = text;
+    while (p < end && static_cast<unsigned char>(*p) < 0xE0) ++p; // every script above starts at U+0800: three bytes, 0xE0 up
+    if (p >= end) return;
+    const FontSet::Bake *bake = nullptr;
+    for (const FontSet::Bake &b : g_fonts->bakes)
+        if (b.font == font) { bake = &b; break; }
+    if (!bake) return;
+    const SizeKey key = KeyOf(bake->weight, bake->em);
+    std::vector<uint8_t> &noted = g_noted[key];
+    if (noted.empty()) noted.assign(0x10000 / 8, 0);
+    std::vector<ImWchar> fresh;
+    while (p < end) {
+        unsigned c = 0;
+        const int n = ImTextCharFromUtf8(&c, p, end);
+        p += n > 0 ? n : 1;
+        if (c > 0xFFFF || !ScriptOf(c) || (noted[c >> 3] & (1u << (c & 7)))) continue;
+        noted[c >> 3] |= static_cast<uint8_t>(1u << (c & 7));
+        if (!font->FindGlyphNoFallback(static_cast<ImWchar>(c))) fresh.push_back(static_cast<ImWchar>(c));
+    }
+    if (fresh.empty()) return;
+    std::lock_guard<std::mutex> lock(g_foreign_lock);
+    std::vector<ImWchar> &list = g_foreign[key];
+    for (ImWchar c : fresh) {
+        if (g_foreign_count >= kMaxForeign) break;
+        list.push_back(c);
+        ++g_foreign_count;
+    }
+    g_foreign_gen.fetch_add(1);
+}
+
+uint32_t GlyphsWanted() { return g_foreign_gen.load(); }
 
 FontSet *BuildFonts(float scale) {
     FontSet *set = new FontSet;
@@ -313,19 +483,25 @@ FontSet *BuildFonts(float scale) {
     set->atlas->Flags |= ImFontAtlasFlags_NoMouseCursors; // the page draws its own cursor
     set->nunito = true;
     const float s = scale < 0.5f ? 0.5f : scale;
+    Foreign foreign = SystemFonts(); // Korean, Japanese, Chinese, Thai: the glyphs shown so far (NoteGlyphs), at their sizes
     // the toasts, and every text of the page that is not the launcher's own (the runtime's settings in its menu language, the
     // lobby's player names): Latin with Latin-1 and Extended-A (Polish, Turkish, Czech...), the Romanian letters, Cyrillic
-    // with the Ukrainian Ґ, the general punctuation (… – — “ ” •), €, ™ and the arrows. Not CJK nor Thai (Nunito has neither;
-    // a runtime in Japanese, Korean, Chinese or Thai shows its settings' labels with ImGui's fallback glyph).
+    // with the Ukrainian Ґ, the general punctuation (… – — “ ” •), €, ™ and the arrows. CJK and Thai are not Nunito's: each
+    // size gets those it was asked to draw, from the system's fonts (MergeForeign).
     static const ImWchar ranges[] = {0x0020, 0x017F, 0x0218, 0x021B, 0x0400, 0x045F, 0x0490, 0x0491, 0x2010, 0x2027, 0x2030, 0x203A,
                                      0x20AC, 0x20AC, 0x2122, 0x2122, 0x2190, 0x2193, 0};
     // the launcher's own texts (English, Portuguese: Latin-1, the general punctuation)
     static const ImWchar page[] = {0x0020, 0x00FF, 0x0152, 0x0153, 0x2010, 0x2027, 0x2030, 0x203A, 0x20AC, 0x20AC, 0x2122, 0x2122, 0x2190, 0x2193, 0};
     static const ImWchar initials[] = {0x0020, 0x005F, 0x00C0, 0x00DE, 0x0400, 0x042F, 0};
-    set->toast.regular = EmbeddedFont(*set, Weight::Regular, Px(24, s), ranges);
-    set->toast.semibold = EmbeddedFont(*set, Weight::SemiBold, Px(25, s), ranges);
-    set->toast.bold = EmbeddedFont(*set, Weight::Bold, Px(28, s), ranges);
-    set->toast.extrabold = EmbeddedFont(*set, Weight::ExtraBold, Px(30, s), ranges);
+    const auto bake = [&](Weight weight, float em, float px, const ImWchar *glyphs) {
+        ImFont *font = EmbeddedFont(*set, weight, px, glyphs);
+        MergeForeign(set->atlas, foreign, weight, em, px);
+        return font;
+    };
+    set->toast.regular = bake(Weight::Regular, 24, Px(24, s), ranges);
+    set->toast.semibold = bake(Weight::SemiBold, 25, Px(25, s), ranges);
+    set->toast.bold = bake(Weight::Bold, 28, Px(28, s), ranges);
+    set->toast.extrabold = bake(Weight::ExtraBold, 30, Px(30, s), ranges);
     // the overlay page: every size and weight the launcher's Settings page uses, each baked at its own size (none is drawn
     // scaled down from a larger bake); baked at most for 1.5x (a 1620-line screen), so 4K stays small in memory
     const float ps = s > 1.5f ? 1.5f : s;
@@ -366,13 +542,16 @@ FontSet *BuildFonts(float scale) {
     // (Regular 24, SemiBold 25 (a settings group's heading, the renamed flag), Bold 28 and ExtraBold 30 are the toasts' bakes above)
     for (const Want &w : wants) {
         const float px = Px(w.em, ps);
-        ImFont *font = EmbeddedFont(*set, w.weight, px, w.glyphs);
+        ImFont *font = bake(w.weight, w.em, px, w.glyphs);
         set->bakes.push_back({w.weight, w.em, ps < s ? Px(w.em, s) : px, font}); // drawn as if baked at the scale (upscaled a little on a large screen)
     }
     if (!set->atlas->Build()) {
         FreeFonts(set);
         return nullptr;
     }
+    // the system's fonts are read by Build only (not the atlas's: never rebuilt, a new set is made instead): freed on return
+    set->foreign = foreign.glyphs;
+    set->foreign_from = foreign.files.empty() ? std::string() : foreign.from;
     return set;
 }
 
