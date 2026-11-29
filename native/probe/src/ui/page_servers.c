@@ -22,71 +22,67 @@ static const struct {
     const char *typed[7];      // by SERVERS_TYPED_*
     const char *notice[5];     // by Notice
 } kServersEn = {
-// i18n:begin
-    .title = "Servers",
-    .provider_title = "Choose your provider",
-    .provider = "Provider",
-    .provider_desc = "Where the game goes online: community servers with a gamertag and a PIN, or Nextendo Network with your Nextendo account.",
+    .title = K("servers.title", "Servers"),
+    .provider_title = K("servers.provider_title", "Choose your provider"),
+    .provider = K("servers.provider", "Provider"),
+    .provider_desc = K("servers.provider_desc", "Where the game goes online: community servers with a gamertag and a PIN, or Nextendo Network with your Nextendo account."),
     .provider_mkwmp = "MKWMP",
     .provider_nextendo = "Nextendo",
-    .loading = "Looking for servers...",
-    .in_game = "The server is chosen in the start screen. The game cannot change servers while it runs.",
-    .connected = "Playing on: %s",
-    .offline = "No server chosen: you play offline.",
-    .disconnect = "Disconnect",
-    .closest = "Show closest to me",
-    .closest_desc = "Measures the delay to each server to show the nearest first. Your location is never used.",
-    .address = "Server address",
-    .address_hint = "host:port or https://...",
-    .address_desc = "The address of a server that is not listed. It is asked who it is before you can use it.",
-    .use_typed = "Use this server",
-    .list_title = "Listed servers",
-    .none = "No server is listed right now. Type an address instead.",
-    .none_off = "The announcer address cannot be asked (https, or http on this PC or the local network). Type a server "
-                "address instead.",
-    .all_hidden = "Every listed server is hidden. Show one again in Hidden servers, or type an address.",
-    .not_listed_in_game = "The list is read in the start screen.",
-    .more = "Show more",
-    .more_count = "%d more servers",
-    .refresh = "Refresh the list",
-    .refresh_desc = "Reads the announcer's list again and measures the servers.",
-    .hidden_row = "Hidden servers",
-    .hidden_desc = "Servers you took out of the list on this device.",
-    .beholder = "Announcer address",
-    .beholder_hint = "empty: the default",
-    .beholder_desc = "The small directory MKWMP servers announce themselves to. Leave it empty unless you run your own.",
-    .beholder_bad = "That address cannot be used: https, or http on this PC or the local network.",
-    .use = "Use",
-    .hide = "Hide",
-    .in_use = "In use",
-    .no_answer = "no answer",
+    .loading = K("servers.loading", "Looking for servers..."),
+    .in_game = K("servers.in_game", "The server is chosen in the start screen. The game cannot change servers while it runs."),
+    .connected = K("servers.connected", "Playing on: %s"),
+    .offline = K("servers.offline", "No server chosen: you play offline."),
+    .disconnect = K("servers.disconnect", "Disconnect"),
+    .closest = K("servers.closest", "Show closest to me"),
+    .closest_desc = K("servers.closest_desc", "Measures the delay to each server to show the nearest first. Your location is never used."),
+    .address = K("servers.address", "Server address"),
+    .address_hint = K("servers.address_hint", "host:port or https://..."),
+    .address_desc = K("servers.address_desc", "The address of a server that is not listed. It is asked who it is before you can use it."),
+    .use_typed = K("servers.use_typed", "Use this server"),
+    .list_title = K("servers.list_title", "Listed servers"),
+    .none = K("servers.none", "No server is listed right now. Type an address instead."),
+    .none_off = K("servers.none_off", "The announcer address cannot be asked (https, or http on this PC or the local network). Type a server "
+                "address instead."),
+    .all_hidden = K("servers.all_hidden", "Every listed server is hidden. Show one again in Hidden servers, or type an address."),
+    .not_listed_in_game = K("servers.not_listed_in_game", "The list is read in the start screen."),
+    .more = K("servers.more", "Show more"),
+    .more_count = K("servers.more_count", "%d more servers"),
+    .refresh = K("servers.refresh", "Refresh the list"),
+    .refresh_desc = K("servers.refresh_desc", "Reads the announcer's list again and measures the servers."),
+    .hidden_row = K("servers.hidden_row", "Hidden servers"),
+    .hidden_desc = K("servers.hidden_desc", "Servers you took out of the list on this device."),
+    .beholder = K("servers.beholder", "Announcer address"),
+    .beholder_hint = K("servers.beholder_hint", "empty: the default"),
+    .beholder_desc = K("servers.beholder_desc", "The small directory MKWMP servers announce themselves to. Leave it empty unless you run your own."),
+    .beholder_bad = K("servers.beholder_bad", "That address cannot be used: https, or http on this PC or the local network."),
+    .use = K("servers.use", "Use"),
+    .hide = K("servers.hide", "Hide"),
+    .in_use = K("servers.in_use", "In use"),
+    .no_answer = K("servers.no_answer", "no answer"),
     .measuring = "...",
-    .players = "%d/%d playing",
-    .players_queue = "%d/%d, %d in queue",
-    .ms = "%d ms",
-    .note = {"", "The list could not be read right now: the last good list is shown.", "The announcer's answer was not a server list.",
-             "The announcer's list is too large.", "The hidden list could not be saved on this device."},
-    .typed = {"", "Asking the server...", "This is an MKWMP server.", "That is not a server address.",
-              "Nothing answered at that address.", "That address answered, but it is not an MKWMP server.",
-              "This MKWMP server is too old to play on."},
-    .notice = {"", "You are connected to this server. Disconnect before hiding it.", "The server is chosen in the start screen.",
-               "That server is not in the list any more.", "That address cannot be used."},
+    .players = K("servers.players", "%d/%d playing"),
+    .players_queue = K("servers.players_queue", "%d/%d, %d in queue"),
+    .ms = K("servers.ms", "%d ms"),
+    .note = {"", K("servers.note.1", "The list could not be read right now: the last good list is shown."), K("servers.note.2", "The announcer's answer was not a server list."),
+             K("servers.note.3", "The announcer's list is too large."), K("servers.note.4", "The hidden list could not be saved on this device.")},
+    .typed = {"", K("servers.typed.1", "Asking the server..."), K("servers.typed.2", "This is an MKWMP server."), K("servers.typed.3", "That is not a server address."),
+              K("servers.typed.4", "Nothing answered at that address."), K("servers.typed.5", "That address answered, but it is not an MKWMP server."),
+              K("servers.typed.6", "This MKWMP server is too old to play on.")},
+    .notice = {"", K("servers.notice.1", "You are connected to this server. Disconnect before hiding it."), K("servers.notice.2", "The server is chosen in the start screen."),
+               K("servers.notice.3", "That server is not in the list any more."), K("servers.notice.4", "That address cannot be used.")},
 };
-// i18n:end
 MKWMP_STR_TABLE(kServers, kServersEn)
 #define kServers (*kServers_get_())
 
 static const struct {
     const char *title, *caption, *empty, *show, *in_game;
 } kHiddenEn = {
-// i18n:begin
-    .title = "Hidden servers",
-    .caption = "Servers you took out of the list on this device. The choice stays here: it is not sent anywhere.",
-    .empty = "No server is hidden.",
-    .show = "Show again",
-    .in_game = "The server list is managed in the start screen.",
+    .title = K("hidden.title", "Hidden servers"),
+    .caption = K("hidden.caption", "Servers you took out of the list on this device. The choice stays here: it is not sent anywhere."),
+    .empty = K("hidden.empty", "No server is hidden."),
+    .show = K("hidden.show", "Show again"),
+    .in_game = K("hidden.in_game", "The server list is managed in the start screen."),
 };
-// i18n:end
 MKWMP_STR_TABLE(kHidden, kHiddenEn)
 #define kHidden (*kHidden_get_())
 
@@ -304,9 +300,9 @@ int mkwmp_page_servers_register(int order) {
     char dir[460] = "";
     if (mod[0]) snprintf(dir, sizeof dir, "%s/data", mod);
     servers_set_dir(dir);
-    int ok = ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "hidden-servers", .title = kHidden.title,
+    int ok = ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "hidden-servers", UI_TITLE(kHiddenEn.title),
                                  .build = build_hidden});
-    ok &= ui_nav((MkwUiNavItem){.page = "options", .id = "servers", .label = kServers.title, .icon = ui_icon("globe"),
+    ok &= ui_nav((MkwUiNavItem){.page = "options", .id = "servers", UI_LABEL(kServersEn.title), .icon = ui_icon("globe"),
                                 .order = order, .build = build_servers});
     return ok;
 }

@@ -365,28 +365,28 @@ int nx_watch_diff(NxFriendWatch *w, const NxFriendList *list, int notify, int64_
 }
 
 void nx_event_text(const NxFriendEvent *e, char *title, size_t title_cap, char *text, size_t text_cap) {
-    const char *kNetwork = TR("Nextendo Network"), *kAnswer = TR("Open Friends to answer.");
-    const char *who = e->name[0] ? e->name : TR("A player");
+    const char *kNetwork = "Nextendo Network", *kAnswer = TR("nx_friends.open_friends_to_answer", "Open Friends to answer.");
+    const char *who = e->name[0] ? e->name : TR("nx_friends.a_player", "A player");
     snprintf(text, text_cap, "%s", kNetwork);
     switch (e->kind) {
-    case NX_EV_ONLINE: snprintf(title, title_cap, TR("%s is online"), who); break;
+    case NX_EV_ONLINE: snprintf(title, title_cap, TR("nx_friends.is_online", "%s is online"), who); break;
     case NX_EV_PLAYING:
-        if (e->game[0]) snprintf(title, title_cap, TR("%s is playing %s"), who, e->game);
-        else snprintf(title, title_cap, TR("%s is playing"), who);
+        if (e->game[0]) snprintf(title, title_cap, TR("nx_friends.is_playing_game", "%s is playing %s"), who, e->game);
+        else snprintf(title, title_cap, TR("nx_friends.is_playing", "%s is playing"), who);
         break;
     case NX_EV_REQUEST:
-        snprintf(title, title_cap, TR("%s wants to be your friend"), who);
+        snprintf(title, title_cap, TR("nx_friends.wants_to_be_your_friend", "%s wants to be your friend"), who);
         snprintf(text, text_cap, "%s", kAnswer);
         break;
-    case NX_EV_ACCEPTED: snprintf(title, title_cap, TR("%s is your friend now"), who); break;
+    case NX_EV_ACCEPTED: snprintf(title, title_cap, TR("nx_friends.is_your_friend_now", "%s is your friend now"), who); break;
     default:
         if (e->online > 0 && e->requests > 0) {
-            snprintf(title, title_cap, TR("Friends online: %d"), e->online);
-            snprintf(text, text_cap, TR("Friend requests: %d"), e->requests);
+            snprintf(title, title_cap, TR("nx_friends.friends_online", "Friends online: %d"), e->online);
+            snprintf(text, text_cap, TR("nx_friends.friend_requests", "Friend requests: %d"), e->requests);
         } else if (e->requests > 0) {
-            snprintf(title, title_cap, TR("Friend requests: %d"), e->requests);
+            snprintf(title, title_cap, TR("nx_friends.friend_requests", "Friend requests: %d"), e->requests);
             snprintf(text, text_cap, "%s", kAnswer);
-        } else snprintf(title, title_cap, TR("Friends online: %d"), e->online);
+        } else snprintf(title, title_cap, TR("nx_friends.friends_online", "Friends online: %d"), e->online);
     }
 }
 
@@ -489,11 +489,11 @@ int nx_friends_add(const char *typed_code) {
     nextendo_view(&account);
     if (!account.mode) return 0;
     if (!nx_friend_code(typed_code, a.code)) {
-        set_note(TR("A friend code is twelve digits, like SW-1234-5678-9012."), 1, 0);
+        set_note(TR("nx_friends.a_friend_code_is_twelve_digits", "A friend code is twelve digits, like SW-1234-5678-9012."), 1, 0);
         return 0;
     }
     if (!compare_ci(a.code, account.friend_code)) {
-        set_note(TR("That is your own friend code."), 1, 0);
+        set_note(TR("nx_friends.that_is_your_own_friend_code", "That is your own friend code."), 1, 0);
         return 0;
     }
     return enqueue(&a);
@@ -706,7 +706,7 @@ static void extras(uint64_t now, int force, int64_t self) {
 
 // What the network calls someone of the lists in hand; "A player" when it gave no name.
 static void name_of(int64_t pid, char *out, size_t cap) {
-    snprintf(out, cap, "%s", TR("A player"));
+    snprintf(out, cap, "%s", TR("nx_friends.a_player", "A player"));
     plat_lock_shared(&g_lock);
     const NxPerson *lists[] = {g_view.list.friends, g_view.list.incoming, g_view.list.sent, g_recent, g_view.blocked};
     const int counts[] = {g_view.list.n_friends, g_view.list.n_incoming, g_view.list.n_sent, g_nrecent, g_view.n_blocked};
@@ -723,8 +723,8 @@ static void name_of(int64_t pid, char *out, size_t cap) {
 // One action on the friends list, its outcome as the note.
 static void run(const Action *a) {
     static const char *const kVerbs[] = {"accept", "decline", "remove", "block", "unblock"};
-    const char *const kDone[] = {TR("You and %s are friends now."), TR("The request of %s was declined."), TR("%s is no longer your friend."),
-                                        TR("%s is blocked."), TR("%s is no longer blocked.")};
+    const char *const kDone[] = {TR("nx_friends.you_and_are_friends_now", "You and %s are friends now."), TR("nx_friends.the_request_of_was_declined", "The request of %s was declined."), TR("nx_friends.is_no_longer_your_friend", "%s is no longer your friend."),
+                                        TR("nx_friends.is_blocked", "%s is blocked."), TR("nx_friends.is_no_longer_blocked", "%s is no longer blocked.")};
     char path[64], json[96], name[100], text[240] = "", *body = malloc(SMALL_BODY);
     int status = 0, retry = 0, error = 0;
     if (!body) return;
@@ -737,27 +737,27 @@ static void run(const Action *a) {
     if (a->kind == 1) {
         snprintf(json, sizeof json, "{\"friend_code\":\"%s\"}", a->code);
         e = nextendo_call("POST", "/api/friends", json, body, SMALL_BODY, &status, &retry);
-        refused = status == 404 ? TR("No player has this friend code.") : status == 400 ? TR("That is your own friend code.")
-                : status == 409 ? TR("Your friends list is full.") : status == 500 ? TR("The request could not be sent.") : NULL;
+        refused = status == 404 ? TR("nx_friends.no_player_has_this_friend_code", "No player has this friend code.") : status == 400 ? TR("nx_friends.that_is_your_own_friend_code", "That is your own friend code.")
+                : status == 409 ? TR("nx_friends.your_friends_list_is_full", "Your friends list is full.") : status == 500 ? TR("nx_friends.the_request_could_not_be_sent", "The request could not be sent.") : NULL;
         if (e == NXE_OK) {
             NxPerson friend;
             int already = 0;
             const char *v = nxj_value(body);
             nxj_bool(nxj_get(v, "already"), &already);
             snprintf(name, sizeof name, "%s", person(nxj_get(v, "friend"), &friend) && friend.name[0] ? friend.name : a->code);
-            snprintf(text, sizeof text, already ? TR("You and %s are friends now.") : TR("Friend request sent to %s."), name);
+            snprintf(text, sizeof text, already ? TR("nx_friends.you_and_are_friends_now", "You and %s are friends now.") : TR("nx_friends.friend_request_sent_to", "Friend request sent to %s."), name);
         }
     } else if (a->kind == 2) {
         name_of(a->pid, name, sizeof name);
         snprintf(path, sizeof path, "/api/friends/%s", kVerbs[a->verb]);
         snprintf(json, sizeof json, "{\"pid\":%lld}", (long long)a->pid);
         e = nextendo_call("POST", path, json, body, SMALL_BODY, &status, &retry);
-        refused = status == 400 ? TR("That request is no longer there.") : NULL;
+        refused = status == 400 ? TR("nx_friends.that_request_is_no_longer_there", "That request is no longer there.") : NULL;
         if (e == NXE_OK) snprintf(text, sizeof text, kDone[a->verb], name);
     } else {
         snprintf(json, sizeof json, "{\"pid\":%lld,\"favorite\":%s}", (long long)a->pid, a->on ? "true" : "false");
         e = nextendo_call("POST", "/api/friends/favorite", json, body, SMALL_BODY, &status, &retry);
-        refused = status == 400 ? TR("That request is no longer there.") : NULL;
+        refused = status == 400 ? TR("nx_friends.that_request_is_no_longer_there", "That request is no longer there.") : NULL;
     }
     free(body);
     if (e != NXE_OK) {

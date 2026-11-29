@@ -16,29 +16,27 @@ static const struct {
     const char *title, *caption, *reading, *empty, *nextendo, *mkwmp, *row, *renamed, *clear, *clear_again, *clear_desc,
         *cleared, *race, *gone, *players, *you, *no_name, *used_names, *key;
 } kRacesEn = {
-// i18n:begin
-    .title = "Previous Races",
-    .caption = "The players of your online races: the last 5 races, kept for 48 hours on this device. Nothing is sent anywhere: "
-               "you choose whether to copy a report.",
-    .reading = "Reading...",
-    .empty = "No online races in the last 48 hours. The players of your next online races will be listed here.",
+    .title = K("races.title", "Previous Races"),
+    .caption = K("races.caption", "The players of your online races: the last 5 races, kept for 48 hours on this device. Nothing is sent anywhere: "
+               "you choose whether to copy a report."),
+    .reading = K("races.reading", "Reading..."),
+    .empty = K("races.empty", "No online races in the last 48 hours. The players of your next online races will be listed here."),
     .nextendo = "Nextendo Network",
-    .mkwmp = "MKWMP server",
-    .row = "Players: %d",
-    .renamed = "Name changes: %d",
-    .clear = "Clear History",
-    .clear_again = "Press again to clear",
-    .clear_desc = "Deletes every saved race from this device. This cannot be undone.",
-    .cleared = "History cleared",
-    .race = "Race",
-    .gone = "This race is no longer saved on this device. Only the last 5 races are kept, for 48 hours.",
-    .players = "PLAYERS" DOT "%d",
-    .you = "You",
-    .no_name = "(no name)",
-    .used_names = "Used %d names",
-    .key = "Match %s",
+    .mkwmp = K("races.mkwmp", "MKWMP server"),
+    .row = K("races.row", "Players: %d"),
+    .renamed = K("races.renamed", "Name changes: %d"),
+    .clear = K("races.clear", "Clear History"),
+    .clear_again = K("races.clear_again", "Press again to clear"),
+    .clear_desc = K("races.clear_desc", "Deletes every saved race from this device. This cannot be undone."),
+    .cleared = K("races.cleared", "History cleared"),
+    .race = K("races.race", "Race"),
+    .gone = K("races.gone", "This race is no longer saved on this device. Only the last 5 races are kept, for 48 hours."),
+    .players = K("races.players", "PLAYERS" DOT "%d"),
+    .you = K("races.you", "You"),
+    .no_name = K("races.no_name", "(no name)"),
+    .used_names = K("races.used_names", "Used %d names"),
+    .key = K("races.key", "Match %s"),
 };
-// i18n:end
 MKWMP_STR_TABLE(kRaces, kRacesEn)
 #define kRaces (*kRaces_get_())
 
@@ -212,9 +210,9 @@ int mkwmp_page_races_register(int order) {
     memset(&P, 0, sizeof P);
     plat_store(&g_reading, 0);
     races_set_data_source(data_dir);
-    int ok = ui_nav((MkwUiNavItem){.page = "online", .id = "races", .label = kRaces.title, .icon = ui_icon("flag"), .order = order,
+    int ok = ui_nav((MkwUiNavItem){.page = "online", .id = "races", UI_LABEL(kRacesEn.title), .icon = ui_icon("flag"), .order = order,
                                    .build = build_races});
-    ok &= ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "race", .title = kRaces.race, .build = build_race});
+    ok &= ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "race", UI_TITLE(kRacesEn.race), .build = build_race});
     online_core_post(job_prune, NULL);
     return ok;
 }

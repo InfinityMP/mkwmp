@@ -30,49 +30,47 @@ static const struct {
     const char *note[6];     // FRIENDS_NOW ... FRIENDS_REMOVED by FriendsNote
     const char *error[14];   // from FRIENDS_E_FIRST
 } kFriendsEn = {
-// i18n:begin
-    .title = "Friends",
-    .reading = "Reading...",
-    .summary = "%d of %d online",
-    .add = "Add a friend",
-    .add_hint = "Add a friend by gamertag",
-    .add_button = "Add",
-    .asking = "Asking the server...",
-    .loading = "Loading your friends...",
-    .on_server = "Friends are kept on the server, and are your friends in the game.",
-    .empty = "No friends yet. Add someone by their gamertag above.",
-    .register_first = "Register your gamertag to add friends (Mods > MKWMP > Options > Profile).",
-    .no_consent = "Accept the server's privacy policy to see your friends (Mods > MKWMP > Options > Privacy).",
-    .locked_title = "Friends live on an MKWMP server",
-    .locked_text = "Choose a server to add friends, see who is racing and play together (Mods > MKWMP > Options > Servers).",
-    .name_rule = "3-16 letters, digits, - or _ (no spaces)",
-    .requests = "REQUESTS" DOT "%d",
-    .friends = "FRIENDS" DOT "%d ONLINE",
-    .sent = "SENT" DOT "%d",
-    .wants = "wants to be friends",
-    .request_sent = "request sent",
-    .playing = "Racing",
-    .online = "Online",
-    .offline = "Offline",
-    .accept = "Accept",
-    .decline = "Decline",
-    .cancel = "Cancel",
-    .remove = "Remove Friend",
-    .remove_again = "Press again to remove",
-    .more = "and %d more",
+    .title = K("friends.title", "Friends"),
+    .reading = K("friends.reading", "Reading..."),
+    .summary = K("friends.summary", "%d of %d online"),
+    .add = K("friends.add", "Add a friend"),
+    .add_hint = K("friends.add_hint", "Add a friend by gamertag"),
+    .add_button = K("friends.add_button", "Add"),
+    .asking = K("friends.asking", "Asking the server..."),
+    .loading = K("friends.loading", "Loading your friends..."),
+    .on_server = K("friends.on_server", "Friends are kept on the server, and are your friends in the game."),
+    .empty = K("friends.empty", "No friends yet. Add someone by their gamertag above."),
+    .register_first = K("friends.register_first", "Register your gamertag to add friends (Mods > MKWMP > Options > Profile)."),
+    .no_consent = K("friends.no_consent", "Accept the server's privacy policy to see your friends (Mods > MKWMP > Options > Privacy)."),
+    .locked_title = K("friends.locked_title", "Friends live on an MKWMP server"),
+    .locked_text = K("friends.locked_text", "Choose a server to add friends, see who is racing and play together (Mods > MKWMP > Options > Servers)."),
+    .name_rule = K("friends.name_rule", "3-16 letters, digits, - or _ (no spaces)"),
+    .requests = K("friends.requests", "REQUESTS" DOT "%d"),
+    .friends = K("friends.friends", "FRIENDS" DOT "%d ONLINE"),
+    .sent = K("friends.sent", "SENT" DOT "%d"),
+    .wants = K("friends.wants", "wants to be friends"),
+    .request_sent = K("friends.request_sent", "request sent"),
+    .playing = K("friends.playing", "Racing"),
+    .online = K("friends.online", "Online"),
+    .offline = K("friends.offline", "Offline"),
+    .accept = K("friends.accept", "Accept"),
+    .decline = K("friends.decline", "Decline"),
+    .cancel = K("friends.cancel", "Cancel"),
+    .remove = K("friends.remove", "Remove Friend"),
+    .remove_again = K("friends.remove_again", "Press again to remove"),
+    .more = K("friends.more", "and %d more"),
     .in_game = "",
-    .note = {"", "You and %s are friends now.", "Request sent to %s.", "Request from %s declined.", "Request to %s cancelled.",
-             "%s removed from your friends."},
-    .error = {"Can't reach the server right now.", "3-16 letters, digits, - or _ (no spaces)",
-              "Nobody has that gamertag on this server.", "That is your own gamertag.", "You are friends already.",
-              "You already asked them. They have to accept.", "The list is full: 100 friends, 50 requests waiting.",
-              "That request is gone.", "Too many tries. Wait %d min, then try again.",
-              "Accept the server's privacy policy first (Mods > MKWMP > Options > Privacy).",
-              "The server does not take the saved PIN. Check it in Mods > MKWMP > Options > Profile.",
-              "This gamertag is not registered on this server (Mods > MKWMP > Options > Profile).",
-              "This server does not let this gamertag or this connection in (banned).", "The server refused: %s"},
+    .note = {"", K("friends.note.1", "You and %s are friends now."), K("friends.note.2", "Request sent to %s."), K("friends.note.3", "Request from %s declined."), K("friends.note.4", "Request to %s cancelled."),
+             K("friends.note.5", "%s removed from your friends.")},
+    .error = {K("friends.error.0", "Can't reach the server right now."), K("friends.error.1", "3-16 letters, digits, - or _ (no spaces)"),
+              K("friends.error.2", "Nobody has that gamertag on this server."), K("friends.error.3", "That is your own gamertag."), K("friends.error.4", "You are friends already."),
+              K("friends.error.5", "You already asked them. They have to accept."), K("friends.error.6", "The list is full: 100 friends, 50 requests waiting."),
+              K("friends.error.7", "That request is gone."), K("friends.error.8", "Too many tries. Wait %d min, then try again."),
+              K("friends.error.9", "Accept the server's privacy policy first (Mods > MKWMP > Options > Privacy)."),
+              K("friends.error.10", "The server does not take the saved PIN. Check it in Mods > MKWMP > Options > Profile."),
+              K("friends.error.11", "This gamertag is not registered on this server (Mods > MKWMP > Options > Profile)."),
+              K("friends.error.12", "This server does not let this gamertag or this connection in (banned)."), K("friends.error.13", "The server refused: %s")},
 };
-// i18n:end
 MKWMP_STR_TABLE(kFriends, kFriendsEn)
 #define kFriends (*kFriends_get_())
 
@@ -80,30 +78,28 @@ static const struct {
     const char *locked_title, *locked_text, *my_code, *copy_desc, *copied, *copy_failed, *add_hint, *code_rule, *hint, *empty,
         *met, *playing, *playing_game, *banned, *favorite, *unfavorite, *block, *block_again, *someone, *asking;
 } kNxEn = {
-// i18n:begin
-    .locked_title = "Your Nextendo friends",
-    .locked_text = "Sign in with Nextendo to see your friends, add new ones and know when they play (Mods > MKWMP > Options > "
-                   "Servers).",
-    .my_code = "Your friend code",
-    .copy_desc = "Puts your friend code on the clipboard.",
-    .copied = "Friend code copied.",
-    .copy_failed = "The friend code could not be copied.",
-    .add_hint = "Add a friend by friend code",
-    .code_rule = "A friend code looks like SW-1234-5678-9012.",
-    .hint = "These are your Nextendo friends. Add someone by their friend code.",
-    .empty = "No friends yet. Add someone by their friend code above.",
-    .met = "PLAYERS YOU MET" DOT "%d",
-    .playing = "Playing",
-    .playing_game = "Playing %s",
-    .banned = "Account closed",
-    .favorite = "Add to Favorites",
-    .unfavorite = "Remove from Favorites",
-    .block = "Block",
-    .block_again = "Press again to block",
-    .someone = "A player",
-    .asking = "Asking Nextendo Network...",
+    .locked_title = K("friends_nx.locked_title", "Your Nextendo friends"),
+    .locked_text = K("friends_nx.locked_text", "Sign in with Nextendo to see your friends, add new ones and know when they play (Mods > MKWMP > Options > "
+                   "Servers)."),
+    .my_code = K("friends_nx.my_code", "Your friend code"),
+    .copy_desc = K("friends_nx.copy_desc", "Puts your friend code on the clipboard."),
+    .copied = K("friends_nx.copied", "Friend code copied."),
+    .copy_failed = K("friends_nx.copy_failed", "The friend code could not be copied."),
+    .add_hint = K("friends_nx.add_hint", "Add a friend by friend code"),
+    .code_rule = K("friends_nx.code_rule", "A friend code looks like SW-1234-5678-9012."),
+    .hint = K("friends_nx.hint", "These are your Nextendo friends. Add someone by their friend code."),
+    .empty = K("friends_nx.empty", "No friends yet. Add someone by their friend code above."),
+    .met = K("friends_nx.met", "PLAYERS YOU MET" DOT "%d"),
+    .playing = K("friends_nx.playing", "Playing"),
+    .playing_game = K("friends_nx.playing_game", "Playing %s"),
+    .banned = K("friends_nx.banned", "Account closed"),
+    .favorite = K("friends_nx.favorite", "Add to Favorites"),
+    .unfavorite = K("friends_nx.unfavorite", "Remove from Favorites"),
+    .block = K("friends_nx.block", "Block"),
+    .block_again = K("friends_nx.block_again", "Press again to block"),
+    .someone = K("friends_nx.someone", "A player"),
+    .asking = K("friends_nx.asking", "Asking Nextendo Network..."),
 };
-// i18n:end
 MKWMP_STR_TABLE(kNx, kNxEn)
 #define kNx (*kNx_get_())
 
@@ -112,33 +108,31 @@ static const struct {
         *test_title, *test_text, *locked, *locked_nx, *is_online, *is_playing, *wants, *online_body, *playing_body, *request_body,
         *more, *more_body, *chip, *chip_sub;
 } kNotifyEn = {
-// i18n:begin
-    .title = "Notifications",
-    .when = "Notify Me When",
-    .online = "A friend comes online",
-    .playing = "A friend starts playing",
-    .requests = "Someone sends me a friend request",
-    .online_desc = "A notification when a friend opens the game or its start screen.",
-    .playing_desc = "A notification when a friend goes online in the game.",
-    .requests_desc = "A notification when someone asks to be your friend.",
-    .test = "Show a Test Notification",
-    .test_desc = "Shows a sample notification.",
-    .test_title = "Luna is online",
-    .test_text = "This is what a friend notification looks like.",
-    .locked = "Friend notifications need a server (Mods > MKWMP > Options > Servers).",
-    .locked_nx = "Sign in with Nextendo to get friend notifications (Mods > MKWMP > Options > Servers).",
-    .is_online = "%s is online",
-    .is_playing = "%s is playing",
-    .wants = "%s wants to be your friend",
-    .online_body = "Your friend is on the server.",
-    .playing_body = "Your friend is in MKW online.",
-    .request_body = "Open Friends to accept or decline.",
-    .more = "Friends: %d more",
-    .more_body = "Open Friends to see what is new.",
-    .chip = "Friends",
-    .chip_sub = "%d online",
+    .title = K("notify.title", "Notifications"),
+    .when = K("notify.when", "Notify Me When"),
+    .online = K("notify.online", "A friend comes online"),
+    .playing = K("notify.playing", "A friend starts playing"),
+    .requests = K("notify.requests", "Someone sends me a friend request"),
+    .online_desc = K("notify.online_desc", "A notification when a friend opens the game or its start screen."),
+    .playing_desc = K("notify.playing_desc", "A notification when a friend goes online in the game."),
+    .requests_desc = K("notify.requests_desc", "A notification when someone asks to be your friend."),
+    .test = K("notify.test", "Show a Test Notification"),
+    .test_desc = K("notify.test_desc", "Shows a sample notification."),
+    .test_title = K("notify.test_title", "Luna is online"),
+    .test_text = K("notify.test_text", "This is what a friend notification looks like."),
+    .locked = K("notify.locked", "Friend notifications need a server (Mods > MKWMP > Options > Servers)."),
+    .locked_nx = K("notify.locked_nx", "Sign in with Nextendo to get friend notifications (Mods > MKWMP > Options > Servers)."),
+    .is_online = K("notify.is_online", "%s is online"),
+    .is_playing = K("notify.is_playing", "%s is playing"),
+    .wants = K("notify.wants", "%s wants to be your friend"),
+    .online_body = K("notify.online_body", "Your friend is on the server."),
+    .playing_body = K("notify.playing_body", "Your friend is in MKW online."),
+    .request_body = K("notify.request_body", "Open Friends to accept or decline."),
+    .more = K("notify.more", "Friends: %d more"),
+    .more_body = K("notify.more_body", "Open Friends to see what is new."),
+    .chip = K("notify.chip", "Friends"),
+    .chip_sub = K("notify.chip_sub", "%d online"),
 };
-// i18n:end
 MKWMP_STR_TABLE(kNotify, kNotifyEn)
 #define kNotify (*kNotify_get_())
 
@@ -481,12 +475,12 @@ void mkwmp_page_friends_badges(void) {
         char sub[48];
         snprintf(sub, sizeof sub, kNotify.chip_sub, online);
         g_badge_online = online, g_badge_requests = requests;
-        ui_home((MkwUiHomeItem){.kind = MKW_UI_HOME_DOCK, .id = "friends", .title = kFriends.title, .icon = ui_icon("friends"),
+        ui_home((MkwUiHomeItem){.kind = MKW_UI_HOME_DOCK, .id = "friends", UI_TITLE(kFriendsEn.title), .icon = ui_icon("friends"),
                                 .badge = requests, .tone = requests ? MKW_UI_TONE_INFO : MKW_UI_TONE_NORMAL, .page = "friends"});
-        ui_home((MkwUiHomeItem){.kind = MKW_UI_HOME_SIDEBAR, .id = "friends-online", .title = kNotify.chip, .subtitle = sub,
+        ui_home((MkwUiHomeItem){.kind = MKW_UI_HOME_SIDEBAR, .id = "friends-online", UI_TITLE(kNotifyEn.chip), .subtitle = sub,
                                 .icon = ui_icon("friends"), .badge = online, .tone = online ? MKW_UI_TONE_OK : MKW_UI_TONE_DIM,
                                 .page = "friends"});
-        ui_nav((MkwUiNavItem){.page = "online", .id = "friends", .label = kFriends.title, .icon = ui_icon("friends"),
+        ui_nav((MkwUiNavItem){.page = "online", .id = "friends", UI_LABEL(kFriendsEn.title), .icon = ui_icon("friends"),
                               .badge = requests, .order = g_online_order, .build = build_friends});
     }
     plat_unlock(&g_badge_lock);
@@ -571,8 +565,8 @@ int mkwmp_page_friends_register(int notifications_order, int online_order) {
     plat_lock(&g_badge_lock);
     g_badge_online = g_badge_requests = -1, g_online_order = online_order;
     plat_unlock(&g_badge_lock);
-    int ok = ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "friends", .title = kFriends.title, .build = build_friends});
-    ok &= ui_nav((MkwUiNavItem){.page = "options", .id = "notifications", .label = kNotify.title, .icon = ui_icon("bell"),
+    int ok = ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "friends", UI_TITLE(kFriendsEn.title), .build = build_friends});
+    ok &= ui_nav((MkwUiNavItem){.page = "options", .id = "notifications", UI_LABEL(kNotifyEn.title), .icon = ui_icon("bell"),
                                 .order = notifications_order, .build = build_notifications});
     mkwmp_page_friends_badges();   // the dock icon, the side entry and online/friends, with nothing to count yet
     friendsvc_on_events(on_events);

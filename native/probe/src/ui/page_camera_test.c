@@ -20,21 +20,19 @@ static const struct {
     const char *title, *starting, *first_picture, *missing, *failed, *device, *first, *mirror, *mirror_desc, *private_text,
         *in_game, *in_game_idle;
 } kTextEn = {
-// i18n:begin
-    .title = "Camera test",
-    .starting = "Starting the camera...",
-    .first_picture = "Waiting for the first picture...",
-    .missing = "The camera library (mkwmp-camera) was not found next to the mod: this PC cannot capture.",
-    .failed = "The camera could not be opened. Another program may be using it, or it was unplugged.",
-    .device = "Camera: %s",
-    .first = "First camera",
-    .mirror = "Mirror my picture",
-    .mirror_desc = "Shows the picture as in a mirror, here and to your friends.",
-    .private_text = "Only you see this picture. It is not sent anywhere.",
-    .in_game = "The game's camera is on: this is its picture.",
-    .in_game_idle = "In the game the camera runs in a friend room. Test it from the start screen.",
+    .title = K("camera_test.title", "Camera test"),
+    .starting = K("camera_test.starting", "Starting the camera..."),
+    .first_picture = K("camera_test.first_picture", "Waiting for the first picture..."),
+    .missing = K("camera_test.missing", "The camera library (mkwmp-camera) was not found next to the mod: this PC cannot capture."),
+    .failed = K("camera_test.failed", "The camera could not be opened. Another program may be using it, or it was unplugged."),
+    .device = K("camera_test.device", "Camera: %s"),
+    .first = K("camera_test.first", "First camera"),
+    .mirror = K("camera_test.mirror", "Mirror my picture"),
+    .mirror_desc = K("camera_test.mirror_desc", "Shows the picture as in a mirror, here and to your friends."),
+    .private_text = K("camera_test.private_text", "Only you see this picture. It is not sent anywhere."),
+    .in_game = K("camera_test.in_game", "The game's camera is on: this is its picture."),
+    .in_game_idle = K("camera_test.in_game_idle", "In the game the camera runs in a friend room. Test it from the start screen."),
 };
-// i18n:end
 MKWMP_STR_TABLE(kText, kTextEn)
 #define kText (*kText_get_())
 
@@ -139,6 +137,6 @@ static void build_camera_test(const MkwUiBuilder *b, void *user) {
 }
 
 int mkwmp_page_camera_test_register(void) {
-    return ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "camera-test", .title = kText.title,
+    return ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "camera-test", UI_TITLE(kTextEn.title),
                                .build = build_camera_test});
 }

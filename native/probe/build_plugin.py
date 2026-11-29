@@ -31,6 +31,7 @@ tests/test_ingame.cpp for the host (Windows or Linux) and runs it: a fake plugin
 <game>/mods/), with whatever was built, and zips it:
 
     build/plugin/mod/mkwmp/mod.json
+    build/plugin/mod/mkwmp/i18n/<lang>.json              (the mod's texts, which the runtime reads: i18n/*.json but map.json)
     build/plugin/mod/mkwmp/plugin/mkwmp.dll, mkwmp.so    (only libraries with mkw_plugin_init go in plugin/: the
                                                          runtime loads every one there)
     build/plugin/mod/mkwmp/mkwmp-voice.dll, libmkwmp-voice.so   (when native/voice built them; the probe's home is
@@ -109,9 +110,10 @@ NATIVE_UI = NATIVE_UI + ["ui/page_privacy.c", "ui/page_welcome.c"]
 # M11, updates: the release list and the hand-over to the mod's updater (online/update.c), Options > Updates
 # (ui/page_about.c), and the version order both share with the updater (updater/upd_semver.c)
 NATIVE_UI = NATIVE_UI + ["online/update.c", "ui/page_about.c", "updater/upd_semver.c"]
-# M9, the texts in the menu language: ui/strings.c and the tables tools/i18n/mod_catalog.py generates from the launcher's
-# catalogs (ui/strings_en.c is the English ids, ui/strings_<language>.c a table each)
-STRINGS = ["ui/strings.c"] + sorted(f"ui/{p.name}" for p in (SRC / "ui").glob("strings_*.c"))
+# M9, the texts in the menu language: ui/strings.c asks the runtime, which reads the mod's catalogs (i18n/<lang>.json,
+# written by tools/i18n/mod_catalog.py, copied into the mod's folder by --package). No translation is compiled in.
+STRINGS = ["ui/strings.c"]
+I18N = HERE / "i18n"
 NATIVE_UI = NATIVE_UI + STRINGS
 # the updater itself, a program of its own in the mod's folder (src/updater/): mkwmp-updater.exe on Windows from these,
 # mkwmp-updater.sh on Linux as it is
@@ -258,9 +260,11 @@ def test_ui(zig, lib):
 
 
 def test_strings(zig, windows, target, out_dir):
-    """tests/test_strings.c for the host (M9): the menu language onto the launcher catalogs, lookups, formats, the page
-    table copies, and real pages built in English, pt-BR and a language with no catalog (ui/strings.c, the generated
-    ui/strings_*.c) against the fake "ui" extension. Also tools/i18n/mod_catalog.py --check: the tables are not stale."""
+    """tests/test_strings.c for the host (M9): the mod's keys through the runtime's catalogs for mods (the fake "ui"
+    extension reads native/probe/i18n as the runtime reads mods/mkwmp/i18n): the chain of languages, formats, texts
+    that do not fit, the page table copies, real pages and titles in English, pt-BR and ja, and a runtime from before
+    the catalogs (English). Also tools/i18n/mod_catalog.py --check (the catalogs are complete and not stale) and
+    tests/test_i18n.py (their rules)."""
     import tempfile
     exe = out_dir / ("test_strings.exe" if windows else "test_strings")
     run([sys.executable, "-I", str(HERE.parent.parent / "tools" / "i18n" / "mod_catalog.py"), "--check"])
@@ -270,7 +274,9 @@ def test_strings(zig, windows, target, out_dir):
         + [str(SRC / s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
         + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
     with tempfile.TemporaryDirectory() as tmp:
-        run([str(exe)], env=test_env(tmp))
+        bad = pathlib.Path(tmp) / "catalogs"
+        bad.mkdir()
+        run([str(exe), str(I18N), str(bad)], env=test_env(tmp))
 
 
 def test_welcome(zig, windows, target, out_dir):
@@ -553,6 +559,7 @@ def package(version):
             print("package:", dst.relative_to(root), flush=True)
     if not any((mod / "plugin").iterdir()):
         sys.exit("build_plugin.py --package: no plugin library was built")
+    package_catalogs(root, mod)
     package_updater(root, mod)
     meta = {"title": "MKWMP online play", "version": version, "has_plugin": True}
     (mod / "mod.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
@@ -562,6 +569,21 @@ def package(version):
             if f.is_file():
                 out.write(f, f.relative_to(root).as_posix())
     print("packaged", z, z.stat().st_size, "bytes", flush=True)
+
+
+def package_catalogs(root, mod):
+    """The mod's texts, where the runtime reads them: mods/mkwmp/i18n/<lang>.json, one per menu language the mod has
+    (i18n/en.json and the launcher's languages under the runtime's codes; map.json and src/ are the generator's)."""
+    sys.path.insert(0, str(HERE.parent.parent / "tools" / "i18n"))
+    import mod_catalog
+    names = sorted(n for n in mod_catalog.generated_names() if n.endswith(".json"))
+    missing = [n for n in names if not (I18N / n).exists()]
+    if missing:
+        sys.exit("build_plugin.py --package: no i18n/" + ", ".join(missing) + " (run tools/i18n/mod_catalog.py)")
+    (mod / "i18n").mkdir()
+    for n in names:
+        shutil.copy2(I18N / n, mod / "i18n" / n)
+    print("package:", (mod / "i18n").relative_to(root), len(names), "catalogs", flush=True)
 
 
 RUNTIME_PIN = HERE / "runtime.pin"

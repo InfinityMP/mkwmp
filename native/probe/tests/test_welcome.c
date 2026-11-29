@@ -187,19 +187,19 @@ static void test_mkwmp_first_run(void) {
     welcome(1);
     EXPECT_HAS("section \"Welcome to MKWMP\"\n");
     EXPECT_HAS("section \"1. Where do you play online?\"\n");
-    EXPECT_HAS("row_choice wl.network \"Play online on\" 1 [Nextendo Network|MKWMP servers]\n");
+    EXPECT_HAS("row_choice wl.network \"Play online on\" 0 [MKWMP servers|Nextendo Network]\n");
     EXPECT_HAS("section \"2. Pick a server\"\n");
     assert(fake_ui_has(MKW_UI_NAV_ITEM, "options/privacy"));
-    fake_ui_value_int("wl.network", 0);
+    fake_ui_value_int("wl.network", 1);
     welcome(0);
-    EXPECT_HAS("row_choice wl.network \"Play online on\" 0 [Nextendo Network|MKWMP servers]\n");
+    EXPECT_HAS("row_choice wl.network \"Play online on\" 1 [MKWMP servers|Nextendo Network]\n");
     WAIT(setting_is("play_on", "nextendo"));
     welcome(0);
     EXPECT_HAS("section \"2. Your Nextendo account\"\n");
     assert(!fake_ui_has(MKW_UI_NAV_ITEM, "options/privacy"));   // Privacy is there only while MKWMP is the provider
-    fake_ui_value_int("wl.network", 1);
+    fake_ui_value_int("wl.network", 0);
     welcome(0);
-    EXPECT_HAS("row_choice wl.network \"Play online on\" 1 [Nextendo Network|MKWMP servers]\n");   // at once, before the settings say so
+    EXPECT_HAS("row_choice wl.network \"Play online on\" 0 [MKWMP servers|Nextendo Network]\n");   // at once, before the settings say so
     WAIT(setting_is("play_on", "mkwmp"));
     welcome(0);
     assert(fake_ui_has(MKW_UI_NAV_ITEM, "options/privacy"));
@@ -364,7 +364,7 @@ static void test_nextendo_first_run(void) {
     WAIT(view().loaded);
     assert(!step_done() && !(step_flags() & MKW_UI_WELCOME_REQUIRED));
     welcome(1);
-    EXPECT_HAS("row_choice wl.network \"Play online on\" 0 [Nextendo Network|MKWMP servers]\n");
+    EXPECT_HAS("row_choice wl.network \"Play online on\" 1 [MKWMP servers|Nextendo Network]\n");
     EXPECT_HAS("section \"2. Your Nextendo account\"\n");
     EXPECT_HAS("text normal \"Sign in with your Nextendo account to race online on Nextendo Network.\"\n");
     EXPECT_HAS("MKWMP's privacy policy does not apply there");
@@ -406,7 +406,7 @@ static void test_nextendo_first_run(void) {
     EXPECT_NOT("wl.later");
     assert(mkwmp_welcome_ready() && setting_is("play_on", "nextendo") && setting_none("pin"));
     // back to MKWMP servers: nothing of it is set up, so the step goes back
-    fake_ui_value_int("wl.network", 1);
+    fake_ui_value_int("wl.network", 0);
     welcome(0);
     WAIT(setting_is("play_on", "mkwmp"));
     WAIT(!step_done());
@@ -437,7 +437,7 @@ static void test_skip(void) {
     char page[64];
     assert(fake_ui_activate(MKW_UI_HOME_ITEM, "online-setup", page, sizeof page) && !strcmp(page, "welcome"));
     // Back out of a half-made choice: MKWMP servers picked, nothing else: still nothing required, nothing saved but the network
-    fake_ui_value_int("wl.network", 1);
+    fake_ui_value_int("wl.network", 0);
     welcome(0);
     WAIT(setting_is("play_on", "mkwmp"));
     assert(setting_none("server") && setting_none("pin") && !step_done());

@@ -29,47 +29,45 @@ enum {
     S_COUNT
 };
 
-// i18n:begin
 static const char *const kEn[S_COUNT] = {
     [S_NONE] = "",
-    [S_NAV] = "Privacy",
-    [S_SECTION] = "Privacy Policy",
-    [S_FROM] = "The policy of {host}",
-    [S_VERSION] = "version {version}",
-    [S_LOADING] = "Reading the policy of {host}...",
-    [S_NO_SERVER] = "Choose a server first (Options > Servers): the policy is the server's.",
-    [S_NO_POLICY] = "{host} publishes no privacy policy of its own.",
-    [S_UNREACHABLE] = "The policy of {host} could not be read now.",
-    [S_RETRY] = "Try Again",
-    [S_CUT] = "The policy is longer than this page can show. Read it in your browser: {host}/privacy",
-    [S_NO_DOCUMENT] = "This version of the game cannot show the policy here. Read it in your browser:",
-    [S_OPEN] = "Open in the Browser",
-    [S_OTHER_NETWORK] = "This is the policy of MKWMP servers. On Nextendo Network, Nextendo's own terms apply.",
-    [S_CONSENT_SECTION] = "Your Consent",
-    [S_P1] = "MKWMP's online play, friends and voice chat are for adults: you must be 18 or older.",
-    [S_P2] = "The server keeps your gamertag, a hash of your PIN, your friends and any report you file. Unused gamertags "
-             "are deleted after a month; you can delete yours any time (Options > Profile).",
-    [S_P3] = "Voice chat works only in private rooms, relayed live to the players in your room; a camera you turn on is "
-             "shown only to mutual friends there. Neither is ever recorded.",
-    [S_P4] = "On this device the mod keeps your last 5 races for 48 hours: the players you raced with. They are never sent "
-             "to any server.",
-    [S_READ] = "Read the Privacy Policy",
-    [S_READ_DESC] = "The policy of your server, in full.",
-    [S_SWITCH] = "I'm 18 or older and I accept the privacy policy",
-    [S_ACCEPTED] = "Accepted",
-    [S_NOT_ACCEPTED] = "Not accepted",
-    [S_CAPTION_ON] = "Kept by this server with your profile. Turn it off to withdraw: friends, voice and seats then stop "
-                     "until you accept again.",
-    [S_CAPTION_OFF] = "This server has no consent from you for its current privacy policy. Friends, voice and a seat wait "
-                      "for it.",
-    [S_NO_PROFILE] = "Register a gamertag first: the server keeps your consent with your profile.",
-    [S_WITHDRAW_TITLE] = "Withdraw your consent?",
-    [S_WITHDRAW_BODY] = "Friends, voice chat and seats on {host} stop until you accept the privacy policy again. Your "
-                        "profile stays.",
-    [S_WITHDRAW_YES] = "Withdraw",
-    [S_BUSY] = "Asking the server...",
+    [S_NAV] = K("privacy.nav", "Privacy"),
+    [S_SECTION] = K("privacy.section", "Privacy Policy"),
+    [S_FROM] = K("privacy.from", "The policy of {host}"),
+    [S_VERSION] = K("privacy.version", "version {version}"),
+    [S_LOADING] = K("privacy.loading", "Reading the policy of {host}..."),
+    [S_NO_SERVER] = K("privacy.no_server", "Choose a server first (Options > Servers): the policy is the server's."),
+    [S_NO_POLICY] = K("privacy.no_policy", "{host} publishes no privacy policy of its own."),
+    [S_UNREACHABLE] = K("privacy.unreachable", "The policy of {host} could not be read now."),
+    [S_RETRY] = K("privacy.retry", "Try Again"),
+    [S_CUT] = K("privacy.cut", "The policy is longer than this page can show. Read it in your browser: {host}/privacy"),
+    [S_NO_DOCUMENT] = K("privacy.no_document", "This version of the game cannot show the policy here. Read it in your browser:"),
+    [S_OPEN] = K("privacy.open", "Open in the Browser"),
+    [S_OTHER_NETWORK] = K("privacy.other_network", "This is the policy of MKWMP servers. On Nextendo Network, Nextendo's own terms apply."),
+    [S_CONSENT_SECTION] = K("privacy.consent_section", "Your Consent"),
+    [S_P1] = K("privacy.p1", "MKWMP's online play, friends and voice chat are for adults: you must be 18 or older."),
+    [S_P2] = K("privacy.p2", "The server keeps your gamertag, a hash of your PIN, your friends and any report you file. Unused gamertags "
+             "are deleted after a month; you can delete yours any time (Options > Profile)."),
+    [S_P3] = K("privacy.p3", "Voice chat works only in private rooms, relayed live to the players in your room; a camera you turn on is "
+             "shown only to mutual friends there. Neither is ever recorded."),
+    [S_P4] = K("privacy.p4", "On this device the mod keeps your last 5 races for 48 hours: the players you raced with. They are never sent "
+             "to any server."),
+    [S_READ] = K("privacy.read", "Read the Privacy Policy"),
+    [S_READ_DESC] = K("privacy.read_desc", "The policy of your server, in full."),
+    [S_SWITCH] = K("privacy.switch", "I'm 18 or older and I accept the privacy policy"),
+    [S_ACCEPTED] = K("privacy.accepted", "Accepted"),
+    [S_NOT_ACCEPTED] = K("privacy.not_accepted", "Not accepted"),
+    [S_CAPTION_ON] = K("privacy.caption_on", "Kept by this server with your profile. Turn it off to withdraw: friends, voice and seats then stop "
+                     "until you accept again."),
+    [S_CAPTION_OFF] = K("privacy.caption_off", "This server has no consent from you for its current privacy policy. Friends, voice and a seat wait "
+                      "for it."),
+    [S_NO_PROFILE] = K("privacy.no_profile", "Register a gamertag first: the server keeps your consent with your profile."),
+    [S_WITHDRAW_TITLE] = K("privacy.withdraw_title", "Withdraw your consent?"),
+    [S_WITHDRAW_BODY] = K("privacy.withdraw_body", "Friends, voice chat and seats on {host} stop until you accept the privacy policy again. Your "
+                        "profile stays."),
+    [S_WITHDRAW_YES] = K("privacy.withdraw_yes", "Withdraw"),
+    [S_BUSY] = K("privacy.busy", "Asking the server..."),
 };
-// i18n:end
 
 static const char *T(int id) { return id > 0 && id < S_COUNT && kEn[id] ? mkwmp_str(kEn[id]) : ""; }
 
@@ -341,7 +339,7 @@ int mkwmp_page_privacy_register(int order) {
     P.state = POLICY_NONE, P.base[0] = 0, P.version[0] = 0, P.len = 0, P.doc_set = 0;   // the runtime dropped its copy
     plat_unlock(&P.lock);
     C.withdraw = 0, C.began = 0;
-    int ok = ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "privacy", .title = T(S_SECTION),
+    int ok = ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "privacy", UI_TITLE(kEn[S_SECTION]),
                                  .build = page_privacy_build});
     g_nav_order = order, g_nav_on = 0;
     mkwmp_servers_set_provider_hook(mkwmp_privacy_nav_sync);
@@ -353,7 +351,7 @@ void mkwmp_privacy_nav_sync(void) {
     int want = nextendo_provider() == NX_PLAY_MKWMP;
     if (want == g_nav_on) return;
     if (want) {
-        if (!ui_nav((MkwUiNavItem){.page = "options", .id = "privacy", .label = T(S_NAV), .icon = ui_icon("shield"),
+        if (!ui_nav((MkwUiNavItem){.page = "options", .id = "privacy", UI_LABEL(kEn[S_NAV]), .icon = ui_icon("shield"),
                                    .order = g_nav_order, .build = page_privacy_build}))
             return;
     } else {

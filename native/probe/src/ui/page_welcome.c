@@ -36,85 +36,83 @@ enum {
     S_COUNT
 };
 
-// i18n:begin
 static const char *const kEn[S_COUNT] = {
     [S_NONE] = "",
-    [S_TITLE] = "Welcome to MKWMP",
-    [S_INTRO] = "MKWMP takes you online: friends, voice chat and races with other players. Playing offline works without "
-                "any of this, and you can come back to it from the home screen.",
-    [S_READING] = "Reading your settings...",
-    [S_BUSY] = "Asking the server...",
-    [S_NET_SECTION] = "1. Where do you play online?",
-    [S_NET_ROW] = "Play online on",
-    [S_NET_DESC] = "Nextendo Network uses your Nextendo account. MKWMP servers are community servers with a gamertag and a PIN.",
+    [S_TITLE] = K("welcome.title", "Welcome to MKWMP"),
+    [S_INTRO] = K("welcome.intro", "MKWMP takes you online: friends, voice chat and races with other players. Playing offline works without "
+                "any of this, and you can come back to it from the home screen."),
+    [S_READING] = K("welcome.reading", "Reading your settings..."),
+    [S_BUSY] = K("welcome.busy", "Asking the server..."),
+    [S_NET_SECTION] = K("welcome.net_section", "1. Where do you play online?"),
+    [S_NET_ROW] = K("welcome.net_row", "Play online on"),
+    [S_NET_DESC] = K("welcome.net_desc", "Nextendo Network uses your Nextendo account. MKWMP servers are community servers with a gamertag and a PIN."),
     [S_NET_NEXTENDO] = "Nextendo Network",
-    [S_NET_MKWMP] = "MKWMP servers",
-    [S_IN_GAME] = "Online play is set up from the start screen: the game cannot change it while it runs.",
-    [S_SRV_SECTION] = "2. Pick a server",
-    [S_SRV_CARD] = "Server",
-    [S_SRV_CARD_TEXT] = "You play on {server}. More servers are in Options > Servers.",
-    [S_SRV_CHANGE] = "Choose Another Server",
-    [S_SRV_PICK] = "Choose the server you want to play on.",
-    [S_SRV_NONE] = "No server is listed. Type the address of one below.",
-    [S_SRV_LOADING] = "Looking for servers...",
-    [S_SRV_USE] = "Use",
-    [S_SRV_KEEP] = "Keep This Server",
-    [S_SRV_ADDRESS] = "Server address",
+    [S_NET_MKWMP] = K("welcome.net_mkwmp", "MKWMP servers"),
+    [S_IN_GAME] = K("welcome.in_game", "Online play is set up from the start screen: the game cannot change it while it runs."),
+    [S_SRV_SECTION] = K("welcome.srv_section", "2. Pick a server"),
+    [S_SRV_CARD] = K("welcome.srv_card", "Server"),
+    [S_SRV_CARD_TEXT] = K("welcome.srv_card_text", "You play on {server}. More servers are in Options > Servers."),
+    [S_SRV_CHANGE] = K("welcome.srv_change", "Choose Another Server"),
+    [S_SRV_PICK] = K("welcome.srv_pick", "Choose the server you want to play on."),
+    [S_SRV_NONE] = K("welcome.srv_none", "No server is listed. Type the address of one below."),
+    [S_SRV_LOADING] = K("welcome.srv_loading", "Looking for servers..."),
+    [S_SRV_USE] = K("welcome.srv_use", "Use"),
+    [S_SRV_KEEP] = K("welcome.srv_keep", "Keep This Server"),
+    [S_SRV_ADDRESS] = K("welcome.srv_address", "Server address"),
     [S_SRV_ADDRESS_HINT] = "https://...",
-    [S_SRV_ADDRESS_USE] = "Use This Server",
-    [S_SRV_ADDRESS_OK] = "An MKWMP server answered.",
-    [S_SRV_ADDRESS_CHECKING] = "Asking...",
-    [S_SRV_ADDRESS_BAD] = "No MKWMP server answered at this address.",
-    [S_SRV_MORE] = "More servers, their latency and the ones you hid: Options > Servers.",
-    [S_SRV_FAILED] = "The list of servers could not be read.",
-    [S_NAME_SECTION] = "3. Your gamertag",
-    [S_NAME] = "Gamertag",
-    [S_NAME_HINT] = "your gamertag",
-    [S_NAME_RULE] = "3 to 16 letters, digits, _ and -",
-    [S_PIN_RULE] = "A PIN has 6 digits.",
-    [S_WAIT] = "Wait for the server's answer.",
-    [S_PIN] = "PIN",
-    [S_PIN_HINT] = "PIN (6 digits)",
-    [S_REGISTER] = "Register",
-    [S_USE_PIN] = "Use",
-    [S_HAVE_PIN] = "I already have a PIN for this gamertag",
-    [S_NO_PIN] = "I have no PIN yet",
-    [S_HAVE_PIN_DESC] = "A gamertag you registered before, here or on another device, comes back with its PIN.",
-    [S_TAKEN_HINT] = "Not yours? Type another name above.",
-    [S_REGISTER_TEXT] = "Register a gamertag to play. You will get a 6-digit PIN. It will be registered on {server}.",
-    [S_PIN_NEW] = "Write this PIN down. It is the only key to this gamertag on another device, and it is shown only now: "
-                  "the server keeps only a hash of it.",
-    [S_PIN_SHOWN] = "PIN",
-    [S_PIN_OK] = "I Wrote It Down",
-    [S_ACCOUNT_CARD] = "Registered on {server}",
-    [S_PIN_FIRST] = "Write the PIN down first.",
-    [S_CONSENT_SECTION] = "4. Before you play online",
-    [S_NX_SECTION] = "2. Your Nextendo account",
-    [S_NX_TEXT] = "Sign in with your Nextendo account to race online on Nextendo Network.",
-    [S_NX_PRIVACY] = "The sign-in opens nextendo.network in your browser and stays on this device. Nothing of it is sent to "
-                     "MKWMP servers, and MKWMP's privacy policy does not apply there: Nextendo's own terms do.",
-    [S_NX_SIGN_IN] = "Sign in with Nextendo",
-    [S_NX_CREATE] = "Create a Nextendo Account",
-    [S_NX_WAITING] = "Waiting for the browser",
-    [S_NX_OPENED] = "Sign in on the page that opened in your browser. If no page opened, open this address in a browser on "
-                    "this device:",
-    [S_NX_NO_BROWSER] = "No browser could be opened from here. Open this address in a browser on this device:",
-    [S_NX_CANCEL] = "Cancel",
-    [S_NX_CARD] = "Friend code {code}",
-    [S_NX_CODE] = "Linked Nextendo account",
-    [S_NX_CHECKING] = "Asking Nextendo Network...",
-    [S_NX_ALLOWED] = "This account can go online.",
-    [S_NX_NO_BROWSER_PAGE] = "No browser could be opened from here. The page is nextendo.network/register.html",
-    [S_READY_SECTION] = "All set",
-    [S_READY_CARD] = "You are ready to race online.",
-    [S_READY_TEXT] = "Your online setup is done. Play, and open Online Play from the home screen.",
-    [S_DONE] = "Done",
-    [S_LATER] = "Not Now",
-    [S_LATER_TEXT] = "Online play stays off until this is done. Offline play is never affected.",
-    [S_CARD_TITLE] = "Set up online play",
-    [S_CARD_TEXT] = "Pick a network, register or sign in. Offline play works without it.",
+    [S_SRV_ADDRESS_USE] = K("welcome.srv_address_use", "Use This Server"),
+    [S_SRV_ADDRESS_OK] = K("welcome.srv_address_ok", "An MKWMP server answered."),
+    [S_SRV_ADDRESS_CHECKING] = K("welcome.srv_address_checking", "Asking..."),
+    [S_SRV_ADDRESS_BAD] = K("welcome.srv_address_bad", "No MKWMP server answered at this address."),
+    [S_SRV_MORE] = K("welcome.srv_more", "More servers, their latency and the ones you hid: Options > Servers."),
+    [S_SRV_FAILED] = K("welcome.srv_failed", "The list of servers could not be read."),
+    [S_NAME_SECTION] = K("welcome.name_section", "3. Your gamertag"),
+    [S_NAME] = K("welcome.name", "Gamertag"),
+    [S_NAME_HINT] = K("welcome.name_hint", "your gamertag"),
+    [S_NAME_RULE] = K("welcome.name_rule", "3 to 16 letters, digits, _ and -"),
+    [S_PIN_RULE] = K("welcome.pin_rule", "A PIN has 6 digits."),
+    [S_WAIT] = K("welcome.wait", "Wait for the server's answer."),
+    [S_PIN] = K("welcome.pin", "PIN"),
+    [S_PIN_HINT] = K("welcome.pin_hint", "PIN (6 digits)"),
+    [S_REGISTER] = K("welcome.register", "Register"),
+    [S_USE_PIN] = K("welcome.use_pin", "Use"),
+    [S_HAVE_PIN] = K("welcome.have_pin", "I already have a PIN for this gamertag"),
+    [S_NO_PIN] = K("welcome.no_pin", "I have no PIN yet"),
+    [S_HAVE_PIN_DESC] = K("welcome.have_pin_desc", "A gamertag you registered before, here or on another device, comes back with its PIN."),
+    [S_TAKEN_HINT] = K("welcome.taken_hint", "Not yours? Type another name above."),
+    [S_REGISTER_TEXT] = K("welcome.register_text", "Register a gamertag to play. You will get a 6-digit PIN. It will be registered on {server}."),
+    [S_PIN_NEW] = K("welcome.pin_new", "Write this PIN down. It is the only key to this gamertag on another device, and it is shown only now: "
+                  "the server keeps only a hash of it."),
+    [S_PIN_SHOWN] = K("welcome.pin_shown", "PIN"),
+    [S_PIN_OK] = K("welcome.pin_ok", "I Wrote It Down"),
+    [S_ACCOUNT_CARD] = K("welcome.account_card", "Registered on {server}"),
+    [S_PIN_FIRST] = K("welcome.pin_first", "Write the PIN down first."),
+    [S_CONSENT_SECTION] = K("welcome.consent_section", "4. Before you play online"),
+    [S_NX_SECTION] = K("welcome.nx_section", "2. Your Nextendo account"),
+    [S_NX_TEXT] = K("welcome.nx_text", "Sign in with your Nextendo account to race online on Nextendo Network."),
+    [S_NX_PRIVACY] = K("welcome.nx_privacy", "The sign-in opens nextendo.network in your browser and stays on this device. Nothing of it is sent to "
+                     "MKWMP servers, and MKWMP's privacy policy does not apply there: Nextendo's own terms do."),
+    [S_NX_SIGN_IN] = K("welcome.nx_sign_in", "Sign in with Nextendo"),
+    [S_NX_CREATE] = K("welcome.nx_create", "Create a Nextendo Account"),
+    [S_NX_WAITING] = K("welcome.nx_waiting", "Waiting for the browser"),
+    [S_NX_OPENED] = K("welcome.nx_opened", "Sign in on the page that opened in your browser. If no page opened, open this address in a browser on "
+                    "this device:"),
+    [S_NX_NO_BROWSER] = K("welcome.nx_no_browser", "No browser could be opened from here. Open this address in a browser on this device:"),
+    [S_NX_CANCEL] = K("welcome.nx_cancel", "Cancel"),
+    [S_NX_CARD] = K("welcome.nx_card", "Friend code {code}"),
+    [S_NX_CODE] = K("welcome.nx_code", "Linked Nextendo account"),
+    [S_NX_CHECKING] = K("welcome.nx_checking", "Asking Nextendo Network..."),
+    [S_NX_ALLOWED] = K("welcome.nx_allowed", "This account can go online."),
+    [S_NX_NO_BROWSER_PAGE] = K("welcome.nx_no_browser_page", "No browser could be opened from here. The page is nextendo.network/register.html"),
+    [S_READY_SECTION] = K("welcome.ready_section", "All set"),
+    [S_READY_CARD] = K("welcome.ready_card", "You are ready to race online."),
+    [S_READY_TEXT] = K("welcome.ready_text", "Your online setup is done. Play, and open Online Play from the home screen."),
+    [S_DONE] = K("welcome.done", "Done"),
+    [S_LATER] = K("welcome.later", "Not Now"),
+    [S_LATER_TEXT] = K("welcome.later_text", "Online play stays off until this is done. Offline play is never affected."),
+    [S_CARD_TITLE] = K("welcome.card_title", "Set up online play"),
+    [S_CARD_TEXT] = K("welcome.card_text", "Pick a network, register or sign in. Offline play works without it."),
 };
-// i18n:end
 
 static const char *T(int id) { return id > 0 && id < S_COUNT && kEn[id] ? mkwmp_str(kEn[id]) : ""; }
 
@@ -182,8 +180,8 @@ void mkwmp_welcome_refresh(void) {
                               .order = 10};
             ui->welcome(ui->ctx, &w);
         }
-        ui_home((MkwUiHomeItem){.kind = MKW_UI_HOME_CARD, .id = "online-setup", .title = T(S_CARD_TITLE),
-                                .subtitle = T(S_CARD_TEXT), .icon = ui_icon("globe"), .order = g_home_order,
+        ui_home((MkwUiHomeItem){.kind = MKW_UI_HOME_CARD, .id = "online-setup", UI_TITLE(kEn[S_CARD_TITLE]),
+                                UI_SUBTITLE(kEn[S_CARD_TEXT]), .icon = ui_icon("globe"), .order = g_home_order,
                                 .flags = ready ? MKW_UI_HIDDEN : 0, .tone = MKW_UI_TONE_WARN, .page = "welcome"});
         ui_invalidate();
     }
@@ -453,11 +451,10 @@ void page_welcome_build(const MkwUiBuilder *b, void *user) {
         if (W.net_pending == network) W.net_pending = -1;
         else network = W.net_pending;
     }
-    static const char *names[2];
-    names[NX_PLAY_NEXTENDO] = T(S_NET_NEXTENDO), names[NX_PLAY_MKWMP] = T(S_NET_MKWMP);
-    int index = network == NX_PLAY_MKWMP ? 1 : 0;
+    const char *const names[2] = {T(S_NET_MKWMP), T(S_NET_NEXTENDO)};   // MKWMP first: the one the mod is for
+    int index = network == NX_PLAY_NEXTENDO ? 1 : 0;
     if (b->row_choice(b, "wl.network", T(S_NET_ROW), T(S_NET_DESC), names, 2, &index)) {
-        int pick = index == 1 ? NX_PLAY_MKWMP : NX_PLAY_NEXTENDO;
+        int pick = index == 1 ? NX_PLAY_NEXTENDO : NX_PLAY_MKWMP;
         if (!nextendo_set_play_on(pick)) online_core_setting_set("play_on", pick == NX_PLAY_MKWMP ? "mkwmp" : "nextendo");
         W.net_pending = pick, network = pick;
         form_clear();
@@ -499,7 +496,7 @@ int mkwmp_page_welcome_register(int home_order) {
     g_last = -1;   // the runtime dropped what was registered before
     plat_unlock(&g_lock);
     W.began = 0, W.net_pending = -1;
-    int ok = ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "welcome", .title = T(S_TITLE),
+    int ok = ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "welcome", UI_TITLE(kEn[S_TITLE]),
                                  .build = page_welcome_build});
     online_core_on_change(mkwmp_welcome_refresh);
     mkwmp_welcome_refresh();

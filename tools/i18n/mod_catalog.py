@@ -1,23 +1,38 @@
 #!/usr/bin/env python3
-"""The mod's translations: C tables generated from the launcher's catalogs.
+"""The mod's catalogs: native/probe/i18n/<lang>.json, which mkw-recomp reads from mods/mkwmp/i18n/ (mkw_ui.h,
+"Languages") and build_plugin.py --package copies there.
 
-The mod's pages keep their English text in the source (a table per page between `// i18n:begin` and `// i18n:end`, and
-TR("...") where a string is used inline). The English text is the id: mkwmp_str("Friends") gives the text of the
-current menu language, or the English text itself when there is none. native/probe/i18n/map.json says which key of the
-launcher's catalogs (launcher/src/Mkwmp.App/i18n/*.json) has the same meaning as each English string; the generator
-copies those texts into native/probe/src/ui/strings_*.c. Nothing is ever translated by a machine here: a string with no
-launcher key stays English and is listed in native/probe/i18n/untranslated.txt.
+A text of the mod has a stable key and its English wording, side by side in the C source: K("servers.title",
+"Servers") in a page's table, TR("about.reading", "Reading...") inline (native/probe/src/ui/strings.h). The English
+wording is what the mod shows when the runtime has no text for the key. This script reads the keys out of the sources
+and writes one catalog per language:
 
-  python tools/i18n/mod_catalog.py            write the generated files
-  python tools/i18n/mod_catalog.py --check    exit 1 when they are stale (CI)
-  python tools/i18n/mod_catalog.py --scan     list the strings the sources use that map.json does not know
-  python tools/i18n/mod_catalog.py --suggest  for those, the launcher keys with the same or a close text
+  en.json          the English wording of every key, from the sources
+  <lang>.json      for each language of the launcher, every key, from two places:
+                     - the launcher's own catalog (launcher/src/Mkwmp.App/i18n/<lang>.json), where
+                       native/probe/i18n/map.json names the launcher key with the same meaning;
+                     - native/probe/i18n/src/<lang>.json, the texts written for the mod ("ours"): every key the
+                       launcher has no text for, and the ones whose launcher text cannot be used as it is in that
+                       language (see convert).
+                   A key is never in both: src/<lang>.json holds exactly what the launcher does not give.
+  report.txt       per language, how many texts are the launcher's and how many ours, and which launcher texts could
+                   not be used
 
-map.json: {"English text": "launcher.key"} or {"English text": {"key": "launcher.key", "args": ["name", "count"]}} or
-{"English text": null} (no equivalent). "args" is for a printf-style English text ("%s ... %d"): the launcher's
-placeholders ({name}) in the order of the C arguments; a translation that puts them in another order is skipped for that
-language (never reordered: printf has no portable positional arguments). English texts that use {name} placeholders
-themselves (the page fills them) need no "args"; the launcher text must have the same set.
+The file names are the runtime's menu language codes: the launcher's pt-PT is the runtime's "pt" (pt.json; pt-BR.json
+is Brazil's), "es" also serves es-419 and "zh-Hans" / "zh-Hant" are spelled alike. A menu language with no file (ca,
+gl, eu, uk, th, vi, id, ar, hi) reads en.json by the runtime's chain.
+
+  python tools/i18n/mod_catalog.py            write the catalogs and the report
+  python tools/i18n/mod_catalog.py --check    exit 1 when they are stale or a text is missing (CI)
+  python tools/i18n/mod_catalog.py --todo     per language, the keys src/<lang>.json still lacks (JSON on stdout)
+  python tools/i18n/mod_catalog.py --suggest  for the keys with no launcher key, launcher texts with a close wording
+
+map.json: {"mod.key": "launcher.key"} or {"mod.key": {"key": "launcher.key", "args": ["name", "count"]}} or
+{..., "rename": {"server": "host"}}. "args" is for a printf-style English text ("%s ... %d"): the launcher's
+placeholders ({name}) in the order of the C arguments; a translation that puts them in another order is not used for
+that language (never reordered: printf has no portable positional arguments) and the text is written in
+src/<lang>.json instead, in the order of the English one. English texts that use {name} placeholders themselves (the
+page fills them) need no "args"; the launcher text must have the same set ("rename" where it calls one otherwise).
 """
 import argparse
 import difflib
@@ -28,21 +43,32 @@ import sys
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 PROBE = os.path.join(ROOT, "native", "probe")
-SRC_UI = os.path.join(PROBE, "src", "ui")
 CATALOGS = os.path.join(ROOT, "launcher", "src", "Mkwmp.App", "i18n")
-MAP_FILE = os.path.join(PROBE, "i18n", "map.json")
-REPORT_FILE = os.path.join(PROBE, "i18n", "untranslated.txt")
+I18N = os.path.join(PROBE, "i18n")
+OURS = os.path.join(I18N, "src")
+MAP_FILE = os.path.join(I18N, "map.json")
+REPORT_FILE = os.path.join(I18N, "report.txt")
 
-# the launcher's catalogs, by file name (Locales.cs); "en" is the id of the source text
+# the launcher's catalogs, by file name (Locales.cs), and the runtime's code each is shipped under
 LANGUAGES = ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt-BR", "pt-PT", "ru", "tr", "zh-Hans", "zh-Hant"]
+RUNTIME_CODE = {"pt-PT": "pt"}
+# every menu language of the runtime (mkw_ui.h): a catalog of another name is never read
+RUNTIME_LANGUAGES = ["en", "ja", "fr", "de", "it", "es", "nl", "pt", "pt-BR", "ru", "zh-Hans", "zh-Hant", "ko", "es-419",
+                     "ca", "gl", "eu", "pl", "tr", "uk", "th", "vi", "id", "ar", "hi"]
 SCAN_DIRS = [os.path.join(PROBE, "src", "ui"), os.path.join(PROBE, "src", "online")]
+
+# the runtime's limits for a catalog (mkw_ui.h)
+KEY = re.compile(r"^[A-Za-z0-9._\-:/]{1,63}$")
+TEXT_MAX = 4095
+FILE_MAX = 1 << 20
+ENTRIES_MAX = 8192
 
 HOLE = re.compile(r"\{[A-Za-z_]+\}")
 SPEC = re.compile(r"%(?:%|[-+ #0]*\d*(?:\.\d+)?(?:hh|h|ll|l|z|j|t)?[diuxXcsfg])")
 
 
-def ident(text):
-    return "".join(c if c.isalnum() else "_" for c in text)
+def code_of(lang):
+    return RUNTIME_CODE.get(lang, lang)
 
 
 # ---- reading the C sources ---------------------------------------------------------------------------------------
@@ -113,26 +139,18 @@ def c_unescape(body):
     return out.decode("utf-8")
 
 
-TOKEN = re.compile(r'"(?:[^"\\\n]|\\.)*"|[A-Za-z_]\w*|\s+|.', re.S)
+LITERAL = r'"(?:[^"\\\n]|\\.)*"'
+RUN = r"(?:%s|DOT|STAR)(?:\s*(?:%s|DOT|STAR))*" % (LITERAL, LITERAL)
+# K("key", "text" ...) and TR("key", "text" ...): the text is a run of adjacent literals and DOT / STAR
+USE = re.compile(r'\b(K|TR)\(\s*"([^"\\\n]*)"\s*,\s*(%s)\s*\)' % RUN)
+ANY_USE = re.compile(r"\b(?:K|TR)\(")
 
 
-def literals(code, macros):
-    """The strings of a C fragment: runs of adjacent literals (and macros that stand for one), each run one string."""
-    out, run = [], None
-    for m in TOKEN.finditer(code):
+def run_text(run, macros):
+    out = ""
+    for m in re.finditer(r"%s|DOT|STAR" % LITERAL, run):
         t = m.group(0)
-        if t[0] == '"':
-            run = (run or "") + c_unescape(t[1:-1])
-        elif t in macros and run is not None or (t in macros and t[0].isupper()):
-            run = (run or "") + macros[t]
-        elif t.isspace():
-            continue
-        else:
-            if run is not None:
-                out.append(run)
-            run = None
-    if run is not None:
-        out.append(run)
+        out += c_unescape(t[1:-1]) if t[0] == '"' else macros[t]
     return out
 
 
@@ -140,7 +158,7 @@ def source_files():
     files = []
     for d in SCAN_DIRS:
         for name in sorted(os.listdir(d)):
-            if name.endswith(".c") and not name.startswith("strings_"):
+            if name.endswith(".c"):
                 files.append(os.path.join(d, name))
     return files
 
@@ -149,7 +167,7 @@ def read_macros():
     macros = {}
     for d in SCAN_DIRS:
         for name in sorted(os.listdir(d)):
-            if name.endswith((".c", ".h")) and not name.startswith("strings_"):
+            if name.endswith((".c", ".h")):
                 with open(os.path.join(d, name), encoding="utf-8") as f:
                     text = f.read()
                 for m in re.finditer(r'^[ \t]*#define[ \t]+(DOT|STAR)[ \t]+((?:"(?:[^"\\\n]|\\.)*"[ \t]*)+)', text, re.M):
@@ -158,66 +176,61 @@ def read_macros():
 
 
 def scan_sources():
-    """[(file, line, English text)] in source order: the i18n regions' strings and every TR("...")."""
+    """([(file, line, key, English text)] in source order, [problems]): every K("key", "...") and TR("key", "...")."""
     macros = read_macros()
-    found = []
+    found, problems = [], []
     for path in source_files():
         with open(path, encoding="utf-8") as f:
-            text = f.read()
-        code = strip_comments(text)
-        lines = code.split("\n")
-        raw = text.split("\n")
-        in_region = False
-        buf, start = [], 0
-        for i, l in enumerate(raw):
-            tag = l.strip()
-            if tag == "// i18n:begin":
-                in_region, buf, start = True, [], i + 1
-                continue
-            if tag == "// i18n:end":
-                in_region = False
-                for s in literals("\n".join(buf), macros):
-                    found.append((os.path.relpath(path, PROBE).replace("\\", "/"), start + 1, s))
-                continue
-            if in_region:
-                buf.append(re.sub(r"^\s*#\s*define\s+\w+", "", lines[i]))   # a text in a #define: the text, not the name
-        for m in re.finditer(r"\bTR\(\s*((?:\"(?:[^\"\\\n]|\\.)*\"\s*|DOT\s*|STAR\s*)+)\)", code):
-            line = code.count("\n", 0, m.start()) + 1
-            for s in literals(m.group(1), macros):
-                found.append((os.path.relpath(path, PROBE).replace("\\", "/"), line, s))
-    return found
+            code = strip_comments(f.read())
+        rel = os.path.relpath(path, PROBE).replace("\\", "/")
+        taken = set()
+        for m in USE.finditer(code):
+            taken.add(m.start())
+            found.append((rel, code.count("\n", 0, m.start()) + 1, m.group(2), run_text(m.group(3), macros)))
+        for m in ANY_USE.finditer(code):
+            if m.start() not in taken:
+                problems.append("%s:%d: a K( or TR( that is not (\"key\", \"text\")" % (rel, code.count("\n", 0, m.start()) + 1))
+    return found, problems
 
 
-IDENT_LIKE = re.compile(r"^[a-z0-9_.\-/:%]*$")
-
-
-def translatable(s):
-    """False for the empty text and for ids (notify_online, ntf.test), true for anything a player reads."""
-    if not s.strip():
-        return False
-    if " " not in s and IDENT_LIKE.match(s) and (("_" in s) or ("." in s) or ("-" in s) or s.islower() or s.isdigit()):
-        return False
-    if not any(c.isalpha() for c in s):
-        return False
-    return True
+def source_keys():
+    """({key: English text} in source order, [problems])."""
+    found, problems = scan_sources()
+    keys = {}
+    for rel, line, key, en in found:
+        if not KEY.match(key):
+            problems.append("%s:%d: %r is not a key (1 to 63 of letters, digits and . _ - : /)" % (rel, line, key))
+        elif not en.strip():
+            problems.append("%s:%d: %s has no text" % (rel, line, key))
+        elif key in keys and keys[key] != en:
+            problems.append("%s:%d: %s has two English texts: %r and %r" % (rel, line, key, keys[key], en))
+        else:
+            keys[key] = en
+    return keys, problems
 
 
 # ---- the catalogs and the map ------------------------------------------------------------------------------------
 
-def read_catalog(lang):
-    with open(os.path.join(CATALOGS, lang + ".json"), encoding="utf-8") as f:
+def read_json(path):
+    with open(path, encoding="utf-8") as f:
         return json.load(f)
+
+
+def read_catalog(lang):
+    return read_json(os.path.join(CATALOGS, lang + ".json"))
 
 
 def read_map():
-    with open(MAP_FILE, encoding="utf-8") as f:
-        return json.load(f)
+    return read_json(MAP_FILE)
+
+
+def read_ours(lang):
+    path = os.path.join(OURS, lang + ".json")
+    return read_json(path) if os.path.exists(path) else {}
 
 
 def entry_of(value):
-    """(key, args, rename) of a map value; key None for "no equivalent"."""
-    if value is None:
-        return None, None, None
+    """(key, args, rename) of a map value."""
     if isinstance(value, str):
         return value, None, None
     return value["key"], value.get("args"), value.get("rename")
@@ -231,9 +244,9 @@ def holes_of(text):
     return HOLE.findall(text)
 
 
-def convert(en, key, args, catalog_text, rename=None):
-    """The C text for one language, or (None, why). en: the source text; catalog_text: the launcher's. rename: the
-    launcher's placeholder names the source text calls otherwise ({"server": "host"})."""
+def convert(en, args, catalog_text, rename=None):
+    """The mod's text for one language from the launcher's, or (None, why). en: the English wording of the mod's key;
+    rename: the launcher's placeholder names the mod's text calls otherwise ({"server": "host"})."""
     specs = specs_of(en)
     if rename and not specs:
         for old, new in rename.items():
@@ -253,117 +266,137 @@ def convert(en, key, args, catalog_text, rename=None):
         if HOLE.search(text):
             return None, "placeholders left"
         return text, None
-    else:
-        if holes_of(en) != holes_of(catalog_text) and sorted(holes_of(en)) != sorted(holes_of(catalog_text)):
-            return None, "placeholders differ: %s (English %s)" % (" ".join(holes_of(catalog_text)), " ".join(holes_of(en)))
-        if "%" in en.replace("%%", ""):
-            return None, "unhandled %"
-        if "%" in catalog_text:   # the source text is plain: C may print the translation as a format
-            return None, "a % in the launcher text, none in the source"
-        return catalog_text, None
+    if sorted(holes_of(en)) != sorted(holes_of(catalog_text)):
+        return None, "placeholders differ: %s (English %s)" % (" ".join(holes_of(catalog_text)), " ".join(holes_of(en)))
+    if "%" in en:
+        return None, "unhandled %"
+    if "%" in catalog_text:   # the source text is plain: the mod takes no % in a text whose English one has none
+        return None, "a % in the launcher text, none in the source"
+    return catalog_text, None
 
 
-def load_all():
-    """(sorted English strings, {lang: {en: text}}, report lines, mapped keys by English text)."""
-    mapping = read_map()
-    scanned = [s for (_f, _l, s) in scan_sources() if translatable(s)]
-    english = sorted(set(scanned) | set(mapping), key=lambda s: s.encode("utf-8"))
-    cats = {l: read_catalog(l) for l in LANGUAGES}
-    en_cat = read_catalog("en")
-    tr = {l: {} for l in LANGUAGES}
-    problems = []
-    for en in english:
-        key, args, rename = entry_of(mapping.get(en))
-        if key is None:
-            continue
-        if key not in en_cat:
-            problems.append("%s: key %s is not in the catalogs" % (en, key))
-            continue
+def check_text(en, text):
+    """None, or why text cannot stand where en is shown: the mod's own rule (strings.c fits) and the runtime's."""
+    if not isinstance(text, str) or not text.strip():
+        return "empty"
+    if specs_of(text) != specs_of(en):
+        return "printf specifiers %s, English %s" % (specs_of(text), specs_of(en))
+    if "%" in SPEC.sub("", text) or ("%" in text and "%" not in en):
+        return "a stray %"
+    if sorted(holes_of(text)) != sorted(holes_of(en)):
+        return "placeholders %s, English %s" % (holes_of(text), holes_of(en))
+    if len(text.encode("utf-8")) > TEXT_MAX:
+        return "longer than %d bytes" % TEXT_MAX
+    if text[0] == "\x01":
+        return "starts with the mark of a key"
+    return None
+
+
+class Catalogs:
+    """Everything the generator knows: .keys {key: English}, .text {lang: {key: text}}, .origin {lang: {key:
+    "launcher" | "ours"}}, .unusable [(lang, key, launcher key, why)], .problems [what must be fixed]."""
+
+    def __init__(self):
+        self.keys, self.problems = source_keys()
+        self.mapping = read_map()
+        self.text = {l: {} for l in LANGUAGES}
+        self.origin = {l: {} for l in LANGUAGES}
+        self.unusable = []
+        self.ours = {l: read_ours(l) for l in LANGUAGES}
+        en_cat = read_catalog("en")
+        cats = {l: read_catalog(l) for l in LANGUAGES}
+        for key in self.mapping:
+            if key not in self.keys:
+                self.problems.append("map.json: %s is not a key of the sources" % key)
+        for key, en in self.keys.items():
+            why = check_text(en, en)
+            if why:
+                self.problems.append("%s: the English text: %s" % (key, why))
+            lkey = args = rename = None
+            if key in self.mapping:
+                lkey, args, rename = entry_of(self.mapping[key])
+                if lkey not in en_cat:
+                    self.problems.append("map.json: %s -> %s is not in the launcher's catalogs" % (key, lkey))
+                    lkey = None
+            for lang in LANGUAGES:
+                text = None
+                if lkey is not None:
+                    text, why = convert(en, args, cats[lang][lkey], rename)
+                    if text is None:
+                        self.unusable.append((lang, key, lkey, why))
+                if text is not None:
+                    self.text[lang][key], self.origin[lang][key] = text, "launcher"
+                    if key in self.ours[lang]:
+                        self.problems.append("src/%s.json: %s is the launcher's (%s): take it out" % (lang, key, lkey))
+                elif key in self.ours[lang]:
+                    self.text[lang][key], self.origin[lang][key] = self.ours[lang][key], "ours"
+                else:
+                    self.problems.append("src/%s.json: %s is missing (%r)" % (lang, key, en))
+                if key in self.text[lang]:
+                    why = check_text(en, self.text[lang][key])
+                    if why:
+                        self.problems.append("%s [%s] %s: %s" % (lang, self.origin[lang][key], key, why))
         for lang in LANGUAGES:
-            text, why = convert(en, key, args, cats[lang][key], rename)
-            if text is None:
-                problems.append("%s [%s] %s: %s" % (lang, key, en[:50], why))
-                continue
-            tr[lang][en] = text
-    return english, tr, problems, mapping
+            for key in self.ours[lang]:
+                if key not in self.keys:
+                    self.problems.append("src/%s.json: %s is not a key of the sources" % (lang, key))
+
+    def missing(self, lang):
+        """{key: English} of what src/<lang>.json lacks."""
+        return {k: en for k, en in self.keys.items() if k not in self.text[lang]}
+
+    def count(self, lang, origin):
+        return sum(1 for o in self.origin[lang].values() if o == origin)
 
 
 # ---- output ------------------------------------------------------------------------------------------------------
 
-def c_literal(text):
-    out = ['"']
-    for b in text.encode("utf-8"):
-        c = chr(b)
-        if c == '"' or c == "\\":
-            out.append("\\" + c)
-        elif c == "\n":
-            out.append("\\n")
-        elif 32 <= b < 127 and c != "?":
-            out.append(c)
-        else:
-            out.append("\\%03o" % b)
-    out.append('"')
-    return "".join(out)
+def dump(table):
+    """A catalog as the runtime reads it: one flat object, sorted, one entry a line."""
+    return json.dumps(dict(sorted(table.items())), ensure_ascii=False, indent=1) + "\n"
 
 
-HEADER = "// Generated by tools/i18n/mod_catalog.py from native/probe/i18n/map.json and the launcher's catalogs: do not edit.\n"
-
-
-def c_name(lang):
-    return lang.replace("-", "_")
+def report(c):
+    lines = ["# The mod's catalogs, by where each text comes from. Generated by tools/i18n/mod_catalog.py: do not edit.",
+             "# %d keys. A text is the launcher's (map.json names the launcher key) or ours (i18n/src/<lang>.json)." % len(c.keys),
+             "", "language  file          launcher  ours"]
+    for lang in LANGUAGES:
+        lines.append("%-9s %-13s %8d %5d" % (lang, code_of(lang) + ".json", c.count(lang, "launcher"), c.count(lang, "ours")))
+    lines += ["", "## Launcher texts that could not be used as they are (written in i18n/src/<lang>.json instead)"]
+    for lang, key, lkey, why in c.unusable:
+        lines.append("%s %s [%s]: %s" % (lang, key, lkey, why))
+    return "\n".join(lines) + "\n"
 
 
 def generate():
-    english, tr, problems, mapping = load_all()
-    files = {}
-    n = len(english)
-    body = [HEADER, '#include "strings.h"\n\n', "// The source texts, sorted by bytes: an index here is the same in every language's table.\n"]
-    body.append("const char *const mkwmp_str_en[%d] = {\n" % max(n, 1))
-    for s in english:
-        body.append("    %s,\n" % c_literal(s))
-    if not n:
-        body.append("    0,\n")
-    body.append("};\nconst int mkwmp_str_en_count = %d;\n" % n)
-    files["strings_en.c"] = "".join(body)
+    """({path: text} of every generated file, the Catalogs)."""
+    c = Catalogs()
+    files = {os.path.join(I18N, "en.json"): dump(c.keys)}
     for lang in LANGUAGES:
-        out = [HEADER, '#include "strings.h"\n\n', "// %s: the launcher's texts, NULL where the launcher has no text with this meaning.\n" % lang]
-        out.append("const char *const mkwmp_str_%s[%d] = {\n" % (c_name(lang), max(n, 1)))
-        for s in english:
-            t = tr[lang].get(s)
-            out.append("    %s,\n" % ("0" if t is None else c_literal(t)))
-        if not n:
-            out.append("    0,\n")
-        out.append("};\n")
-        files["strings_%s.c" % c_name(lang)] = "".join(out)
-    # the header of the tables: the language list
-    h = [HEADER, "#ifndef MKWMP_STRINGS_TABLES_H\n#define MKWMP_STRINGS_TABLES_H\n\n"]
-    h.append("// The launcher's catalogs, by name; mkwmp_str_tables[i] is the table of mkwmp_str_names[i].\n")
-    h.append("#define MKWMP_STR_LANGS %d\n" % len(LANGUAGES))
-    for lang in LANGUAGES:
-        h.append("extern const char *const mkwmp_str_%s[];\n" % c_name(lang))
-    h.append("\n#endif\n")
-    files["strings_tables.h"] = "".join(h)
-    t = [HEADER, '#include "strings.h"\n#include "strings_tables.h"\n\n']
-    t.append("const char *const mkwmp_str_names[MKWMP_STR_LANGS] = {%s};\n" % ", ".join('"%s"' % l for l in LANGUAGES))
-    t.append("const char *const *const mkwmp_str_tables[MKWMP_STR_LANGS] = {%s};\n" % ", ".join("mkwmp_str_%s" % c_name(l) for l in LANGUAGES))
-    files["strings_index.c"] = "".join(t)
-    return files, english, tr, problems, mapping
+        files[os.path.join(I18N, code_of(lang) + ".json")] = dump(c.text[lang])
+    files[REPORT_FILE] = report(c)
+    return files, c
 
 
-def report(english, tr, problems, mapping):
-    lines = ["# What the mod shows in English whatever the language. Generated by tools/i18n/mod_catalog.py: do not edit.",
-             "# %d texts; mapped to a launcher key: %d; translated per language:" % (len(english), sum(1 for s in english if entry_of(mapping.get(s))[0])),
-             "# (a text may also be missing for a language: see the last section)",
-             "# " + ", ".join("%s %d" % (l, len(tr[l])) for l in LANGUAGES), ""]
-    lines.append("## No launcher text with this meaning (map.json: null or missing)")
-    for s in english:
-        if entry_of(mapping.get(s))[0] is None:
-            lines.append(json.dumps(s, ensure_ascii=False))
-    lines.append("")
-    lines.append("## A language the launcher text cannot be used for (placeholders in another order, ...)")
-    for p in problems:
-        lines.append(p)
-    return "\n".join(lines) + "\n"
+def limits(path_or_text, name):
+    """[problems] of a catalog against the runtime's limits; text: the file's content."""
+    out = []
+    raw = path_or_text.encode("utf-8")
+    if len(raw) > FILE_MAX:
+        out.append("%s: %d bytes, over 1 MiB" % (name, len(raw)))
+    table = json.loads(path_or_text)
+    if not isinstance(table, dict):
+        return out + ["%s: not an object" % name]
+    if len(table) > ENTRIES_MAX:
+        out.append("%s: %d entries, over %d" % (name, len(table), ENTRIES_MAX))
+    for k, v in table.items():
+        if not KEY.match(k):
+            out.append("%s: %r is not a key" % (name, k))
+        if not isinstance(v, str):
+            out.append("%s: %s is not a text" % (name, k))
+        elif len(v.encode("utf-8")) > TEXT_MAX:
+            out.append("%s: %s is longer than %d bytes" % (name, k, TEXT_MAX))
+    return out
 
 
 def write(path, text):
@@ -371,34 +404,47 @@ def write(path, text):
         f.write(text)
 
 
+def generated_names():
+    """The catalogs and the report a run writes, by file name."""
+    return {"en.json", "report.txt"} | {code_of(l) + ".json" for l in LANGUAGES}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--check", action="store_true", help="fail when the generated files are stale")
-    ap.add_argument("--scan", action="store_true", help="list source texts that map.json does not know")
-    ap.add_argument("--suggest", action="store_true", help="with --scan: the launcher keys closest to each")
+    ap.add_argument("--check", action="store_true", help="fail when the generated files are stale or a text is missing")
+    ap.add_argument("--todo", action="store_true", help="the keys each src/<lang>.json lacks, as JSON")
+    ap.add_argument("--suggest", action="store_true", help="launcher texts close to the keys with no launcher key")
     a = ap.parse_args()
-    if a.scan:
-        known = set(read_map())
-        seen = set()
-        en_cat = read_catalog("en")
-        for f, line, s in scan_sources():
-            if translatable(s) and s not in known and s not in seen:
-                seen.add(s)
-                print("%s:%d: %s" % (f, line, json.dumps(s, ensure_ascii=False)))
-                if a.suggest:
-                    norm = lambda t: HOLE.sub("%", SPEC.sub("%", t)).lower()
-                    cands = difflib.get_close_matches(norm(s), [norm(v) for v in en_cat.values()], n=3, cutoff=0.6)
-                    for k, v in en_cat.items():
-                        if norm(v) in cands:
-                            print("      ? %s = %s" % (k, json.dumps(v, ensure_ascii=False)))
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    files, c = generate()
+    if a.todo:
+        print(json.dumps({l: c.missing(l) for l in LANGUAGES}, ensure_ascii=False, indent=1))
         return 0
-    files, english, tr, problems, mapping = generate()
-    files = dict(files)
-    outputs = {os.path.join(SRC_UI, k): v for k, v in files.items()}
-    outputs[REPORT_FILE] = report(english, tr, problems, mapping)
+    if a.suggest:
+        en_cat = read_catalog("en")
+        norm = lambda t: HOLE.sub("%", SPEC.sub("%", t)).lower()
+        for key, en in c.keys.items():
+            if key in c.mapping:
+                continue
+            cands = difflib.get_close_matches(norm(en), [norm(v) for v in en_cat.values()], n=3, cutoff=0.6)
+            for k, v in en_cat.items():
+                if norm(v) in cands:
+                    print("%s %s\n      ? %s = %s" % (key, json.dumps(en, ensure_ascii=False), k, json.dumps(v, ensure_ascii=False)))
+        return 0
+    for path, text in files.items():
+        if path.endswith(".json"):
+            c.problems += limits(text, os.path.basename(path))
+    if c.problems:
+        for p in c.problems[:60]:
+            print(p, file=sys.stderr)
+        if len(c.problems) > 60:
+            print("... and %d more" % (len(c.problems) - 60), file=sys.stderr)
+        return 1
+    stray = [n for n in os.listdir(I18N) if n.endswith(".json") and n != "map.json" and n not in generated_names()]
     if a.check:
         stale = []
-        for path, text in outputs.items():
+        for path, text in files.items():
             try:
                 with open(path, encoding="utf-8") as f:   # universal newlines: a checkout may have CRLF
                     have = f.read()
@@ -406,22 +452,18 @@ def main():
                 have = None
             if have != text:
                 stale.append(os.path.relpath(path, ROOT))
-        # a table of a language that is gone
-        for name in os.listdir(SRC_UI):
-            if name.startswith("strings_") and name.endswith(".c") and os.path.join(SRC_UI, name) not in outputs:
-                stale.append(os.path.join("native", "probe", "src", "ui", name) + " (no longer generated)")
+        stale += [os.path.join("native", "probe", "i18n", n) + " (no longer generated)" for n in stray]
         if stale:
             print("stale (run python tools/i18n/mod_catalog.py): " + ", ".join(stale), file=sys.stderr)
             return 1
-        print("up to date: %d texts, %d languages" % (len(english), len(LANGUAGES)))
+        print("up to date: %d keys, %d languages and en" % (len(c.keys), len(LANGUAGES)))
         return 0
-    os.makedirs(os.path.dirname(REPORT_FILE), exist_ok=True)
-    for name in os.listdir(SRC_UI):
-        if name.startswith("strings_") and name.endswith((".c", ".h")) and os.path.join(SRC_UI, name) not in outputs:
-            os.remove(os.path.join(SRC_UI, name))
-    for path, text in outputs.items():
+    for n in stray:
+        os.remove(os.path.join(I18N, n))
+    for path, text in files.items():
         write(path, text)
-    print("%d texts; translated: %s" % (len(english), ", ".join("%s %d" % (l, len(tr[l])) for l in LANGUAGES)))
+    print("%d keys; launcher + ours: %s" % (len(c.keys), ", ".join(
+        "%s %d+%d" % (code_of(l), c.count(l, "launcher"), c.count(l, "ours")) for l in LANGUAGES)))
     return 0
 
 

@@ -61,8 +61,16 @@ void ui_invalidate(void);
 static inline MkwUiIcon ui_icon(const char *name) {   // an icon of the runtime's set ("friends", "user", "globe"...)
     return (MkwUiIcon){.kind = name ? MKW_UI_ICON_NAMED : MKW_UI_ICON_NONE, .name = name};
 }
+// A registration's title, label or subtitle from a K() constant (strings.h; a page's English table: kReportEn.title):
+// the English wording, which the runtime shows when no catalog has the key, and the key, by which a runtime with
+// catalogs shows the text in the menu language of each frame (one without them never reads the field).
+//     ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "report", UI_TITLE(kReportEn.title), .build = ...});
+// A text made at run time (a count, a version) goes in .title or .subtitle as before, worded when it is registered.
+#define UI_TITLE(text) .title = mkwmp_str_en(text), .title_key = mkwmp_str_key(text)
+#define UI_LABEL(text) .label = mkwmp_str_en(text), .label_key = mkwmp_str_key(text)
+#define UI_SUBTITLE(text) .subtitle = mkwmp_str_en(text), .subtitle_key = mkwmp_str_key(text)
 // 1 when b has every entry of version 1's builder (a build callback returns at once otherwise). Every build starts
-// with it, so it also takes the menu language of the build for the texts (strings.h).
+// with it, so it also tells strings.h the menu language of the build (a page's copy of its table follows it).
 static inline int ui_builder_ok(const MkwUiBuilder *b) {
     int ok = b && b->size >= offsetof(MkwUiBuilder, was_activated) + sizeof b->was_activated;
     if (ok) mkwmp_str_set_language(b->language);

@@ -38,79 +38,79 @@ void mkwmp_nextendo_content(const MkwUiBuilder *b) {
     NxView v;
     nextendo_view(&v);
     if (b->opened) g_confirm_out = 0, g_said[0] = 0;
-    b->section(b, TR("Nextendo Network"));
+    b->section(b, "Nextendo Network");
     if (!v.loaded) {
-        b->busy(b, TR("Reading..."));
+        b->busy(b, TR("nextendo.reading", "Reading..."));
         return;
     }
     if (v.linking) {
-        b->busy(b, TR("Waiting for the browser"));
+        b->busy(b, TR("nextendo.waiting_for_the_browser", "Waiting for the browser"));
         b->text(b, MKW_UI_TONE_NORMAL,
-                v.browser_opened ? TR("Sign in on the page that opened in your browser. If no page opened, open this address in a "
+                v.browser_opened ? TR("nextendo.sign_in_on_the_page_that_opened_in", "Sign in on the page that opened in your browser. If no page opened, open this address in a "
                                    "browser on this device:")
-                                 : TR("No browser could be opened from here. Open this address in a browser on this device:"));
+                                 : TR("nextendo.no_browser_address", "No browser could be opened from here. Open this address in a browser on this device:"));
         b->text(b, MKW_UI_TONE_DIM, v.link_url);
-        if (HAVE_CLIPBOARD && b->row_action(b, "nx.copy", TR("Copy the address"), NULL, TR("Puts the address on the clipboard.")))
-            say(plat_clipboard_set(v.link_url) ? TR("Copied.") : TR("The address could not be copied."));
-        if (b->button(b, "nx.cancel", TR("Cancel"), MKW_UI_BUTTON_NORMAL)) nextendo_sign_in_cancel();
+        if (HAVE_CLIPBOARD && b->row_action(b, "nx.copy", TR("nextendo.copy_the_address", "Copy the address"), NULL, TR("nextendo.puts_the_address_on_the_clipboard", "Puts the address on the clipboard.")))
+            say(plat_clipboard_set(v.link_url) ? TR("nextendo.copied", "Copied.") : TR("nextendo.the_address_could_not_be_copied", "The address could not be copied."));
+        if (b->button(b, "nx.cancel", TR("nextendo.cancel", "Cancel"), MKW_UI_BUTTON_NORMAL)) nextendo_sign_in_cancel();
         if (g_said[0]) b->text(b, MKW_UI_TONE_INFO, g_said);
         return;
     }
     char line[300];
     if (!v.linked) {
-        b->text(b, MKW_UI_TONE_NORMAL, TR("Sign in with your Nextendo account to race online on Nextendo Network."));
-        b->text(b, MKW_UI_TONE_DIM, TR("The sign-in opens nextendo.network in your browser and stays on this device. Nothing of it is "
+        b->text(b, MKW_UI_TONE_NORMAL, TR("nextendo.sign_in_with_your_nextendo_account", "Sign in with your Nextendo account to race online on Nextendo Network."));
+        b->text(b, MKW_UI_TONE_DIM, TR("nextendo.the_sign_in_opens_nextendo_network", "The sign-in opens nextendo.network in your browser and stays on this device. Nothing of it is "
                                     "sent to MKWMP servers."));
         if (v.in_game) {
-            b->text(b, MKW_UI_TONE_WARN, TR("Sign in from the start screen: the game cannot change accounts while it runs."));
+            b->text(b, MKW_UI_TONE_WARN, TR("nextendo.sign_in_from_the_start_screen_the", "Sign in from the start screen: the game cannot change accounts while it runs."));
             b->disabled(b, 1);
         }
-        if (b->button(b, "nx.signin", TR("Sign in with Nextendo"), MKW_UI_BUTTON_PRIMARY)) {
+        if (b->button(b, "nx.signin", TR("nextendo.sign_in_with_nextendo", "Sign in with Nextendo"), MKW_UI_BUTTON_PRIMARY)) {
             g_said[0] = 0;
             nextendo_sign_in();
         }
-        if (b->row_action(b, "nx.create", TR("Create a Nextendo Account"), NULL, TR("Opens nextendo.network in your browser.")) &&
+        if (b->row_action(b, "nx.create", TR("nextendo.create_a_nextendo_account", "Create a Nextendo Account"), NULL, TR("nextendo.opens_nextendo_network_in_your", "Opens nextendo.network in your browser.")) &&
             !nextendo_open_register())
-            say(TR("No browser could be opened from here. The page is nextendo.network/register.html"));
+            say(TR("nextendo.no_browser_register", "No browser could be opened from here. The page is nextendo.network/register.html"));
         if (v.in_game) b->disabled(b, 0);
     } else {
         uint32_t tone = v.standing == NX_STANDING_ALLOWED ? MKW_UI_TONE_OK
                       : v.standing == NX_STANDING_PROBLEM || !strcmp(v.standing_reason, "suspended") ? MKW_UI_TONE_ERROR
                       : v.standing == NX_STANDING_REFUSED ? MKW_UI_TONE_WARN : MKW_UI_TONE_NORMAL;
         MkwUiIcon icon = ui_icon("user");
-        if (v.friend_code[0]) snprintf(line, sizeof line, TR("Friend code %s"), v.friend_code);
-        else snprintf(line, sizeof line, "%s", TR("Linked Nextendo account"));
+        if (v.friend_code[0]) snprintf(line, sizeof line, TR("nextendo.friend_code", "Friend code %s"), v.friend_code);
+        else snprintf(line, sizeof line, "%s", TR("nextendo.linked_nextendo_account", "Linked Nextendo account"));
         b->card(b, "nx.account", v.username, line, &icon, tone);
-        if (v.checking) b->busy(b, TR("Asking Nextendo Network..."));
-        else if (v.standing == NX_STANDING_ALLOWED) b->text(b, MKW_UI_TONE_OK, TR("This account can go online."));
+        if (v.checking) b->busy(b, TR("nextendo.asking_nextendo_network", "Asking Nextendo Network..."));
+        else if (v.standing == NX_STANDING_ALLOWED) b->text(b, MKW_UI_TONE_OK, TR("nextendo.this_account_can_go_online", "This account can go online."));
         else if (v.standing != NX_STANDING_NONE) b->text(b, tone, v.standing_text);
         if (v.mode) {
             nx_friends_want_lobbies();   // the count is on screen: kept current while it is
             int players = nx_friends_lobby_players();
             if (players >= 0) {
-                snprintf(line, sizeof line, TR("Players in lobbies now: %d"), players);
+                snprintf(line, sizeof line, TR("nextendo.players_in_lobbies_now", "Players in lobbies now: %d"), players);
                 b->text(b, MKW_UI_TONE_DIM, line);
             }
         }
-        if (b->row_action(b, "nx.check", TR("Check again"), NULL, TR("Asks Nextendo Network who the account is and whether it can go online.")))
+        if (b->row_action(b, "nx.check", TR("nextendo.check_again", "Check again"), NULL, TR("nextendo.asks_nextendo_network_who_the", "Asks Nextendo Network who the account is and whether it can go online.")))
             nextendo_check();
         if (HAVE_CLIPBOARD && v.friend_code[0] &&
-            b->row_action(b, "nx.copycode", TR("Copy friend code"), v.friend_code, TR("Puts your friend code on the clipboard.")))
-            say(plat_clipboard_set(v.friend_code) ? TR("Copied.") : TR("The friend code could not be copied."));
+            b->row_action(b, "nx.copycode", TR("nextendo.copy_friend_code", "Copy friend code"), v.friend_code, TR("nextendo.puts_your_friend_code_on_the", "Puts your friend code on the clipboard.")))
+            say(plat_clipboard_set(v.friend_code) ? TR("nextendo.copied", "Copied.") : TR("nextendo.the_friend_code_could_not_be", "The friend code could not be copied."));
         int show = v.show_online;
-        if (b->row_toggle(b, "nx.show", TR("Show me online to friends"),
-                          TR("Friends see you online while the game or its start screen is open."), &show))
+        if (b->row_toggle(b, "nx.show", TR("nextendo.show_me_online_to_friends", "Show me online to friends"),
+                          TR("nextendo.friends_see_you_online_while_the", "Friends see you online while the game or its start screen is open."), &show))
             nextendo_set_show_online(show);
-        if (b->row_action(b, "nx.blocked", TR("Blocked players"), NULL,
-                          TR("Blocked players are not your friends and cannot send you friend requests.")))
+        if (b->row_action(b, "nx.blocked", TR("nextendo.blocked_players", "Blocked players"), NULL,
+                          TR("nextendo.blocked_players_are_not_your", "Blocked players are not your friends and cannot send you friend requests.")))
             ui_open("blocked");
     }
 
     // where PLAY goes online is chosen at the top of Options > Servers (the provider), which shows this
     if (v.in_game) b->disabled(b, 1);
     if (v.linked) {
-        b->text(b, MKW_UI_TONE_DIM, TR("Signing out forgets the account on this device. You can sign in again any time."));
-        if (b->button(b, "nx.signout", g_confirm_out ? TR("Press again to sign out") : TR("Sign out"), MKW_UI_BUTTON_DANGER)) {
+        b->text(b, MKW_UI_TONE_DIM, TR("nextendo.signing_out_forgets_the_account_on", "Signing out forgets the account on this device. You can sign in again any time."));
+        if (b->button(b, "nx.signout", g_confirm_out ? TR("nextendo.press_again_to_sign_out", "Press again to sign out") : TR("nextendo.sign_out", "Sign out"), MKW_UI_BUTTON_DANGER)) {
             if (g_confirm_out) nextendo_sign_out();
             g_confirm_out = !g_confirm_out;
             ui_invalidate();   // the label changes
@@ -118,7 +118,7 @@ void mkwmp_nextendo_content(const MkwUiBuilder *b) {
     }
     if (v.in_game) {
         b->disabled(b, 0);
-        b->text(b, MKW_UI_TONE_DIM, TR("The game cannot change networks or accounts while it runs. Change this from the start screen."));
+        b->text(b, MKW_UI_TONE_DIM, TR("nextendo.the_game_cannot_change_networks_or", "The game cannot change networks or accounts while it runs. Change this from the start screen."));
     }
     if (v.note[0]) b->text(b, v.note_error ? MKW_UI_TONE_ERROR : MKW_UI_TONE_INFO, v.note);
     if (g_said[0]) b->text(b, MKW_UI_TONE_INFO, g_said);
@@ -131,22 +131,22 @@ static void build_blocked(const MkwUiBuilder *b, void *user) {
     NxView v;
     nextendo_view(&v);
     if (!v.mode) {
-        b->text(b, MKW_UI_TONE_NORMAL, TR("Blocked players are kept on Nextendo Network. MKWMP servers have no block list."));
+        b->text(b, MKW_UI_TONE_NORMAL, TR("nextendo.blocked_players_are_kept_on", "Blocked players are kept on Nextendo Network. MKWMP servers have no block list."));
         return;
     }
     if (b->opened) nx_friends_open();   // the list is asked for when the page opens (at most once a minute)
     char note[200];
     int error = 0, busy = 0;
     int n = nx_friends_blocked(people, NX_PEOPLE_MAX, note, sizeof note, &error, &busy);
-    b->text(b, MKW_UI_TONE_DIM, TR("Blocked players are not your friends and cannot send you friend requests."));
-    if (busy) b->busy(b, TR("Asking Nextendo Network..."));
-    const char *const kActions[] = {TR("Unblock")};
+    b->text(b, MKW_UI_TONE_DIM, TR("nextendo.blocked_players_are_not_your", "Blocked players are not your friends and cannot send you friend requests."));
+    if (busy) b->busy(b, TR("nextendo.asking_nextendo_network", "Asking Nextendo Network..."));
+    const char *const kActions[] = {TR("nextendo.unblock", "Unblock")};
     MkwUiIcon icon = ui_icon("user");
-    b->list_begin(b, "blocked.list", TR("Nobody is blocked."));
+    b->list_begin(b, "blocked.list", TR("nextendo.nobody_is_blocked", "Nobody is blocked."));
     for (int i = 0; i < n; i++) {
         char id[40];
         snprintf(id, sizeof id, "blocked.%lld", (long long)people[i].pid);
-        if (b->list_item(b, id, people[i].name[0] ? people[i].name : TR("A player"), people[i].friend_code, &icon, MKW_UI_BADGE_NONE,
+        if (b->list_item(b, id, people[i].name[0] ? people[i].name : TR("nextendo.a_player", "A player"), people[i].friend_code, &icon, MKW_UI_BADGE_NONE,
                          kActions, 1) == 2)
             nx_friends_act(NX_VERB_UNBLOCK, people[i].pid);
     }
@@ -160,7 +160,7 @@ static void notice(int tone, const char *id, const char *title, const char *text
 
 void mkwmp_page_nextendo_register(int order) {
     (void)order;   // no entry of its own: the page "servers" shows the content (mkwmp_nextendo_content)
-    ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "blocked", .title = TR("Blocked Players"), .build = build_blocked});
+    ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "blocked", UI_TITLE(K("nextendo.blocked_title", "Blocked Players")), .build = build_blocked});
     nextendo_on_notice(notice);
     nextendo_service_start();
 }

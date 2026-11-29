@@ -222,12 +222,12 @@ static void job_check(void *arg) {
     char error[160] = "";
     int ok = 0, keep = 0;
     if (!body || !found) {
-        snprintf(error, sizeof error, "%s", TR("Not enough memory to read the release list."));
+        snprintf(error, sizeof error, "%s", TR("update.feed_memory", "Not enough memory to read the release list."));
     } else {
         PlatHttpResult r = plat_http("GET", url, NULL, NULL, body, FEED_CAP, 15000);
-        if (r.status == 0) snprintf(error, sizeof error, "%s", TR("The release list could not be reached. Check the connection and try again."));
-        else if (r.status != 200) snprintf(error, sizeof error, TR("The release list could not be read (HTTP %d). Try again later."), r.status);
-        else if (r.length >= FEED_CAP - 1 || !newest(body, &current, alpha, found)) snprintf(error, sizeof error, "%s", TR("The release list could not be understood."));
+        if (r.status == 0) snprintf(error, sizeof error, "%s", TR("update.feed_unreachable", "The release list could not be reached. Check the connection and try again."));
+        else if (r.status != 200) snprintf(error, sizeof error, TR("update.feed_http", "The release list could not be read (HTTP %d). Try again later."), r.status);
+        else if (r.length >= FEED_CAP - 1 || !newest(body, &current, alpha, found)) snprintf(error, sizeof error, "%s", TR("update.feed_bad", "The release list could not be understood."));
         else ok = 1;
     }
     online_core_log("update: check of %s (%s): %s", version, alpha ? "alpha" : "stable",
@@ -371,7 +371,7 @@ int update_install(void) {
     online_core_log("update: %s %s: %s", UPDATER_FILE, args, started ? "started" : "did not start");
     plat_lock(&g_lock);
     if (started) S.state = UPDATE_STARTED, S.error[0] = 0;
-    else snprintf(S.error, sizeof S.error, "%s", TR("The updater could not be started. Install MKWMP again to repair it."));
+    else snprintf(S.error, sizeof S.error, "%s", TR("update.updater_failed", "The updater could not be started. Install MKWMP again to repair it."));
     plat_unlock(&g_lock);
     changed();
     void (*quit)(void) = g_quit;
@@ -402,7 +402,7 @@ int update_online_refusal(char *why, size_t cap) {
     plat_lock_shared(&g_lock);
     int blocked = S.online_blocked;
     if (blocked && why && cap)
-        snprintf(why, cap, TR("This server lets MKWMP %s or newer play online; you have %s. Update in Mods > MKWMP > Options > Updates. "
+        snprintf(why, cap, TR("update.this_server_lets_mkwmp_or_newer", "This server lets MKWMP %s or newer play online; you have %s. Update in Mods > MKWMP > Options > Updates. "
                            "You can still play offline."), S.min_version, S.current);
     plat_unlock_shared(&g_lock);
     return blocked;

@@ -23,42 +23,40 @@ static const struct {
     const char *note[3];      // REPORT_SENT, REPORT_WITHDRAWN by ReportNote
     const char *error[9];     // from REPORT_E_FIRST
 } kReportEn = {
-// i18n:begin
-    .title = "Report Abuse",
-    .nextendo = "On Nextendo Network a report goes to Nextendo's staff: open a player in Current Lobby or Previous Races and "
-                "use Copy Report.",
-    .gate = "Register your gamertag and accept the server's privacy policy to report a player (Mods > MKWMP > Options > Profile).",
-    .checking = "Checking...",
-    .cant_check = "Can't check right now.",
-    .retry = "Try Again",
-    .open_title = "A report is waiting",
-    .waiting = "Your report about %s (%s) is waiting for the host's review.",
-    .one = "You can have one report waiting at a time.",
-    .withdraw = "Withdraw",
-    .to = "The report goes to the host of %s.",
-    .name = "Player",
-    .name_hint = "Their gamertag",
-    .what = "What Happened",
-    .about = "About",
-    .details = "Details",
-    .details_hint = "Optional: when, in which lobby, what was said",
-    .more = "More Details",
-    .more_hint = "Optional: up to 500 characters in all",
-    .send = "Send Report",
-    .caption = "The server's host reviews reports. Filing false reports can get you blocked.",
-    .name_rule = "A gamertag is 3-16 letters, digits, - or _ (no spaces).",
-    .self = "That is your own gamertag.",
-    .asking = "Asking the server...",
-    .reason = {"Harassment or bullying", "Hate speech or slurs", "Sexual content", "Threats or doxxing", "Loud noise, music or spam",
-               "Something else"},
-    .kind = {"Voice chat", "Camera"},
-    .note = {"", "Report about %s sent. The server's host will review it.", "Report withdrawn."},
-    .error = {"Can't reach the server right now.", "You already have a report waiting.", "Nobody has that gamertag on this server.",
-              "You cannot report yourself.", "The server did not take this report. Check the gamertag.", "There is no report to withdraw.",
-              "Too many reports today. Wait %d min, then try again.",
-              "Accept the server's privacy policy first (Mods > MKWMP > Options > Privacy).", "The server refused: %s"},
+    .title = K("report.title", "Report Abuse"),
+    .nextendo = K("report.nextendo", "On Nextendo Network a report goes to Nextendo's staff: open a player in Current Lobby or Previous Races and "
+                "use Copy Report."),
+    .gate = K("report.gate", "Register your gamertag and accept the server's privacy policy to report a player (Mods > MKWMP > Options > Profile)."),
+    .checking = K("report.checking", "Checking..."),
+    .cant_check = K("report.cant_check", "Can't check right now."),
+    .retry = K("report.retry", "Try Again"),
+    .open_title = K("report.open_title", "A report is waiting"),
+    .waiting = K("report.waiting", "Your report about %s (%s) is waiting for the host's review."),
+    .one = K("report.one", "You can have one report waiting at a time."),
+    .withdraw = K("report.withdraw", "Withdraw"),
+    .to = K("report.to", "The report goes to the host of %s."),
+    .name = K("report.name", "Player"),
+    .name_hint = K("report.name_hint", "Their gamertag"),
+    .what = K("report.what", "What Happened"),
+    .about = K("report.about", "About"),
+    .details = K("report.details", "Details"),
+    .details_hint = K("report.details_hint", "Optional: when, in which lobby, what was said"),
+    .more = K("report.more", "More Details"),
+    .more_hint = K("report.more_hint", "Optional: up to 500 characters in all"),
+    .send = K("report.send", "Send Report"),
+    .caption = K("report.caption", "The server's host reviews reports. Filing false reports can get you blocked."),
+    .name_rule = K("report.name_rule", "A gamertag is 3-16 letters, digits, - or _ (no spaces)."),
+    .self = K("report.self", "That is your own gamertag."),
+    .asking = K("report.asking", "Asking the server..."),
+    .reason = {K("report.reason.0", "Harassment or bullying"), K("report.reason.1", "Hate speech or slurs"), K("report.reason.2", "Sexual content"), K("report.reason.3", "Threats or doxxing"), K("report.reason.4", "Loud noise, music or spam"),
+               K("report.reason.5", "Something else")},
+    .kind = {K("report.kind.0", "Voice chat"), K("report.kind.1", "Camera")},
+    .note = {"", K("report.note.1", "Report about %s sent. The server's host will review it."), K("report.note.2", "Report withdrawn.")},
+    .error = {K("report.error.0", "Can't reach the server right now."), K("report.error.1", "You already have a report waiting."), K("report.error.2", "Nobody has that gamertag on this server."),
+              K("report.error.3", "You cannot report yourself."), K("report.error.4", "The server did not take this report. Check the gamertag."), K("report.error.5", "There is no report to withdraw."),
+              K("report.error.6", "Too many reports today. Wait %d min, then try again."),
+              K("report.error.7", "Accept the server's privacy policy first (Mods > MKWMP > Options > Privacy)."), K("report.error.8", "The server refused: %s")},
 };
-// i18n:end
 MKWMP_STR_TABLE(kReport, kReportEn)
 #define kReport (*kReport_get_())
 
@@ -207,5 +205,5 @@ static void build_report(const MkwUiBuilder *b, void *user) {
 int mkwmp_page_report_register(void) {
     memset(&P, 0, sizeof P);
     report_reset();
-    return ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "report", .title = kReport.title, .build = build_report});
+    return ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "report", UI_TITLE(kReportEn.title), .build = build_report});
 }

@@ -40,6 +40,20 @@ void fake_ui_reset(uint32_t host, const char *mod_dir);
 // The menu language the table and the builders report ("pt-BR"; "en" at the start; kept by fake_ui_reset).
 void fake_ui_set_language(const char *language);
 const MkwUiApi *fake_ui_api(void);
+// The mod's catalogs, as the runtime reads them (mkw_ui.h, "Languages"): dir holds <lang>.json files, each one flat
+// JSON object of texts (native/probe/i18n in the tree, mods/mkwmp/i18n in a package). MkwUiApi.text and format,
+// MkwUiBuilder.tr and trf and the *_key fields of a registration then give the text of the menu language of the moment
+// by the runtime's chain: the language's file, its base language's ("pt-BR" -> pt.json, "zh-Hant" -> zh.json), en.json,
+// then the fallback passed. A file is read the first time its language is asked for; an entry that breaks a rule (the
+// key's characters and length, a text over 4095 bytes, an empty text) is left out; a file that is not such an object,
+// or is over 1 MiB or 8192 entries, is ignored as a whole. NULL (as at the start): no catalogs, every text is its
+// fallback. Kept by fake_ui_reset.
+void fake_ui_catalogs(const char *dir);
+// 1 when the catalog of `language` itself (no chain) was found and has key; *text (may be NULL) gets its text.
+int fake_ui_catalog_has(const char *language, const char *key, const char **text);
+// on: the next fake_ui_reset makes a table of a runtime from before the catalogs: it ends before MkwUiApi.text, its
+// builders before MkwUiBuilder.tr, and a registration's *_key is never read. Kept by fake_ui_reset.
+void fake_ui_no_catalogs(int on);
 // An MkwPluginApi.extension for a fake plugin table: the table above for ("ui", 1), else NULL; counts its calls.
 const void *fake_ui_extension(const char *name, uint32_t version);
 int fake_ui_extension_calls(void);

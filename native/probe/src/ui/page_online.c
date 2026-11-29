@@ -22,53 +22,51 @@ static const struct {
     const char *coming;
     const char *lobby, *lobby_text, *races, *races_text, *voice, *voice_text;
 } kOnlineEn = {
-// i18n:begin
-    .status = "Status",
-    .reading = "Reading...",
+    .status = K("online.status", "Status"),
+    .reading = K("online.reading", "Reading..."),
     .nx_title = "Nextendo Network",
-    .nx_signed_in = "Signed in as %s",
-    .nx_signed_out = "Not signed in. Sign in from Mods > MKWMP > Options > Servers.",
-    .nx_no_mkwmp = "Online play goes to Nextendo Network. No MKWMP server is contacted.",
-    .nx_can = "This account can go online.",
-    .no_server = "No server chosen",
-    .no_server_text = "You play offline. Choose a server in Mods > MKWMP > Options > Servers.",
-    .no_account = "No gamertag yet. Register one in Mods > MKWMP > Options > Profile.",
-    .no_consent = "Accept the server's privacy policy to play online (Mods > MKWMP > Options > Privacy).",
-    .gamertag = "Gamertag: %s",
-    .seat_none = "No seat yet",
-    .seat_none_start = "A seat is taken when you choose Online Play in the game.",
-    .seat_none_game = "A seat is taken when you choose Online Play.",
-    .seat_idle = "Your seat was given back when you left Online Play.",
-    .seated = "You have a seat",
-    .seated_text = "%d seats on this server.",
-    .seated_room = "In a room with %d players. %d seats on this server.",
-    .queued = "In line: place %d",
-    .queued_text = "All %d seats are taken. You get one as soon as it is free.",
-    .refused = "The server refused the seat",
-    .unavailable = "The server cannot be reached",
-    .unavailable_text = "You play offline until it answers again.",
-    .hacks = "Online play is off",
-    .toast_queue = "In line for a seat",
-    .toast_queue_text = "You are #%d in line (%d seats).",
-    .toast_seated = "Connected",
-    .toast_seated_text = "You have a seat on the server.",
-    .toast_offline = "Server not reachable",
-    .in_game = "The network and the server are chosen in the start screen. The game cannot change them while it runs.",
-    .refusal = {"Wrong PIN for this gamertag. Check it in Mods > MKWMP > Options > Profile.",
-                "This gamertag is not registered on this server. Register it in Mods > MKWMP > Options > Profile.",
-                "This gamertag is already online from somewhere else.",
-                "Your gamertag expired and someone else registered it. Pick another in Mods > MKWMP > Options > Profile.",
-                "Accept the server's privacy policy first (Mods > MKWMP > Options > Privacy).",
-                "This server does not let this gamertag or this connection in (banned)."},
-    .coming = "Not here yet: it comes with a later version of the mod.",
-    .lobby = "Current Lobby",
-    .lobby_text = "The players in your room, while you are in one.",
-    .races = "Previous Races",
-    .races_text = "The players of your last five races, kept for 48 hours on this device.",
-    .voice = "Voice",
-    .voice_text = "Voice chat in a friend room: who talks, and the players you muted.",
+    .nx_signed_in = K("online.nx_signed_in", "Signed in as %s"),
+    .nx_signed_out = K("online.nx_signed_out", "Not signed in. Sign in from Mods > MKWMP > Options > Servers."),
+    .nx_no_mkwmp = K("online.nx_no_mkwmp", "Online play goes to Nextendo Network. No MKWMP server is contacted."),
+    .nx_can = K("online.nx_can", "This account can go online."),
+    .no_server = K("online.no_server", "No server chosen"),
+    .no_server_text = K("online.no_server_text", "You play offline. Choose a server in Mods > MKWMP > Options > Servers."),
+    .no_account = K("online.no_account", "No gamertag yet. Register one in Mods > MKWMP > Options > Profile."),
+    .no_consent = K("online.no_consent", "Accept the server's privacy policy to play online (Mods > MKWMP > Options > Privacy)."),
+    .gamertag = K("online.gamertag", "Gamertag: %s"),
+    .seat_none = K("online.seat_none", "No seat yet"),
+    .seat_none_start = K("online.seat_none_start", "A seat is taken when you choose Online Play in the game."),
+    .seat_none_game = K("online.seat_none_game", "A seat is taken when you choose Online Play."),
+    .seat_idle = K("online.seat_idle", "Your seat was given back when you left Online Play."),
+    .seated = K("online.seated", "You have a seat"),
+    .seated_text = K("online.seated_text", "%d seats on this server."),
+    .seated_room = K("online.seated_room", "In a room with %d players. %d seats on this server."),
+    .queued = K("online.queued", "In line: place %d"),
+    .queued_text = K("online.queued_text", "All %d seats are taken. You get one as soon as it is free."),
+    .refused = K("online.refused", "The server refused the seat"),
+    .unavailable = K("online.unavailable", "The server cannot be reached"),
+    .unavailable_text = K("online.unavailable_text", "You play offline until it answers again."),
+    .hacks = K("online.hacks", "Online play is off"),
+    .toast_queue = K("online.toast_queue", "In line for a seat"),
+    .toast_queue_text = K("online.toast_queue_text", "You are #%d in line (%d seats)."),
+    .toast_seated = K("online.toast_seated", "Connected"),
+    .toast_seated_text = K("online.toast_seated_text", "You have a seat on the server."),
+    .toast_offline = K("online.toast_offline", "Server not reachable"),
+    .in_game = K("online.in_game", "The network and the server are chosen in the start screen. The game cannot change them while it runs."),
+    .refusal = {K("online.refusal.0", "Wrong PIN for this gamertag. Check it in Mods > MKWMP > Options > Profile."),
+                K("online.refusal.1", "This gamertag is not registered on this server. Register it in Mods > MKWMP > Options > Profile."),
+                K("online.refusal.2", "This gamertag is already online from somewhere else."),
+                K("online.refusal.3", "Your gamertag expired and someone else registered it. Pick another in Mods > MKWMP > Options > Profile."),
+                K("online.refusal.4", "Accept the server's privacy policy first (Mods > MKWMP > Options > Privacy)."),
+                K("online.refusal.5", "This server does not let this gamertag or this connection in (banned).")},
+    .coming = K("online.coming", "Not here yet: it comes with a later version of the mod."),
+    .lobby = K("online.lobby", "Current Lobby"),
+    .lobby_text = K("online.lobby_text", "The players in your room, while you are in one."),
+    .races = K("online.races", "Previous Races"),
+    .races_text = K("online.races_text", "The players of your last five races, kept for 48 hours on this device."),
+    .voice = K("online.voice", "Voice"),
+    .voice_text = K("online.voice_text", "Voice chat in a friend room: who talks, and the players you muted."),
 };
-// i18n:end
 MKWMP_STR_TABLE(kOnline, kOnlineEn)
 #define kOnline (*kOnline_get_())
 
@@ -218,17 +216,17 @@ static const Later kLater[] = {
 static void build_later(const MkwUiBuilder *b, void *user) {
     const Later *l = user;
     if (!ui_builder_ok(b) || !l) return;
-    b->section(b, TR(*l->label));
-    b->text(b, MKW_UI_TONE_NORMAL, TR(*l->text));
+    b->section(b, mkwmp_str(*l->label));
+    b->text(b, MKW_UI_TONE_NORMAL, mkwmp_str(*l->text));
     b->text(b, MKW_UI_TONE_DIM, kOnline.coming);
 }
 
 int mkwmp_page_online_register(int order) {
-    int ok = ui_nav((MkwUiNavItem){.page = "online", .id = "status", .label = kOnline.status, .icon = ui_icon("signal"),
+    int ok = ui_nav((MkwUiNavItem){.page = "online", .id = "status", UI_LABEL(kOnlineEn.status), .icon = ui_icon("signal"),
                                    .order = order, .build = build_status});
     order += 10;   // Friends (ui/page_friends.c)
     for (size_t i = 0; i < sizeof kLater / sizeof kLater[0]; i++)
-        ok &= ui_nav((MkwUiNavItem){.page = "online", .id = kLater[i].id, .label = TR(*kLater[i].label), .icon = ui_icon(kLater[i].icon),
+        ok &= ui_nav((MkwUiNavItem){.page = "online", .id = kLater[i].id, UI_LABEL(*kLater[i].label), .icon = ui_icon(kLater[i].icon),
                                     .order = order += 10, .build = build_later, .user = (void *)(uintptr_t)&kLater[i]});
     return ok;
 }

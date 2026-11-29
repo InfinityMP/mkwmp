@@ -19,6 +19,7 @@ typedef struct Reg {
     uint32_t kind, variant, flags, tone, seq;
     int32_t order, badge;
     char id[ID_MAX], parent[ID_MAX], page[ID_MAX], icon[ID_MAX], title[TITLE_MAX], text[TEXT_MAX];
+    char title_key[ID_MAX], text_key[ID_MAX];   // the *_key of the title and of a home item's subtitle ("": none)
     MkwUiBuildFn build;
     void (*activate)(void *user);
     void *user;
@@ -77,6 +78,233 @@ static int take(void *dst, size_t cap, const void *src, size_t need) {
     memset(dst, 0, cap);
     memcpy(dst, src, size < cap ? size : cap);
     return 1;
+}
+
+// ---- the mod's catalogs (fake_ui.h: fake_ui_catalogs)
+enum { CAT_LANGS = 32, CAT_ENTRIES = 8192, CAT_FILE = 1 << 20, CAT_TEXT = 4095 };
+typedef struct Catalog {
+    char lang[24];
+    int n;                 // -1: no such file, or not a catalog
+    char **keys, **texts;
+} Catalog;
+static char g_cat_dir[600];
+static int g_cat_on, g_no_catalogs;
+static Catalog g_cats[CAT_LANGS];
+static int g_ncats;
+static PlatLock g_cat_lock = PLAT_LOCK_INIT;
+
+static void cat_free(void) {
+    for (int i = 0; i < g_ncats; i++) {
+        for (int k = 0; k < g_cats[i].n; k++) free(g_cats[i].keys[k]), free(g_cats[i].texts[k]);
+        free(g_cats[i].keys), free(g_cats[i].texts);
+    }
+    g_ncats = 0;
+}
+
+void fake_ui_catalogs(const char *dir) {
+    plat_lock(&g_cat_lock);
+    cat_free();   // a text handed out before is gone: as when the plugin's UI closed
+    g_cat_on = dir != NULL;
+    snprintf(g_cat_dir, sizeof g_cat_dir, "%s", dir ? dir : "");
+    plat_unlock(&g_cat_lock);
+}
+
+void fake_ui_no_catalogs(int on) { g_no_catalogs = on; }
+
+static const char *json_ws(const char *p) {
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+    return p;
+}
+
+static int hex4(const char *p, unsigned *out) {
+    unsigned v = 0;
+    for (int i = 0; i < 4; i++) {
+        char c = p[i];
+        int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+        if (d < 0) return 0;
+        v = v * 16 + (unsigned)d;
+    }
+    *out = v;
+    return 1;
+}
+
+// A JSON string at *p (on its quote) as a new UTF-8 text; *p moves past it. NULL: not a string.
+static char *json_string(const char **p) {
+    const char *s = *p;
+    if (*s != '"') return NULL;
+    s++;
+    char *out = malloc(strlen(s) + 1);
+    size_t n = 0;
+    while (*s && *s != '"') {
+        if ((unsigned char)*s < 0x20) { free(out); return NULL; }
+        if (*s != '\\') { out[n++] = *s++; continue; }
+        s++;
+        unsigned cp = 0;
+        switch (*s) {
+        case '"': case '\\': case '/': cp = (unsigned char)*s; break;
+        case 'b': cp = 8; break;
+        case 'f': cp = 12; break;
+        case 'n': cp = 10; break;
+        case 'r': cp = 13; break;
+        case 't': cp = 9; break;
+        case 'u': {
+            unsigned lo;
+            if (!hex4(s + 1, &cp)) { free(out); return NULL; }
+            s += 4;
+            if (cp >= 0xD800 && cp < 0xDC00 && s[1] == '\\' && s[2] == 'u' && hex4(s + 3, &lo) && lo >= 0xDC00 && lo < 0xE000)
+                cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00), s += 6;
+            break;
+        }
+        default: free(out); return NULL;
+        }
+        s++;
+        if (cp < 0x80) out[n++] = (char)cp;
+        else if (cp < 0x800) out[n++] = (char)(0xC0 | (cp >> 6)), out[n++] = (char)(0x80 | (cp & 63));
+        else if (cp < 0x10000)
+            out[n++] = (char)(0xE0 | (cp >> 12)), out[n++] = (char)(0x80 | ((cp >> 6) & 63)), out[n++] = (char)(0x80 | (cp & 63));
+        else
+            out[n++] = (char)(0xF0 | (cp >> 18)), out[n++] = (char)(0x80 | ((cp >> 12) & 63)),
+            out[n++] = (char)(0x80 | ((cp >> 6) & 63)), out[n++] = (char)(0x80 | (cp & 63));
+    }
+    if (*s != '"') { free(out); return NULL; }
+    out[n] = 0;
+    *p = s + 1;
+    return out;
+}
+
+static int id_ok(const char *id);
+
+// The catalog of lang, read on first use. g_cat_lock held.
+static Catalog *cat_of(const char *lang) {
+    for (int i = 0; i < g_ncats; i++)
+        if (!strcmp(g_cats[i].lang, lang)) return &g_cats[i];
+    if (g_ncats == CAT_LANGS || strlen(lang) >= sizeof g_cats[0].lang) return NULL;
+    Catalog *c = &g_cats[g_ncats++];
+    memset(c, 0, sizeof *c);
+    snprintf(c->lang, sizeof c->lang, "%s", lang);
+    c->n = -1;
+    char path[700];
+    snprintf(path, sizeof path, "%s/%s.json", g_cat_dir, lang);
+    FILE *f = fopen(path, "rb");
+    if (!f) return c;
+    char *raw = malloc(CAT_FILE + 2);
+    size_t len = fread(raw, 1, CAT_FILE + 1, f);
+    fclose(f);
+    raw[len] = 0;
+    int ok = len <= CAT_FILE && strlen(raw) == len, n = 0;
+    char **keys = calloc(CAT_ENTRIES, sizeof *keys), **texts = calloc(CAT_ENTRIES, sizeof *texts);
+    const char *p = raw;
+    if (!strncmp(p, "\xEF\xBB\xBF", 3)) p += 3;
+    p = json_ws(p);
+    if (ok && *p == '{') {
+        p = json_ws(p + 1);
+        int total = 0;
+        while (ok && *p != '}') {
+            char *key = json_string(&p), *text = NULL;
+            p = json_ws(p);
+            if (key && *p == ':') {
+                p = json_ws(p + 1);
+                text = json_string(&p);
+            }
+            if (!key || !text || ++total > CAT_ENTRIES) {
+                ok = 0;
+            } else if (id_ok(key) && text[0] && strlen(text) <= CAT_TEXT) {
+                keys[n] = key, texts[n++] = text;
+                key = text = NULL;
+            }
+            free(key), free(text);
+            p = json_ws(p);
+            if (*p == ',') p = json_ws(p + 1);
+            else if (*p != '}') ok = 0;
+        }
+        if (ok && *json_ws(p + 1)) ok = 0;
+    } else {
+        ok = 0;
+    }
+    free(raw);
+    if (!ok) {
+        for (int k = 0; k < n; k++) free(keys[k]), free(texts[k]);
+        free(keys), free(texts);
+        return c;
+    }
+    c->n = n, c->keys = keys, c->texts = texts;
+    return c;
+}
+
+static const char *cat_find(const char *lang, const char *key) {
+    Catalog *c = cat_of(lang);
+    for (int i = 0; c && i < c->n; i++)
+        if (!strcmp(c->keys[i], key)) return c->texts[i];
+    return NULL;
+}
+
+int fake_ui_catalog_has(const char *language, const char *key, const char **text) {
+    plat_lock(&g_cat_lock);
+    const char *t = g_cat_on ? cat_find(language, key) : NULL;
+    plat_unlock(&g_cat_lock);
+    if (text) *text = t;
+    return t != NULL;
+}
+
+static char g_language[32] = "en";
+
+// The runtime's chain: the menu language, its base language, en, then the fallback as it was passed.
+static const char *api_text(void *ctx, const char *key, const char *fallback) {
+    (void)ctx;
+    if (!key || !id_ok(key)) return fallback;
+    plat_lock(&g_cat_lock);
+    const char *t = NULL;
+    if (g_cat_on) {
+        char lang[32], base[32];
+        snprintf(lang, sizeof lang, "%s", g_language);
+        snprintf(base, sizeof base, "%s", lang);
+        char *dash = strchr(base, '-');
+        if (dash) *dash = 0;
+        if (lang[0]) t = cat_find(lang, key);
+        if (!t && dash && base[0]) t = cat_find(base, key);
+        if (!t && strcmp(base, "en")) t = cat_find("en", key);
+    }
+    plat_unlock(&g_cat_lock);
+    return t ? t : fallback;
+}
+
+// text with every {name} of the n names replaced by its value, into out (cut at a character).
+static size_t fill_names(const char *t, const char *const *names, const char *const *values, int n, char *out, size_t cap) {
+    size_t k = 0;
+    if (!cap) return 0;
+    if (n > 16) n = 16;
+    while (t && *t) {
+        const char *put = NULL;
+        size_t take_n = 1, put_n = 1;
+        if (*t == '{') {
+            for (int i = 0; i < n && !put; i++) {
+                size_t l = names && names[i] ? strlen(names[i]) : 0;
+                if (l && !strncmp(t + 1, names[i], l) && t[1 + l] == '}') put = values && values[i] ? values[i] : "", take_n = l + 2;
+            }
+        }
+        if (put) put_n = strlen(put);
+        else put = t;
+        if (k + put_n >= cap) {   // cut, at a whole character
+            put_n = cap - 1 - k;
+            while (put_n && ((unsigned char)put[put_n] & 0xC0) == 0x80) put_n--;
+            memcpy(out + k, put, put_n), k += put_n;
+            break;
+        }
+        memcpy(out + k, put, put_n), k += put_n, t += take_n;
+    }
+    out[k] = 0;
+    return k;
+}
+
+static size_t api_format(void *ctx, const char *key, const char *fallback, const char *const *names,
+                         const char *const *values, int n, char *out, size_t cap) {
+    return fill_names(api_text(ctx, key, fallback), names, values, n, out, cap);
+}
+
+// A registration's text as the runtime shows it now: the key's text in the menu language, else what was registered.
+static const char *shown(const char *key, const char *text) {
+    const char *t = key[0] && !g_no_catalogs ? api_text(NULL, key, NULL) : NULL;
+    return t ? t : text;
 }
 
 static void icon_copy(Reg *r, const MkwUiIcon *icon) {
@@ -143,6 +371,7 @@ static int api_page(void *ctx, const MkwUiPage *src) {
     Reg r = {.kind = MKW_UI_PAGE, .variant = p.layout, .flags = p.flags, .build = p.build, .user = p.user};
     copy(r.id, sizeof r.id, id_ok(p.id) ? p.id : "");
     copy(r.title, sizeof r.title, p.title);
+    copy(r.title_key, sizeof r.title_key, id_ok(p.title_key) ? p.title_key : "");
     return set(&r, LIMIT_PAGES);
 }
 
@@ -158,6 +387,7 @@ static int api_nav_item(void *ctx, const MkwUiNavItem *src) {
     copy(r.id, sizeof r.id, id_ok(n.id) ? n.id : "");
     copy(r.parent, sizeof r.parent, n.page);
     copy(r.title, sizeof r.title, n.label);
+    copy(r.title_key, sizeof r.title_key, id_ok(n.label_key) ? n.label_key : "");
     icon_copy(&r, &n.icon);
     return set(&r, LIMIT_NAVS);
 }
@@ -171,6 +401,7 @@ static int api_tab(void *ctx, const MkwUiTab *src) {
     copy(r.id, sizeof r.id, id_ok(t.id) ? t.id : "");
     copy(r.page, sizeof r.page, t.page);
     copy(r.title, sizeof r.title, t.title);
+    copy(r.title_key, sizeof r.title_key, id_ok(t.title_key) ? t.title_key : "");
     icon_copy(&r, &t.icon);
     return set(&r, LIMIT_TABS);
 }
@@ -187,6 +418,8 @@ static int api_home_item(void *ctx, const MkwUiHomeItem *src) {
     copy(r.page, sizeof r.page, h.page);
     copy(r.title, sizeof r.title, h.title);
     copy(r.text, sizeof r.text, h.subtitle);
+    copy(r.title_key, sizeof r.title_key, id_ok(h.title_key) ? h.title_key : "");
+    copy(r.text_key, sizeof r.text_key, id_ok(h.subtitle_key) ? h.subtitle_key : "");
     icon_copy(&r, &h.icon);
     return set(&r, LIMIT_HOME);
 }
@@ -387,7 +620,6 @@ static void api_on_close(void *ctx, void (*cb)(void *user), void *user) {
     plat_unlock(&g_lock);
 }
 
-static char g_language[32] = "en";
 void fake_ui_set_language(const char *language) { snprintf(g_language, sizeof g_language, "%s", language ? language : ""); }
 
 void fake_ui_reset(uint32_t host, const char *mod_dir) {
@@ -402,7 +634,9 @@ void fake_ui_reset(uint32_t host, const char *mod_dir) {
         .nav_item = api_nav_item, .tab = api_tab, .home_item = api_home_item, .toast = api_toast, .remove = api_remove,
         .invalidate = api_invalidate, .open = api_open, .texture_create = api_texture_create,
         .texture_update = api_texture_update, .texture_destroy = api_texture_destroy, .on_fault = api_on_fault,
-        .on_close = api_on_close, .welcome = api_welcome, .document_set = g_no_documents ? NULL : api_document_set};
+        .on_close = api_on_close, .welcome = api_welcome, .document_set = g_no_documents ? NULL : api_document_set,
+        .text = api_text, .format = api_format};
+    if (g_no_catalogs) F.api.size = offsetof(MkwUiApi, text), F.api.text = NULL, F.api.format = NULL;
     plat_unlock(&g_lock);
 }
 
@@ -452,19 +686,19 @@ static void put_reg(Text *t, const Reg *r) {
     static const char *const home[] = {"?", "dock", "card", "sidebar"};
     switch (r->kind) {
     case MKW_UI_PAGE:
-        put(t, "page %s %s \"%s\"", r->id, r->variant == MKW_UI_LAYOUT_SIDEBAR_CONTENT ? "sidebar" : "content", r->title);
+        put(t, "page %s %s \"%s\"", r->id, r->variant == MKW_UI_LAYOUT_SIDEBAR_CONTENT ? "sidebar" : "content", shown(r->title_key, r->title));
         break;
     case MKW_UI_NAV_ITEM:
-        put(t, "nav %s/%s \"%s\"", r->parent, r->id, r->title);
+        put(t, "nav %s/%s \"%s\"", r->parent, r->id, shown(r->title_key, r->title));
         put_reg_tail(t, r, 1);
         break;
     case MKW_UI_TAB:
-        put(t, "tab %s \"%s\"", r->id, r->title);
+        put(t, "tab %s \"%s\"", r->id, shown(r->title_key, r->title));
         put_reg_tail(t, r, 1);
         break;
     case MKW_UI_HOME_ITEM:
-        put(t, "home %s %s \"%s\"", r->id, home[r->variant <= 3 ? r->variant : 0], r->title);
-        if (r->text[0]) put(t, " \"%s\"", r->text);
+        put(t, "home %s %s \"%s\"", r->id, home[r->variant <= 3 ? r->variant : 0], shown(r->title_key, r->title));
+        if (r->text[0] || r->text_key[0]) put(t, " \"%s\"", shown(r->text_key, r->text));
         put_reg_tail(t, r, 1);
         if (r->tone) put(t, " tone=%s", tone_name(r->tone));
         break;
@@ -780,6 +1014,21 @@ static void b_document(const MkwUiBuilder *b, const char *doc_id) {
     put(&pass_of(b)->t, "document %s\n", s(doc_id));
 }
 
+static const char *b_tr(const MkwUiBuilder *b, const char *key, const char *fallback) {
+    (void)b;
+    return api_text(NULL, key, fallback);
+}
+
+static const char *b_trf(const MkwUiBuilder *b, const char *key, const char *fallback, const char *const *names,
+                         const char *const *values, int n) {
+    static char out[4][1024];   // the build's, valid until it returns (the test's thread only; four at once is plenty)
+    static int at;
+    (void)b;
+    char *o = out[at++ & 3];
+    fill_names(api_text(NULL, key, fallback), names, values, n, o, sizeof out[0]);
+    return o;
+}
+
 int fake_ui_build(uint32_t kind, const char *id, int opened, char *out, size_t cap) {
     static Pass p;   // the test's thread only
     if (cap) out[0] = 0;
@@ -803,7 +1052,8 @@ int fake_ui_build(uint32_t kind, const char *id, int opened, char *out, size_t c
         .row_range = b_row_range, .row_text = b_row_text, .row_action = b_row_action, .button = b_button,
         .card = b_card, .list_begin = b_list_begin, .list_item = b_list_item, .list_end = b_list_end,
         .canvas = b_canvas, .was_activated = b_was_activated, .progress = g_no_progress ? NULL : b_progress,
-        .row_text2 = b_row_text2, .ask = b_ask, .document = g_no_documents ? NULL : b_document};
+        .row_text2 = b_row_text2, .ask = b_ask, .document = g_no_documents ? NULL : b_document, .tr = b_tr, .trf = b_trf};
+    if (g_no_catalogs) p.b.size = offsetof(MkwUiBuilder, tr), p.b.tr = NULL, p.b.trf = NULL;
     build(&p.b, user);
     return p.n;
 }

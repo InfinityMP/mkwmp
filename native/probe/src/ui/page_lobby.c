@@ -42,55 +42,53 @@ static const struct {
         *copied_nextendo, *copied_mkwmp, *no_clipboard, *renamed_title, *renamed_body, *cheat_body, *cheat_low,
         *thunder_many, *thunder_early, *speed, *other;
 } kLobbyEn = {
-// i18n:begin
-    .title = "Current Lobby",
-    .empty = "You're not in an online lobby. While you play online, the players in your lobby are listed here.",
+    .title = K("lobby.title", "Current Lobby"),
+    .empty = K("lobby.empty", "You're not in an online lobby. While you play online, the players in your lobby are listed here."),
     .nextendo = "Nextendo Network",
-    .mkwmp = "MKWMP server",
-    .players = "PLAYERS" DOT "%d",
-    .you = "You",
-    .no_name = "(no name)",
-    .cheat_flag = "Suspicious behavior",
-    .used_names = "Used %d names",
-    .report = "Report Abuse",
-    .report_desc = "Report a player to the host of the server you play on.",
-    .report_waiting = "1 waiting",
-    .player = "Player",
-    .gone = "This player is no longer in your lobby.",
-    .race_gone = "This player is no longer in the saved races.",
-    .id = "Player ID",
-    .id_desc = "Given by the server. It stays the same when the player changes their name.",
-    .id_copy_desc = "Given by the server. It stays the same when the player changes their name. Press to copy it.",
-    .id_copied = "Player ID copied",
-    .copy_failed = "Could not copy to the clipboard",
-    .warn = "This player used %d different names with the same Player ID.",
-    .cheat = "The cheat checks flagged this player in this online session:",
-    .names = "NAMES" DOT "%d",
-    .first_seen = "First seen %s",
-    .seen = "First seen %s" DOT "Last seen %s",
-    .races = "RACES" DOT "%d",
-    .as = "%s, as %s",
-    .host = "Report to the Server's Host",
-    .host_caption = "Opens Report Abuse with this player's name and Player ID filled in. You choose whether to send it.",
-    .copy = "Copy Report",
-    .copy_nextendo = "Copies a text report (Player ID, names, times) to the clipboard. Send it to Nextendo staff. Nothing is sent "
-                     "automatically.",
-    .copy_mkwmp = "Copies a text report (Player ID, names, times) to the clipboard. Send it to the host of the server. Nothing "
-                  "is sent automatically.",
-    .copied = "Report copied.",
-    .copied_nextendo = "Report copied. Paste it in a message to Nextendo staff.",
-    .copied_mkwmp = "Report copied. Paste it in a message to the host of %s.",
-    .no_clipboard = "A report to copy needs the clipboard, which this version of the game does not give the mod.",
-    .renamed_title = "%s changed their name",
-    .renamed_body = "Now %s, with the same Player ID. Open Current Lobby to report it.",
-    .cheat_body = "Suspicious behavior: %s",
-    .cheat_low = "%s: something unusual (Debug mode)",
-    .thunder_many = "Used %d Lightning within %d seconds; the game allows %d.",
-    .thunder_early = "Used Lightning %d seconds into the race; the game gives none before %d seconds.",
-    .speed = "Drove faster than the game allows for %d seconds.",
-    .other = "The cheat checks saw this: %s.",
+    .mkwmp = K("lobby.mkwmp", "MKWMP server"),
+    .players = K("lobby.players", "PLAYERS" DOT "%d"),
+    .you = K("lobby.you", "You"),
+    .no_name = K("lobby.no_name", "(no name)"),
+    .cheat_flag = K("lobby.cheat_flag", "Suspicious behavior"),
+    .used_names = K("lobby.used_names", "Used %d names"),
+    .report = K("lobby.report", "Report Abuse"),
+    .report_desc = K("lobby.report_desc", "Report a player to the host of the server you play on."),
+    .report_waiting = K("lobby.report_waiting", "1 waiting"),
+    .player = K("lobby.player", "Player"),
+    .gone = K("lobby.gone", "This player is no longer in your lobby."),
+    .race_gone = K("lobby.race_gone", "This player is no longer in the saved races."),
+    .id = K("lobby.id", "Player ID"),
+    .id_desc = K("lobby.id_desc", "Given by the server. It stays the same when the player changes their name."),
+    .id_copy_desc = K("lobby.id_copy_desc", "Given by the server. It stays the same when the player changes their name. Press to copy it."),
+    .id_copied = K("lobby.id_copied", "Player ID copied"),
+    .copy_failed = K("lobby.copy_failed", "Could not copy to the clipboard"),
+    .warn = K("lobby.warn", "This player used %d different names with the same Player ID."),
+    .cheat = K("lobby.cheat", "The cheat checks flagged this player in this online session:"),
+    .names = K("lobby.names", "NAMES" DOT "%d"),
+    .first_seen = K("lobby.first_seen", "First seen %s"),
+    .seen = K("lobby.seen", "First seen %s" DOT "Last seen %s"),
+    .races = K("lobby.races", "RACES" DOT "%d"),
+    .as = K("lobby.as", "%s, as %s"),
+    .host = K("lobby.host", "Report to the Server's Host"),
+    .host_caption = K("lobby.host_caption", "Opens Report Abuse with this player's name and Player ID filled in. You choose whether to send it."),
+    .copy = K("lobby.copy", "Copy Report"),
+    .copy_nextendo = K("lobby.copy_nextendo", "Copies a text report (Player ID, names, times) to the clipboard. Send it to Nextendo staff. Nothing is sent "
+                     "automatically."),
+    .copy_mkwmp = K("lobby.copy_mkwmp", "Copies a text report (Player ID, names, times) to the clipboard. Send it to the host of the server. Nothing "
+                  "is sent automatically."),
+    .copied = K("lobby.copied", "Report copied."),
+    .copied_nextendo = K("lobby.copied_nextendo", "Report copied. Paste it in a message to Nextendo staff."),
+    .copied_mkwmp = K("lobby.copied_mkwmp", "Report copied. Paste it in a message to the host of %s."),
+    .no_clipboard = K("lobby.no_clipboard", "A report to copy needs the clipboard, which this version of the game does not give the mod."),
+    .renamed_title = K("lobby.renamed_title", "%s changed their name"),
+    .renamed_body = K("lobby.renamed_body", "Now %s, with the same Player ID. Open Current Lobby to report it."),
+    .cheat_body = K("lobby.cheat_body", "Suspicious behavior: %s"),
+    .cheat_low = K("lobby.cheat_low", "%s: something unusual (Debug mode)"),
+    .thunder_many = K("lobby.thunder_many", "Used %d Lightning within %d seconds; the game allows %d."),
+    .thunder_early = K("lobby.thunder_early", "Used Lightning %d seconds into the race; the game gives none before %d seconds."),
+    .speed = K("lobby.speed", "Drove faster than the game allows for %d seconds."),
+    .other = K("lobby.other", "The cheat checks saw this: %s."),
 };
-// i18n:end
 MKWMP_STR_TABLE(kLobby, kLobbyEn)
 #define kLobby (*kLobby_get_())
 
@@ -484,9 +482,9 @@ static void build_player(const MkwUiBuilder *b, void *user) {
 int mkwmp_page_lobby_register(int lobby_order, int races_order) {
     memset(&P, 0, sizeof P);
     g_have = 0;
-    int ok = ui_nav((MkwUiNavItem){.page = "online", .id = "lobby", .label = kLobby.title, .icon = ui_icon("friends"),
+    int ok = ui_nav((MkwUiNavItem){.page = "online", .id = "lobby", UI_LABEL(kLobbyEn.title), .icon = ui_icon("friends"),
                                    .order = lobby_order, .build = build_lobby});
-    ok &= ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "player", .title = kLobby.player, .build = build_player});
+    ok &= ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "player", UI_TITLE(kLobbyEn.player), .build = build_player});
     ok &= mkwmp_page_races_register(races_order);
     ok &= mkwmp_page_report_register();
     return ok;
