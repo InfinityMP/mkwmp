@@ -387,6 +387,9 @@ static void api_on_close(void *ctx, void (*cb)(void *user), void *user) {
     plat_unlock(&g_lock);
 }
 
+static char g_language[32] = "en";
+void fake_ui_set_language(const char *language) { snprintf(g_language, sizeof g_language, "%s", language ? language : ""); }
+
 void fake_ui_reset(uint32_t host, const char *mod_dir) {
     plat_lock(&g_lock);
     docs_free();
@@ -394,7 +397,7 @@ void fake_ui_reset(uint32_t host, const char *mod_dir) {
     copy(F.mod_dir, sizeof F.mod_dir, mod_dir);
     F.api = (MkwUiApi){
         .size = sizeof(MkwUiApi), .version = MKW_UI_VERSION, .host = host, .ctx = &F, .port_version = "0.2.0-mkwmp",
-        .mod_dir = F.mod_dir, .mod_name = "mkwmp", .language = "en", .profile_name = "Player", .log = api_log,
+        .mod_dir = F.mod_dir, .mod_name = "mkwmp", .language = g_language, .profile_name = "Player", .log = api_log,
         .setting_get = api_setting_get, .setting_set = api_setting_set, .i18n = api_i18n, .page = api_page,
         .nav_item = api_nav_item, .tab = api_tab, .home_item = api_home_item, .toast = api_toast, .remove = api_remove,
         .invalidate = api_invalidate, .open = api_open, .texture_create = api_texture_create,
@@ -794,7 +797,7 @@ int fake_ui_build(uint32_t kind, const char *id, int opened, char *out, size_t c
     if (!build) return -1;
     p.t = (Text){out, cap, 0};
     p.b = (MkwUiBuilder){
-        .size = sizeof(MkwUiBuilder), .host = host, .scale = 1, .opened = opened, .language = "en",
+        .size = sizeof(MkwUiBuilder), .host = host, .scale = 1, .opened = opened, .language = g_language,
         .profile_name = "Player", .section = b_section, .text = b_text, .busy = b_busy, .spacer = b_spacer,
         .image = b_image, .disabled = b_disabled, .row_toggle = b_row_toggle, .row_choice = b_row_choice,
         .row_range = b_row_range, .row_text = b_row_text, .row_action = b_row_action, .button = b_button,

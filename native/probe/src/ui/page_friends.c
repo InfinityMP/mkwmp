@@ -22,14 +22,15 @@ enum { HAVE_CLIPBOARD = 0 };   // the runtime's SDL has it, not the mod
 #define DOT " \xC2\xB7 "       // " · "
 #define STAR "\xE2\x98\x85 "   // a favourite
 
-// ---- strings: English, one table per page (the catalogs of M9 replace them)
+// ---- strings: English, one table per page (the menu language comes from strings.h)
 static const struct {
     const char *title, *reading, *summary, *add, *add_hint, *add_button, *asking, *loading, *on_server, *empty, *register_first,
         *no_consent, *locked_title, *locked_text, *name_rule, *requests, *friends, *sent, *wants, *request_sent, *playing,
         *online, *offline, *accept, *decline, *cancel, *remove, *remove_again, *more, *in_game;
     const char *note[6];     // FRIENDS_NOW ... FRIENDS_REMOVED by FriendsNote
     const char *error[14];   // from FRIENDS_E_FIRST
-} kFriends = {
+} kFriendsEn = {
+// i18n:begin
     .title = "Friends",
     .reading = "Reading...",
     .summary = "%d of %d online",
@@ -71,11 +72,15 @@ static const struct {
               "This gamertag is not registered on this server (Mods > MKWMP > Options > Profile).",
               "This server does not let this gamertag or this connection in (banned).", "The server refused: %s"},
 };
+// i18n:end
+MKWMP_STR_TABLE(kFriends, kFriendsEn)
+#define kFriends (*kFriends_get_())
 
 static const struct {
     const char *locked_title, *locked_text, *my_code, *copy_desc, *copied, *copy_failed, *add_hint, *code_rule, *hint, *empty,
         *met, *playing, *playing_game, *banned, *favorite, *unfavorite, *block, *block_again, *someone, *asking;
-} kNx = {
+} kNxEn = {
+// i18n:begin
     .locked_title = "Your Nextendo friends",
     .locked_text = "Sign in with Nextendo to see your friends, add new ones and know when they play (Mods > MKWMP > Options > "
                    "Nextendo).",
@@ -98,12 +103,16 @@ static const struct {
     .someone = "A player",
     .asking = "Asking Nextendo Network...",
 };
+// i18n:end
+MKWMP_STR_TABLE(kNx, kNxEn)
+#define kNx (*kNx_get_())
 
 static const struct {
     const char *title, *when, *online, *playing, *requests, *online_desc, *playing_desc, *requests_desc, *test, *test_desc,
         *test_title, *test_text, *locked, *locked_nx, *is_online, *is_playing, *wants, *online_body, *playing_body, *request_body,
         *more, *more_body, *chip, *chip_sub;
-} kNotify = {
+} kNotifyEn = {
+// i18n:begin
     .title = "Notifications",
     .when = "Notify Me When",
     .online = "A friend comes online",
@@ -129,6 +138,9 @@ static const struct {
     .chip = "Friends",
     .chip_sub = "%d online",
 };
+// i18n:end
+MKWMP_STR_TABLE(kNotify, kNotifyEn)
+#define kNotify (*kNotify_get_())
 
 enum { LOCAL_NONE, LOCAL_NAME_RULE, LOCAL_CODE_RULE, LOCAL_COPIED, LOCAL_COPY_FAILED };
 enum { SHOWN_FRIENDS = 250, SHOWN_REQUESTS = 50 };   // a build holds 512 descriptors: the rest is "and N more"
@@ -175,8 +187,8 @@ static void note_text(const FriendsvcView *v, char *out, size_t cap) {
 
 static void build_mkwmp(const MkwUiBuilder *b) {
     static FriendsvcView V;   // the UI thread's
-    static const char *const kRequest[] = {kFriends.accept, kFriends.decline};
-    static const char *const kSent[] = {kFriends.cancel};
+    const char *const kRequest[] = {kFriends.accept, kFriends.decline};
+    const char *const kSent[] = {kFriends.cancel};
     MkwUiIcon user = ui_icon("user"), lock = ui_icon("globe");
     char line[300], id[48];
     friendsvc_view(&V);
@@ -303,8 +315,8 @@ static int nx_before(const NxPerson *a, const NxPerson *b) {
 }
 
 void mkwmp_page_friends_build_nx(const MkwUiBuilder *b, const NxView *account, const NxFriendsView *view) {
-    static const char *const kRequest[] = {kFriends.accept, kFriends.decline};
-    static const char *const kMet[] = {kFriends.add_button};
+    const char *const kRequest[] = {kFriends.accept, kFriends.decline};
+    const char *const kMet[] = {kFriends.add_button};
     static int16_t order[NX_FRIENDS_MAX];   // the UI thread's
     static uint32_t ordered_rev;
     static const NxFriendsView *ordered_of;

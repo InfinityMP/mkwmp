@@ -10,12 +10,13 @@
 #include <stdio.h>
 #include <string.h>
 
-// English, one table for the page (the catalogs of M9 replace it).
+// English, one table for the page (the menu language comes from strings.h).
 static const struct {
     const char *title, *version, *checking, *current, *dev, *available, *available_text, *whats_new, *install, *no_package,
         *no_updater, *started, *started_text, *check, *channel, *channel_desc, *stable, *alpha, *required, *required_text,
         *home, *home_text, *in_game;
-} kUpdates = {
+} kUpdatesEn = {
+// i18n:begin
     .title = "Updates",
     .version = "MKWMP %s",
     .checking = "Looking for a newer version...",
@@ -40,6 +41,9 @@ static const struct {
     .home_text = "Version %s is out. Open Mods > MKWMP > Options > Updates.",
     .in_game = "The update is installed after the game is closed.",
 };
+// i18n:end
+MKWMP_STR_TABLE(kUpdates, kUpdatesEn)
+#define kUpdates (*kUpdates_get_())
 
 static int g_home;   // the home card is registered
 

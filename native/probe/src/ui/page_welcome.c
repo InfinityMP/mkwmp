@@ -5,7 +5,7 @@
 // thread's own); what the player asks for is queued in online/account.c, online/servers.c and online/nextendo_auth.c,
 // whose threads do the rest and change their views, which builds the page again.
 //
-// Every string of the page is in kEn below, by id: the catalogs (M9) put a table per language beside it.
+// Every string of the page is in kEn below, by id; T() gives the text in the menu language (strings.h).
 #include "page_welcome.h"
 
 #include "../online/account.h"
@@ -36,6 +36,7 @@ enum {
     S_COUNT
 };
 
+// i18n:begin
 static const char *const kEn[S_COUNT] = {
     [S_NONE] = "",
     [S_TITLE] = "Welcome to MKWMP",
@@ -113,8 +114,9 @@ static const char *const kEn[S_COUNT] = {
     [S_CARD_TITLE] = "Set up online play",
     [S_CARD_TEXT] = "Pick a network, register or sign in. Offline play works without it.",
 };
+// i18n:end
 
-static const char *T(int id) { return id > 0 && id < S_COUNT && kEn[id] ? kEn[id] : ""; }
+static const char *T(int id) { return id > 0 && id < S_COUNT && kEn[id] ? mkwmp_str(kEn[id]) : ""; }
 
 static void fill(char *out, size_t cap, const char *tmpl, const char *server, const char *code) {
     size_t k = 0;

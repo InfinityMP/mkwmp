@@ -12,7 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 
-// English, one table for the page (the catalogs of M9 replace it).
+// English, one table for the page (the menu language comes from strings.h).
 static const struct {
     const char *status, *reading, *nx_title, *nx_signed_in, *nx_signed_out, *nx_no_mkwmp, *nx_can, *no_server, *no_server_text,
         *no_account, *no_consent, *gamertag, *seat_none, *seat_none_start, *seat_none_game, *seat_idle, *seated, *seated_text,
@@ -21,7 +21,8 @@ static const struct {
     const char *refusal[6];
     const char *coming;
     const char *lobby, *lobby_text, *races, *races_text, *voice, *voice_text;
-} kOnline = {
+} kOnlineEn = {
+// i18n:begin
     .status = "Status",
     .reading = "Reading...",
     .nx_title = "Nextendo Network",
@@ -67,6 +68,9 @@ static const struct {
     .voice = "Voice",
     .voice_text = "Voice chat in a friend room: who talks, and the players you muted.",
 };
+// i18n:end
+MKWMP_STR_TABLE(kOnline, kOnlineEn)
+#define kOnline (*kOnline_get_())
 
 enum { SEAT_STALE_MS = 45000 };   // the heartbeat is every 15 s: a seat not heard of for this long was given back
 
@@ -206,16 +210,16 @@ static void build_status(const MkwUiBuilder *b, void *user) {
 // ---- the entries that come with later packages
 typedef struct Later { const char *id, *icon; const char *const *label, *const *text; } Later;
 static const Later kLater[] = {
-    {"lobby", "friends", &kOnline.lobby, &kOnline.lobby_text},
-    {"races", "flag", &kOnline.races, &kOnline.races_text},
-    {"voice", "mic", &kOnline.voice, &kOnline.voice_text},
+    {"lobby", "friends", &kOnlineEn.lobby, &kOnlineEn.lobby_text},
+    {"races", "flag", &kOnlineEn.races, &kOnlineEn.races_text},
+    {"voice", "mic", &kOnlineEn.voice, &kOnlineEn.voice_text},
 };
 
 static void build_later(const MkwUiBuilder *b, void *user) {
     const Later *l = user;
     if (!ui_builder_ok(b) || !l) return;
-    b->section(b, *l->label);
-    b->text(b, MKW_UI_TONE_NORMAL, *l->text);
+    b->section(b, TR(*l->label));
+    b->text(b, MKW_UI_TONE_NORMAL, TR(*l->text));
     b->text(b, MKW_UI_TONE_DIM, kOnline.coming);
 }
 
@@ -224,7 +228,7 @@ int mkwmp_page_online_register(int order) {
                                    .order = order, .build = build_status});
     order += 10;   // Friends (ui/page_friends.c)
     for (size_t i = 0; i < sizeof kLater / sizeof kLater[0]; i++)
-        ok &= ui_nav((MkwUiNavItem){.page = "online", .id = kLater[i].id, .label = *kLater[i].label, .icon = ui_icon(kLater[i].icon),
+        ok &= ui_nav((MkwUiNavItem){.page = "online", .id = kLater[i].id, .label = TR(*kLater[i].label), .icon = ui_icon(kLater[i].icon),
                                     .order = order += 10, .build = build_later, .user = (void *)(uintptr_t)&kLater[i]});
     return ok;
 }

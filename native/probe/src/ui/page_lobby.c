@@ -34,14 +34,15 @@ static int copy_text(const char *text) {
 
 #define DOT " \xC2\xB7 "   // " · "
 
-// English, one table for the two pages (the catalogs of M9 replace it).
+// English, one table for the two pages (the menu language comes from strings.h).
 static const struct {
     const char *title, *empty, *nextendo, *mkwmp, *players, *you, *no_name, *cheat_flag, *used_names, *report, *report_desc,
         *report_waiting, *player, *gone, *race_gone, *id, *id_desc, *id_copy_desc, *id_copied, *copy_failed, *warn, *cheat,
         *names, *first_seen, *seen, *races, *as, *host, *host_caption, *copy, *copy_nextendo, *copy_mkwmp, *copied,
         *copied_nextendo, *copied_mkwmp, *no_clipboard, *renamed_title, *renamed_body, *cheat_body, *cheat_low,
         *thunder_many, *thunder_early, *speed, *other;
-} kLobby = {
+} kLobbyEn = {
+// i18n:begin
     .title = "Current Lobby",
     .empty = "You're not in an online lobby. While you play online, the players in your lobby are listed here.",
     .nextendo = "Nextendo Network",
@@ -89,6 +90,9 @@ static const struct {
     .speed = "Drove faster than the game allows for %d seconds.",
     .other = "The cheat checks saw this: %s.",
 };
+// i18n:end
+MKWMP_STR_TABLE(kLobby, kLobbyEn)
+#define kLobby (*kLobby_get_())
 
 // ---- what both pages and the hooks need
 int mkwmp_lobby_debug(void) {

@@ -15,14 +15,15 @@
 
 enum { DETAILS_ROW = 256 };   // MkwUiBuilder.row_text's largest buffer
 
-// English, one table for the page (the catalogs of M9 replace it).
+// English, one table for the page (the menu language comes from strings.h).
 static const struct {
     const char *title, *nextendo, *gate, *checking, *cant_check, *retry, *open_title, *waiting, *one, *withdraw, *to, *name,
         *name_hint, *what, *about, *details, *details_hint, *more, *more_hint, *send, *caption, *name_rule, *self, *asking;
     const char *reason[REPORT_REASONS], *kind[2];
     const char *note[3];      // REPORT_SENT, REPORT_WITHDRAWN by ReportNote
     const char *error[9];     // from REPORT_E_FIRST
-} kReport = {
+} kReportEn = {
+// i18n:begin
     .title = "Report Abuse",
     .nextendo = "On Nextendo Network a report goes to Nextendo's staff: open a player in Current Lobby or Previous Races and "
                 "use Copy Report.",
@@ -57,6 +58,9 @@ static const struct {
               "Too many reports today. Wait %d min, then try again.",
               "Accept the server's privacy policy first (Mods > MKWMP > Options > Privacy).", "The server refused: %s"},
 };
+// i18n:end
+MKWMP_STR_TABLE(kReport, kReportEn)
+#define kReport (*kReport_get_())
 
 enum { LOCAL_NONE, LOCAL_NAME_RULE, LOCAL_SELF };
 static struct {

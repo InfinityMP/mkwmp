@@ -37,6 +37,8 @@
 // Forgets everything (registrations, settings, events, counters, callbacks) and makes the table one of host
 // (MKW_UI_HOST_*) with mod_dir (may be NULL: "").
 void fake_ui_reset(uint32_t host, const char *mod_dir);
+// The menu language the table and the builders report ("pt-BR"; "en" at the start; kept by fake_ui_reset).
+void fake_ui_set_language(const char *language);
 const MkwUiApi *fake_ui_api(void);
 // An MkwPluginApi.extension for a fake plugin table: the table above for ("ui", 1), else NULL; counts its calls.
 const void *fake_ui_extension(const char *name, uint32_t version);

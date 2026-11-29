@@ -25,7 +25,9 @@
 
 #include <stdio.h>
 
+// i18n:begin
 #define COMING "Not here yet: it comes with a later version of the mod. Until then the MKWMP launcher sets this up."
+// i18n:end
 
 typedef struct Coming {
     const char *id, *label, *icon;
@@ -35,9 +37,9 @@ typedef struct Coming {
 static void build_coming(const MkwUiBuilder *b, void *user) {
     const Coming *c = user;
     if (!ui_builder_ok(b) || !c) return;
-    b->section(b, c->label);
-    b->text(b, MKW_UI_TONE_NORMAL, c->text);
-    b->text(b, MKW_UI_TONE_DIM, COMING);
+    b->section(b, TR(c->label));
+    b->text(b, MKW_UI_TONE_NORMAL, TR(c->text));
+    b->text(b, MKW_UI_TONE_DIM, TR(COMING));
 }
 
 // Options > About: the mod's version, the host, and the account the settings hold (read by the core's worker; the row
@@ -48,18 +50,19 @@ static void build_about(const MkwUiBuilder *b, void *user) {
     OnlineSnapshot s;
     online_core_snapshot(&s);
     char line[400];
-    b->section(b, "About");
+    b->section(b, TR("About"));
     snprintf(line, sizeof line, "MKWMP %s", mkwmp_ui_version());
     b->text(b, MKW_UI_TONE_NORMAL, line);
-    b->text(b, MKW_UI_TONE_DIM, b->host == MKW_UI_HOST_GAME ? "Running in the game." : "Running in the start screen.");
-    if (!s.account_read) snprintf(line, sizeof line, "Reading...");
-    else if (!s.name[0] || !s.has_pin) snprintf(line, sizeof line, "Not set up");
-    else if (s.server[0]) snprintf(line, sizeof line, "%s on %s", s.name, s.server);
+    b->text(b, MKW_UI_TONE_DIM, b->host == MKW_UI_HOST_GAME ? TR("Running in the game.") : TR("Running in the start screen."));
+    if (!s.account_read) snprintf(line, sizeof line, "%s", TR("Reading..."));
+    else if (!s.name[0] || !s.has_pin) snprintf(line, sizeof line, "%s", TR("Not set up"));
+    else if (s.server[0]) snprintf(line, sizeof line, TR("%s on %s"), s.name, s.server);
     else snprintf(line, sizeof line, "%s", s.name);
-    if (b->row_action(b, "about.account", "Account in this profile", line, "Reads the mod's settings again."))
+    if (b->row_action(b, "about.account", TR("Account in this profile"), line, TR("Reads the mod's settings again.")))
         online_core_reload();
 }
 
+// i18n:begin
 static const Coming kOptions[] = {
     {"profile", "Profile", "user", "Your MKWMP name and PIN: sign up, use a PIN you already have, or delete the profile."},
     {"servers", "Servers", "globe", "The servers with their latency, an address you type, and the servers you hid."},
@@ -72,6 +75,7 @@ static const Coming kOnlineStatus = {"status", "Status", "signal",
                                      "The server you are on, your seat or your place in line, and the room."};
 static const Coming kFriends = {"friends", "Friends", "friends",
                                 "Your friends, who is online or playing, and the requests you got and sent."};
+// i18n:end
 
 static void *user_of(const Coming *c) { return (void *)(uintptr_t)c; }
 
@@ -80,10 +84,10 @@ int mkwmp_ui_pages_register(void) {
     if (!ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_SIDEBAR_CONTENT, .id = "options", .title = "MKWMP"})) return 0;
     int order = 0;
     for (size_t i = 0; i < sizeof kOptions / sizeof kOptions[0]; i++)
-        ui_nav((MkwUiNavItem){.page = "options", .id = kOptions[i].id, .label = kOptions[i].label,
+        ui_nav((MkwUiNavItem){.page = "options", .id = kOptions[i].id, .label = TR(kOptions[i].label),
                               .icon = ui_icon(kOptions[i].icon), .order = order += 10, .build = build_coming,
                               .user = user_of(&kOptions[i])});
-    ui_nav((MkwUiNavItem){.page = "options", .id = "about", .label = "About", .icon = ui_icon("info"),
+    ui_nav((MkwUiNavItem){.page = "options", .id = "about", .label = TR("About"), .icon = ui_icon("info"),
                           .order = order += 10, .build = build_about});
     page_profile_register(10);         // M1: replaces the "profile" placeholder above (same id)
     mkwmp_page_servers_register(20);   // M2: replaces the "servers" placeholder above (same id), adds "hidden-servers"
@@ -92,17 +96,17 @@ int mkwmp_ui_pages_register(void) {
     mkwmp_page_about_register(80);     // M11: adds options/updates after About (the update check, the mod's updater)
 
     // the in-game overlay's tab
-    ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_SIDEBAR_CONTENT, .id = "online", .title = "Online"});
-    ui_nav((MkwUiNavItem){.page = "online", .id = kOnlineStatus.id, .label = kOnlineStatus.label,
+    ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_SIDEBAR_CONTENT, .id = "online", .title = TR("Online")});
+    ui_nav((MkwUiNavItem){.page = "online", .id = kOnlineStatus.id, .label = TR(kOnlineStatus.label),
                           .icon = ui_icon(kOnlineStatus.icon), .order = 10, .build = build_coming,
                           .user = user_of(&kOnlineStatus)});
-    ui_tab((MkwUiTab){.where = MKW_UI_TAB_OVERLAY, .id = "online", .title = "Online", .icon = ui_icon("globe"),
+    ui_tab((MkwUiTab){.where = MKW_UI_TAB_OVERLAY, .id = "online", .title = TR("Online"), .icon = ui_icon("globe"),
                       .page = "online"});
 
     // the home screen's dock
-    ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "friends", .title = "Friends", .build = build_coming,
+    ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "friends", .title = TR("Friends"), .build = build_coming,
                         .user = user_of(&kFriends)});
-    ui_home((MkwUiHomeItem){.kind = MKW_UI_HOME_DOCK, .id = "friends", .title = "Friends", .icon = ui_icon("friends"),
+    ui_home((MkwUiHomeItem){.kind = MKW_UI_HOME_DOCK, .id = "friends", .title = TR("Friends"), .icon = ui_icon("friends"),
                             .page = "friends"});
     mkwmp_page_friends_register(50, 20);   // M4: replaces "friends", its dock item and options/notifications; adds online/friends, the side entry
     mkwmp_page_online_register(10);        // M5: replaces online/status; adds online/lobby, races, voice (placeholders)

@@ -10,7 +10,7 @@
 // and the rule shown in tone ERROR) and no question (gap G6: Delete and Sign Out change the page into the question,
 // with the DANGER button and Cancel).
 //
-// Every string of the page is in kEn below, by id: the catalogs (M9) put a table per language beside it.
+// Every string of the page is in kEn below, by id; T() gives the text in the menu language (strings.h).
 #include "page_profile.h"
 
 #include "../online/account.h"
@@ -41,6 +41,7 @@ enum {
     S_COUNT
 };
 
+// i18n:begin
 static const char *const kEn[S_COUNT] = {
     [S_NONE] = "",
     [S_NAV] = "Profile",
@@ -125,8 +126,9 @@ static const char *const kEn[S_COUNT] = {
     [S_E_PIN_NOT_SAVED] = "{name} is registered, but the settings could not be written: write this PIN down now.",
     [S_E_CONSENT_NOT_STORED] = "The server could not store your answer: try again.",
 };
+// i18n:end
 
-static const char *T(int id) { return id > 0 && id < S_COUNT && kEn[id] ? kEn[id] : ""; }
+static const char *T(int id) { return id > 0 && id < S_COUNT && kEn[id] ? mkwmp_str(kEn[id]) : ""; }
 
 static int result_string(int result, int op) {
     switch (result) {

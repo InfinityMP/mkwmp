@@ -10,7 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 
-// English, one table per page (the catalogs of M9 replace them).
+// English, one table per page (the menu language comes from strings.h).
 static const struct {
     const char *title, *loading, *in_game, *connected, *offline, *disconnect, *closest, *closest_desc, *address, *address_hint,
         *address_desc, *use_typed, *list_title, *none, *none_off, *all_hidden, *not_listed_in_game, *more, *more_count,
@@ -19,7 +19,8 @@ static const struct {
     const char *note[5];       // by SERVERS_NOTE_*
     const char *typed[7];      // by SERVERS_TYPED_*
     const char *notice[5];     // by Notice
-} kServers = {
+} kServersEn = {
+// i18n:begin
     .title = "Servers",
     .loading = "Looking for servers...",
     .in_game = "The server is chosen in the start screen. The game cannot change servers while it runs.",
@@ -64,16 +65,23 @@ static const struct {
     .notice = {"", "You are connected to this server. Disconnect before hiding it.", "The server is chosen in the start screen.",
                "That server is not in the list any more.", "That address cannot be used."},
 };
+// i18n:end
+MKWMP_STR_TABLE(kServers, kServersEn)
+#define kServers (*kServers_get_())
 
 static const struct {
     const char *title, *caption, *empty, *show, *in_game;
-} kHidden = {
+} kHiddenEn = {
+// i18n:begin
     .title = "Hidden servers",
     .caption = "Servers you took out of the list on this device. The choice stays here: it is not sent anywhere.",
     .empty = "No server is hidden.",
     .show = "Show again",
     .in_game = "The server list is managed in the start screen.",
 };
+// i18n:end
+MKWMP_STR_TABLE(kHidden, kHiddenEn)
+#define kHidden (*kHidden_get_())
 
 enum { NOTICE_NONE, NOTICE_IN_USE, NOTICE_LOCKED, NOTICE_NO_SUCH, NOTICE_BAD };
 
@@ -189,7 +197,7 @@ static void build_servers(const MkwUiBuilder *b, void *user) {
                         : V.state == SERVERS_LOADING && !game ? kServers.loading
                         : game ? kServers.not_listed_in_game : kServers.none;
     b->list_begin(b, "srv.list", empty);
-    static const char *const actions[] = {kServers.use, kServers.hide};
+    const char *const actions[] = {kServers.use, kServers.hide};
     for (int i = 0; i < V.nrows; i++) {
         const ServerRow *r = &V.rows[i];
         char detail[256];
@@ -234,7 +242,7 @@ static void build_hidden(const MkwUiBuilder *b, void *user) {
         b->disabled(b, 1);
     }
     b->list_begin(b, "hid.list", kHidden.empty);
-    static const char *const actions[] = {kHidden.show};
+    const char *const actions[] = {kHidden.show};
     // the newest first: the one just hidden is the first to bring back
     int shown = n < SERVERS_MAX_VIEW ? n : SERVERS_MAX_VIEW;
     for (int i = 0; i < shown; i++) {

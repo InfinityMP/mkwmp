@@ -19,7 +19,8 @@ enum { PICTURE_W = 320, PICTURE_H = 180, PICTURE_FPS = 15 };
 static const struct {
     const char *title, *starting, *first_picture, *missing, *failed, *device, *first, *mirror, *mirror_desc, *private_text,
         *in_game, *in_game_idle;
-} kText = {
+} kTextEn = {
+// i18n:begin
     .title = "Camera test",
     .starting = "Starting the camera...",
     .first_picture = "Waiting for the first picture...",
@@ -33,6 +34,9 @@ static const struct {
     .in_game = "The game's camera is on: this is its picture.",
     .in_game_idle = "In the game the camera runs in a friend room. Test it from the start screen.",
 };
+// i18n:end
+MKWMP_STR_TABLE(kText, kTextEn)
+#define kText (*kText_get_())
 
 // ---- the picture (UI thread only)
 static uint8_t g_pix[PICTURE_W * PICTURE_H * 4];

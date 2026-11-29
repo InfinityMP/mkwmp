@@ -109,6 +109,10 @@ NATIVE_UI = NATIVE_UI + ["ui/page_privacy.c", "ui/page_welcome.c"]
 # M11, updates: the release list and the hand-over to the mod's updater (online/update.c), Options > Updates
 # (ui/page_about.c), and the version order both share with the updater (updater/upd_semver.c)
 NATIVE_UI = NATIVE_UI + ["online/update.c", "ui/page_about.c", "updater/upd_semver.c"]
+# M9, the texts in the menu language: ui/strings.c and the tables tools/i18n/mod_catalog.py generates from the launcher's
+# catalogs (ui/strings_en.c is the English ids, ui/strings_<language>.c a table each)
+STRINGS = ["ui/strings.c"] + sorted(f"ui/{p.name}" for p in (SRC / "ui").glob("strings_*.c"))
+NATIVE_UI = NATIVE_UI + STRINGS
 # the updater itself, a program of its own in the mod's folder (src/updater/): mkwmp-updater.exe on Windows from these,
 # mkwmp-updater.sh on Linux as it is
 UPDATER = ["updater/updater.c", "updater/upd_crypto.c", "updater/upd_zip.c", "updater/upd_semver.c"]
@@ -250,6 +254,23 @@ def test_ui(zig, lib):
     test_friends_online(zig, windows, target, out_dir)
     test_voice_page(zig, windows, target, out_dir)
     test_welcome(zig, windows, target, out_dir)
+    test_strings(zig, windows, target, out_dir)
+
+
+def test_strings(zig, windows, target, out_dir):
+    """tests/test_strings.c for the host (M9): the menu language onto the launcher catalogs, lookups, formats, the page
+    table copies, and real pages built in English, pt-BR and a language with no catalog (ui/strings.c, the generated
+    ui/strings_*.c) against the fake "ui" extension. Also tools/i18n/mod_catalog.py --check: the tables are not stale."""
+    import tempfile
+    exe = out_dir / ("test_strings.exe" if windows else "test_strings")
+    run([sys.executable, "-I", str(HERE.parent.parent / "tools" / "i18n" / "mod_catalog.py"), "--check"])
+    run([sys.executable, "-I", str(HERE / "tests" / "test_i18n.py")])
+    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
+         str(HERE / "tests" / "test_strings.c"), str(HERE / "tests" / "fake_ui.c")]
+        + [str(SRC / s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
+        + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
+    with tempfile.TemporaryDirectory() as tmp:
+        run([str(exe)], env=test_env(tmp))
 
 
 def test_welcome(zig, windows, target, out_dir):
@@ -392,7 +413,7 @@ def test_servers(zig, windows, target, out_dir):
     plat = NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX
     run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
          str(HERE / "tests" / "test_servers.c"), str(HERE / "tests" / "fake_ui.c")]
-        + [str(SRC / s) for s in ["online/core.c", "online/servers.c", "ui/ui.c", "ui/page_servers.c"] + plat]
+        + [str(SRC / s) for s in ["online/core.c", "online/servers.c", "ui/ui.c", "ui/page_servers.c"] + STRINGS + plat]
         + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
     with tempfile.TemporaryDirectory() as tmp:
         fakes = []
@@ -424,7 +445,7 @@ def test_servers(zig, windows, target, out_dir):
 
 
 NEXTENDO_TEST = ["online/core.c", "ui/ui.c", "online/nx_crypto.c", "online/nx_json.c", "online/nextendo_auth.c",
-                 "online/nx_friends.c", "online/nx_avatars.c", "ui/page_nextendo.c"]
+                 "online/nx_friends.c", "online/nx_avatars.c", "ui/page_nextendo.c"] + STRINGS
 
 
 def test_nx_account(zig, windows, target, out_dir):

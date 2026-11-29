@@ -11,11 +11,12 @@
 
 #define DOT " \xC2\xB7 "   // " · "
 
-// English, one table for the two pages (the catalogs of M9 replace it).
+// English, one table for the two pages (the menu language comes from strings.h).
 static const struct {
     const char *title, *caption, *reading, *empty, *nextendo, *mkwmp, *row, *renamed, *clear, *clear_again, *clear_desc,
         *cleared, *race, *gone, *players, *you, *no_name, *used_names, *key;
-} kRaces = {
+} kRacesEn = {
+// i18n:begin
     .title = "Previous Races",
     .caption = "The players of your online races: the last 5 races, kept for 48 hours on this device. Nothing is sent anywhere: "
                "you choose whether to copy a report.",
@@ -37,6 +38,9 @@ static const struct {
     .used_names = "Used %d names",
     .key = "Match %s",
 };
+// i18n:end
+MKWMP_STR_TABLE(kRaces, kRacesEn)
+#define kRaces (*kRaces_get_())
 
 // ---- the file, on the core's worker
 static int32_t g_reading;

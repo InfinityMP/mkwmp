@@ -3,6 +3,7 @@
 //   g_gate   guards the tokens (A): held over a refresh, the game token, the online check and the network answer, so
 //            one call at a time renews anything; never taken by a page;
 //   g_vlock  guards what a page shows and what the player asked for (copies only).
+#include "../ui/strings.h"
 #include "nextendo_auth.h"
 
 #include "../plat_net.h"   // before plat.h: Winsock comes before windows.h
@@ -139,26 +140,26 @@ int nextendo_retry_after(int header_seconds) {
 const char *nextendo_error_text(NxError e, int seconds, char *buf, size_t cap) {
     switch (e) {
     case NXE_OK: return "";
-    case NXE_SIGNED_OUT: return "The sign-in is no longer good. Sign in to Nextendo Network again.";
-    case NXE_SCOPE: return "The sign-in lacks a permission MKWMP needs. Sign in to Nextendo Network again.";
+    case NXE_SIGNED_OUT: return TR("The sign-in is no longer good. Sign in to Nextendo Network again.");
+    case NXE_SCOPE: return TR("The sign-in lacks a permission MKWMP needs. Sign in to Nextendo Network again.");
     case NXE_LIMITED:
-        snprintf(buf, cap, "Too many requests to Nextendo Network. Try again in %d s.", seconds > 0 ? seconds : 60);
+        snprintf(buf, cap, TR("Too many requests to Nextendo Network. Try again in %d s."), seconds > 0 ? seconds : 60);
         return buf;
-    case NXE_BAD: return "Nextendo Network gave an answer MKWMP does not understand.";
-    case NXE_REFUSED: return "Nextendo Network refused that.";
-    default: return "Nextendo Network cannot be reached right now.";
+    case NXE_BAD: return TR("Nextendo Network gave an answer MKWMP does not understand.");
+    case NXE_REFUSED: return TR("Nextendo Network refused that.");
+    default: return TR("Nextendo Network cannot be reached right now.");
     }
 }
 
 const char *nextendo_refusal_text(const char *reason) {
-    if (!strcmp(reason, "disabled")) return "Online play is turned off for this Nextendo account.";
-    if (!strcmp(reason, "suspended")) return "This Nextendo account is suspended.";
-    if (!strcmp(reason, "unverified")) return "Confirm the e-mail address of your Nextendo account on nextendo.network first.";
-    if (!strcmp(reason, "discord_unlinked")) return "Link a Discord account to your Nextendo account on nextendo.network first.";
-    if (!strcmp(reason, "elsewhere")) return "This Nextendo account is online somewhere else.";
-    if (!strcmp(reason, "unlinked")) return "Sign in to Nextendo Network to play online there.";
-    if (!strcmp(reason, "scope")) return "The sign-in lacks a permission MKWMP needs. Sign in to Nextendo Network again.";
-    return "This Nextendo account cannot go online right now.";
+    if (!strcmp(reason, "disabled")) return TR("Online play is turned off for this Nextendo account.");
+    if (!strcmp(reason, "suspended")) return TR("This Nextendo account is suspended.");
+    if (!strcmp(reason, "unverified")) return TR("Confirm the e-mail address of your Nextendo account on nextendo.network first.");
+    if (!strcmp(reason, "discord_unlinked")) return TR("Link a Discord account to your Nextendo account on nextendo.network first.");
+    if (!strcmp(reason, "elsewhere")) return TR("This Nextendo account is online somewhere else.");
+    if (!strcmp(reason, "unlinked")) return TR("Sign in to Nextendo Network to play online there.");
+    if (!strcmp(reason, "scope")) return TR("The sign-in lacks a permission MKWMP needs. Sign in to Nextendo Network again.");
+    return TR("This Nextendo account cannot go online right now.");
 }
 
 // Plain printable text without quotes or backslashes: it goes into a header and into a JSON string as it is.
@@ -981,13 +982,13 @@ static void do_sign_in(void) {
     PlatSock listener = listen_loopback(&port);
     if (listener == PLAT_NO_SOCK) {
         online_core_log("nextendo: no port on 127.0.0.1 for the sign-in's answer");
-        note("The sign-in could not start on this device.", 1);
+        note(TR("The sign-in could not start on this device."), 1);
         return;
     }
     if (!nx_pkce_verifier(verifier) || !nx_pkce_state(state) || !nextendo_redirect_uri(redirect, sizeof redirect, port)) {
         plat_sock_close(listener);
         online_core_log("nextendo: the system gave no random bytes: no sign-in");
-        note("The sign-in could not start on this device.", 1);
+        note(TR("The sign-in could not start on this device."), 1);
         return;
     }
     nx_pkce_challenge(verifier, challenge);
@@ -1003,14 +1004,14 @@ static void do_sign_in(void) {
 
     Scratch *s = scratch_new();
     char *code = malloc(HEAD_MAX);
-    const char *text = "The sign-in could not start on this device.";
+    const char *text = TR("The sign-in could not start on this device.");
     int error = 1, linked = 0;
     int got = s && code ? wait_callback(listener, state, code, HEAD_MAX) : CB_WAIT_TIMEOUT;
     plat_sock_close(listener);
     char buf[200];
-    if (got == CB_WAIT_TIMEOUT) text = "Nothing came back from the browser in time. Try again.";
-    else if (got == CB_WAIT_CANCELLED) text = "Sign-in cancelled.", error = 0;
-    else if (got == CB_WAIT_DENIED) text = "The sign-in was not allowed on nextendo.network.";
+    if (got == CB_WAIT_TIMEOUT) text = TR("Nothing came back from the browser in time. Try again.");
+    else if (got == CB_WAIT_CANCELLED) text = TR("Sign-in cancelled."), error = 0;
+    else if (got == CB_WAIT_DENIED) text = TR("The sign-in was not allowed on nextendo.network.");
     else {
         const char *pairs[] = {"grant_type", "authorization_code", "code", code, "redirect_uri", redirect,
                                "client_id", NX_CLIENT_ID, "code_verifier", verifier};
@@ -1031,10 +1032,10 @@ static void do_sign_in(void) {
             follow_account(&user, !was_linked);
             online_core_log("nextendo: account linked; the link stays on this device");   // never who: logs go into reports
             linked = 1;
-            if (kept) snprintf(buf, sizeof buf, "Signed in as %s.", user.username), text = buf, error = 0;
-            else text = "Signed in, but the sign-in could not be kept on this device: it lasts until the game closes.";
+            if (kept) snprintf(buf, sizeof buf, TR("Signed in as %s."), user.username), text = buf, error = 0;
+            else text = TR("Signed in, but the sign-in could not be kept on this device: it lasts until the game closes.");
         } else {
-            text = e == NXE_SIGNED_OUT ? "Nextendo Network did not accept the sign-in. Try again."
+            text = e == NXE_SIGNED_OUT ? TR("Nextendo Network did not accept the sign-in. Try again.")
                                        : nextendo_error_text(e, 0, buf, sizeof buf);
         }
     }
@@ -1069,7 +1070,7 @@ static void do_sign_out(void) {
     online_core_setting_set("nx_username", "");
     online_core_setting_set("nx_friend_code", "");
     VIEW(v->linked = 0, v->pid = 0, v->username[0] = 0, v->friend_code[0] = 0, v->standing = NX_STANDING_NONE,
-         v->standing_text[0] = 0, v->standing_reason[0] = 0, snprintf(v->note, sizeof v->note, "Signed out."), v->note_error = 0);
+         v->standing_text[0] = 0, v->standing_reason[0] = 0, snprintf(v->note, sizeof v->note, "%s", TR("Signed out.")), v->note_error = 0);
     nx_friends_reset();
     nx_avatars_clear();   // no picture of anyone the account knew stays on this device
     online_core_log("nextendo: account unlinked");

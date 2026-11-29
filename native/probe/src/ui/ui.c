@@ -247,6 +247,7 @@ int mkwmp_ui_start(const MkwUiApi *ui, const char *version) {
             plat_unlock(&g_lock);
             ui->on_close(ui->ctx, on_close, NULL);
             ui->on_fault(ui->ctx, on_fault, NULL);
+            mkwmp_str_set_language(MKW_UI_HAS(ui, MkwUiApi, language) ? ui->language : NULL);   // the titles registered next
             ok = mkwmp_ui_pages_register();
             if (!ok) stop_now("the runtime refused the Options page");
             else {

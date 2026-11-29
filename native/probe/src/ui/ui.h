@@ -6,6 +6,7 @@
 #define MKWMP_UI_H
 
 #include "../mkw_ui.h"
+#include "strings.h"
 
 // ---- the mode, chosen once when the process starts
 typedef enum {
@@ -60,9 +61,12 @@ void ui_invalidate(void);
 static inline MkwUiIcon ui_icon(const char *name) {   // an icon of the runtime's set ("friends", "user", "globe"...)
     return (MkwUiIcon){.kind = name ? MKW_UI_ICON_NAMED : MKW_UI_ICON_NONE, .name = name};
 }
-// 1 when b has every entry of version 1's builder (a build callback returns at once otherwise).
+// 1 when b has every entry of version 1's builder (a build callback returns at once otherwise). Every build starts
+// with it, so it also takes the menu language of the build for the texts (strings.h).
 static inline int ui_builder_ok(const MkwUiBuilder *b) {
-    return b && b->size >= offsetof(MkwUiBuilder, was_activated) + sizeof b->was_activated;
+    int ok = b && b->size >= offsetof(MkwUiBuilder, was_activated) + sizeof b->was_activated;
+    if (ok) mkwmp_str_set_language(b->language);
+    return ok;
 }
 
 // ui/pages.c: registers the mod's pages, tab and home items through the helpers above; 0 when the Options page was

@@ -19,7 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-// English, one table for the page (the catalogs of M9 replace it).
+// English, one table for the page (the menu language comes from strings.h).
 static const struct {
     const char *level, *title, *reading, *voice_title, *voice_on, *voice_on_desc, *no_lib, *old_lib, *microphone, *microphone_desc,
         *output, *output_desc, *default_device, *saved_device, *not_connected, *in_gain, *in_gain_desc, *out_gain, *out_gain_desc,
@@ -30,7 +30,8 @@ static const struct {
     // the Online tab's entry
     const char *room_title, *room_start, *room_start_text, *no_room, *no_room_text, *in_room, *in_room_on, *in_room_start,
         *in_room_off, *nobody, *you, *talking, *muted, *no_mic_peer, *player, *loading, *library_missing, *muted_entry;
-} kText = {
+} kTextEn = {
+// i18n:begin
     .level = "Microphone level",
     .title = "Voice & Camera",
     .reading = "Reading...",
@@ -98,6 +99,9 @@ static const struct {
     .library_missing = "The voice library (mkwmp-voice) was not found next to the mod.",
     .muted_entry = "Muted players",
 };
+// i18n:end
+MKWMP_STR_TABLE(kText, kTextEn)
+#define kText (*kText_get_())
 
 // ---- the settings (a worker job reads and writes; a build copies)
 enum { W_VOICE = 1, W_INPUT = 2, W_OUTPUT = 4, W_IN_GAIN = 8, W_OUT_GAIN = 16, W_CAMERA = 32, W_MIRROR = 64, W_CAM_DEVICE = 128,
