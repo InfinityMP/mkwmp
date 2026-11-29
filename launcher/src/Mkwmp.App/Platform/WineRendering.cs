@@ -25,6 +25,14 @@ namespace Mkwmp.App.Platform;
 /// the default under Wine: on that device it took about three times the processor (33% of a core idle, 62% while the
 /// focus moved, against 9% and 25%).
 /// </para>
+/// <para>
+/// Steam's Game Mode (gamescope) under Wine is the exception: software is the default there (#31). With hardware
+/// rendering a Steam Deck in Game Mode showed only the parts of the window that had just changed (the focused card, the
+/// prompt bar, a dialog), all the rest black, and touches landed on controls the screen no longer showed. The reading:
+/// WPF presents only the changed rectangles, and the rest of gamescope's buffer is not kept between frames. Software
+/// rendering draws into the window's own surface, which Wine keeps whole. <c>MKWMP_RENDER=hardware</c> still picks
+/// hardware there.
+/// </para>
 /// </summary>
 internal static class WineRendering
 {
@@ -34,7 +42,8 @@ internal static class WineRendering
     public static void Apply()
     {
         var asked = Environment.GetEnvironmentVariable("MKWMP_RENDER")?.Trim().ToLowerInvariant();
-        if (asked == "software")
+        var gameMode = SystemStatus.IsWine && Desktop.DesktopEnvironment.IsGameMode && asked is null;
+        if (asked == "software" || gameMode)
         {
             RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
         }
@@ -44,7 +53,7 @@ internal static class WineRendering
         }
         if (SystemStatus.IsWine || asked is not null)
         {
-            App.Log($"render: {RenderOptions.ProcessRenderMode} (tier {RenderCapability.Tier >> 16}){(asked is null ? "" : $", MKWMP_RENDER={asked}")}"
+            App.Log($"render: {RenderOptions.ProcessRenderMode} (tier {RenderCapability.Tier >> 16}){(asked is null ? "" : $", MKWMP_RENDER={asked}")}{(gameMode ? ", Steam Game Mode (software by default there)" : "")}"
                 + (SystemStatus.IsWine ? $", heartbeat {(HeartbeatWanted ? "on" : "off")}" : ""));
         }
     }
