@@ -28,6 +28,24 @@ typedef struct {
 
 // Starts answering with this account. The lobby CA the server publishes is written to <home>/mkwmp-lobby-ca.pem.
 void seatd_start(const SeatdConfig *cfg);
+// The friends watcher of watch_friends, started later (once): a config started without it gets it now. In native
+// mode it is never started: the mod's own friends service (online/friendsvc.h) holds the presence and the list.
+// Nothing before seatd_start.
+void seatd_watch_friends(void);
+
+// The seat as the player sees it, after every answer of the seat server to /local/v1/seat (the game's Online Play,
+// the queue's wait, the heartbeat) and when the game ends (SEATD_SEAT_NONE).
+enum { SEATD_SEAT_NONE, SEATD_SEAT_SEATED, SEATD_SEAT_QUEUED, SEATD_SEAT_REFUSED, SEATD_SEAT_UNAVAILABLE };
+typedef struct {
+    int state;             // SEATD_SEAT_*
+    int position, total;   // queued: the place in line; both: the server's seats
+    int room_players;      // seated: the players of the room the lobby put the seat in (0: in none)
+    char code[48];         // refused, unavailable: the server's error code ("PIN_WRONG", "OFFLINE"...)
+    char message[200];     // ... and its own words
+} SeatdSeat;
+// sink is called on the thread that asked (the game's, the keepalive's) with seatd's lock held: it must return at
+// once and call nothing of seatd. NULL: nobody is told. Native mode: the Online tab's status and the queue's toast.
+void seatd_on_seat(void (*sink)(const SeatdSeat *seat));
 // launcher.c's direct handler: the same contract as its HTTP answers (status, body in buf).
 int seatd_request(const char *method, const char *path, const char *json, char *buf, size_t cap, const char **body);
 // The device list the voice engine last reported

@@ -42,6 +42,21 @@ TRAPS = {
 }
 # a profile the server purged whose name someone else took between the sign-in (404) and the restore (409)
 LAPSED = {"t_lapsed"}
+# Friends (tests/test_friendsvc.c): the cursor counts every change a friends list shows, as the server's; a GET with
+# ?since=<cursor> is held until it moves, HOLD seconds at most (the server: 25). STATES is what a friend's state reads
+# (default "offline"); FAIL makes the next friends GETs answer an error. POST /test/v1/friends {states?, friends?,
+# requests?, fail?} sets them; it is the fake's own.
+CURSOR = [1]
+CHANGED = threading.Condition(LOCK)
+HOLD = 2.5
+STATES = {}
+FAIL = {"status": 0, "code": "", "retry": 0, "count": 0}
+FRIEND_GETS = [0]
+
+
+def bump():
+    CURSOR[0] += 1
+    CHANGED.notify_all()
 # answers 200 with something that is no seat server's JSON (a captive portal, another service on the port)
 GARBAGE = {"t_garbage"}
 
@@ -156,13 +171,29 @@ class Handler(BaseHTTPRequestHandler):
                 if not s or s["key"] != self.bearer():
                     return self.error(404, "SESSION_NOT_FOUND")
                 return self.send(200, self.view(m.group(1), self.ROOM))
+            if p == "/test/v1/friends":   # the fake's own: what the tests look at
+                return self.send(200, {"gets": FRIEND_GETS[0], "presences": sorted(PRESENCE.values()), "cursor": CURSOR[0]})
             if p.startswith("/seat/v1/friends"):
-                me = PRESENCE.get(self.bearer())
+                token = self.bearer()
+                me = PRESENCE.get(token)
                 if not me:
                     return self.error(401, "PRESENCE_NOT_FOUND")
-                friends = sorted(next(iter(f - {me})) for f in FRIENDS if me in f)
-                return self.send(200, {"cursor": "1",
-                                       "friends": [{"name": f, "state": "offline"} for f in friends],
+                FRIEND_GETS[0] += 1
+                if FAIL["count"] > 0:
+                    FAIL["count"] -= 1
+                    headers = {"Retry-After": str(FAIL["retry"])} if FAIL["retry"] else None
+                    return self.error(FAIL["status"], FAIL["code"], headers)
+                m = re.search(r"[?&]since=(\d+)", p)
+                if m:   # the long poll: LOCK is let go while it waits
+                    since = int(m.group(1))
+                    CHANGED.wait_for(lambda: CURSOR[0] != since or token not in PRESENCE, timeout=HOLD)
+                    if token not in PRESENCE:
+                        return self.error(401, "PRESENCE_NOT_FOUND")
+                rank = {"playing": 0, "online": 1, "offline": 2}
+                friends = sorted((next(iter(f - {me})) for f in FRIENDS if me in f),
+                                 key=lambda n: (rank[STATES.get(n, "offline")], n.lower()))
+                return self.send(200, {"cursor": CURSOR[0],
+                                       "friends": [{"name": f, "state": STATES.get(f, "offline")} for f in friends],
                                        "incoming": [{"name": a, "since": 0} for a, b in PENDING if b == me],
                                        "outgoing": [{"name": b, "since": 0} for a, b in PENDING if a == me]})
             return self.error(404, "NOT_FOUND")
@@ -174,6 +205,16 @@ class Handler(BaseHTTPRequestHandler):
                 for k in ("text", "enforce", "legacy"):
                     if k in b:
                         POLICY[k] = b[k]
+                return self.send(204)
+            if p == "/test/v1/friends":   # the fake's own: the tests set who is whose friend and who is online
+                STATES.update(b.get("states", {}))
+                for a, c in b.get("friends", []):
+                    FRIENDS.add(frozenset({a, c}))
+                for a, c in b.get("requests", []):
+                    PENDING.add((a, c))
+                if "fail" in b:
+                    FAIL.update(b["fail"])
+                bump()
                 return self.send(204)
             if p == "/seat/v1/profiles":
                 name = b.get("name", "")
@@ -205,6 +246,7 @@ class Handler(BaseHTTPRequestHandler):
                 if p == "/seat/v1/presence":
                     token = uuid.uuid4().hex
                     PRESENCE[token] = name
+                    bump()
                     answer = {"token": token, "name": name, "ttlMs": 90000}
                     if not POLICY["legacy"]:
                         answer.update(privacyAccepted=accepted(name), privacyVersion=version(),
@@ -238,6 +280,13 @@ class Handler(BaseHTTPRequestHandler):
                 other = canon(b.get("name", ""))
                 if not other:
                     return self.error(404, "FRIEND_UNKNOWN")
+                if other == me:
+                    return self.error(400, "FRIEND_SELF")
+                if frozenset({me, other}) in FRIENDS:
+                    return self.error(409, "FRIEND_EXISTS")
+                if (me, other) in PENDING:
+                    return self.error(409, "FRIEND_PENDING")
+                bump()
                 if (other, me) in PENDING:
                     PENDING.discard((other, me))
                     FRIENDS.add(frozenset({me, other}))
@@ -253,6 +302,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.error(404, "REQUEST_NOT_FOUND")
                 PENDING.discard((other, me))
                 FRIENDS.add(frozenset({me, other}))
+                bump()
                 return self.send(204)
             return self.error(404, "NOT_FOUND")
 
@@ -308,6 +358,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(204)
             if p == "/seat/v1/presence":
                 PRESENCE.pop(self.bearer(), None)
+                bump()
                 return self.send(204)
             m = re.match(r"^/seat/v1/friends/([^/]+)$", p)
             if m:
@@ -315,6 +366,7 @@ class Handler(BaseHTTPRequestHandler):
                 PENDING.discard((me, other))
                 PENDING.discard((other, me))
                 FRIENDS.discard(frozenset({me, other}))
+                bump()
                 return self.send(204)
             return self.error(404, "NOT_FOUND")
 

@@ -94,4 +94,10 @@ int friends_accounts(uint64_t *out, int cap);
 // before the game reads it. Does nothing without a launcher in mkwmp.toml.
 void friends_online(int wait_ms);
 
+// Native mode (no launcher, the mod's own pages: online/friendsvc.h): the roster is asked of source instead of
+// GET /local/v1/friends, with the same answers (the HTTP status; the JSON in buf, *body pointing at it; 503 while the
+// first list is on its way). Set once from mkw_plugin_init, before the game can go online; NULL: the local API again.
+typedef int (*FriendsSource)(char *buf, size_t cap, const char **body);
+void friends_set_source(FriendsSource source);
+
 #endif

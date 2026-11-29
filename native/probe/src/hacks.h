@@ -42,6 +42,18 @@ unsigned hacks_decide(unsigned scanned, int locked, int lock_mask);
 // ---- the runtime (backend_plugin.c sets what it has; the winmm build has neither: settings only, no toast)
 // lock: MkwPluginApi.hacks_lock (plugin API 6), or NULL. toast: shows a warning toast in the game, or NULL.
 void hacks_set_runtime(int (*lock)(int locked), void (*toast)(const char *title, const char *body));
+// Native mode (the mod's pages drawn by the runtime, whose own overlay has Settings > Hacks; no launcher strips the
+// settings): native 1 makes the refusal say where the player turns the hacks off. report (may be NULL) is told the
+// blocking mask at every refusal that differs from the last one, and 0 when going online is allowed again: the Online
+// tab's card. Both off by default.
+void hacks_set_native(int native, void (*report)(unsigned mask));
+// The refusal's words for a mask, as the toast says them ("Turbo is on: online play is off while..."): the launcher's
+// way out, or with native the runtime's Settings > Hacks (and a new start of the game for the seed and the logic
+// rate, which only apply then). The length written; 0 for no mask. Pure.
+size_t hacks_refusal_text(unsigned mask, int native, char *out, size_t cap);
+// What would refuse going online now, read from the settings without locking anything: every cheating hack that is
+// on; with hacks_lock only the ones the runtime cannot make inert while the game runs (the seed, the logic rate).
+unsigned hacks_preview(void);
 
 // The player goes online: locks the runtime's hacks (API 6), then decides. 0: go online; else the blocking mask (the
 // lock is released, the refusal logged and shown). Any thread.

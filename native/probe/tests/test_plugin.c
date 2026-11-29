@@ -263,12 +263,12 @@ int main(int argc, char **argv) {
             const char *m = NULL;
             if (init(&nat, MKW_PLUGIN_API_VERSION, &m)) _exit(30);
             if (fake_ui_extension_calls() != 1) _exit(31);
-            if (fake_ui_count(MKW_UI_ANY) != 13 || fake_ui_refusals()) _exit(32);   // tests/test_ui_core.c has the list
+            if (fake_ui_count(MKW_UI_ANY) != 20 || fake_ui_refusals()) _exit(32);   // tests/test_ui_core.c has the list
             if (!fake_ui_has(MKW_UI_PAGE, "options") || !fake_ui_has(MKW_UI_TAB, "online") ||
                 !fake_ui_has(MKW_UI_HOME_ITEM, "friends"))
                 _exit(33);
             // the runtime's call after mkw_plugin_init returned 0, with the same table: nothing twice
-            if (ui_init(fake_ui_api(), MKW_UI_VERSION, &m) || fake_ui_count(MKW_UI_ANY) != 13) _exit(34);
+            if (ui_init(fake_ui_api(), MKW_UI_VERSION, &m) || fake_ui_count(MKW_UI_ANY) != 20) _exit(34);
             char lp[700];
             snprintf(lp, sizeof lp, "%s/mkwmp.log", dir);
             FILE *lf = fopen(lp, "rb");
@@ -286,7 +286,7 @@ int main(int argc, char **argv) {
         waitpid(child, &st, 0);
         if (!WIFEXITED(st) || WEXITSTATUS(st)) fprintf(stderr, "child: status %d\n", WIFEXITED(st) ? WEXITSTATUS(st) : -1);
         assert(WIFEXITED(st) && WEXITSTATUS(st) == 0);
-        printf("a table with the \"ui\" extension: native mode, 13 registrations, removed at on_close\n");
+        printf("a table with the \"ui\" extension: native mode, 20 registrations, removed at on_close\n");
     }
 
     // ---- the plugin's own sign-in with the launcher's settings, against the fake seat server

@@ -214,16 +214,60 @@ static void watcher(void *unused) {
     }
 }
 
+static int g_watching;   // the watcher's thread runs (g_lock)
+
 void seatd_start(const SeatdConfig *cfg) {
-    static int watching;
     plat_lock(&g_lock);
     C = *cfg;
     g_started = 1;
     mutes_load();
+    if (cfg->watch_friends && !g_watching) g_watching = plat_thread_start(watcher, NULL);
     plat_unlock(&g_lock);
     mkwmp_log("seat: no launcher; the plugin signs in to %s as %s itself (%d muted player(s) kept)", C.server, C.name,
               g_nmutes);
-    if (cfg->watch_friends && !watching) watching = plat_thread_start(watcher, NULL);
+}
+
+void seatd_watch_friends(void) {
+    plat_lock(&g_lock);
+    if (g_started && !g_watching) {
+        C.watch_friends = 1;
+        g_watching = plat_thread_start(watcher, NULL);
+    }
+    plat_unlock(&g_lock);
+}
+
+// ---- the seat as the player sees it (seatd.h SeatdSeat), told to whoever shows it (lock held)
+static void (*g_seat_sink)(const SeatdSeat *seat);
+
+void seatd_on_seat(void (*sink)(const SeatdSeat *seat)) {
+    plat_lock(&g_lock);
+    g_seat_sink = sink;
+    plat_unlock(&g_lock);
+}
+
+// The players of a view's "room" object ({"lobby":..,"ussid":3,"ussids":[3,5,12],..}): how many ids it lists.
+static int room_players(const char *room) {
+    const char *p = room ? strstr(room, "\"ussids\"") : NULL;
+    p = p ? strchr(p, '[') : NULL;
+    int n = 0;
+    for (p = p ? p + 1 : NULL; p && *p && *p != ']';) {
+        while (*p == ' ' || *p == ',') p++;
+        if (*p < '0' || *p > '9') break;
+        n++;
+        while (*p >= '0' && *p <= '9') p++;
+    }
+    return n;
+}
+
+static void seat_tell(int state, const SeatApiView *v, const SeatApiResult *why) {
+    if (!g_seat_sink) return;
+    SeatdSeat s = {.state = state};
+    if (v) s.position = v->position, s.total = v->seats_total, s.room_players = state == SEATD_SEAT_SEATED ? room_players(v->room) : 0;
+    if (why) {
+        snprintf(s.code, sizeof s.code, "%s", why->code);
+        snprintf(s.message, sizeof s.message, "%s", why->message);
+    }
+    g_seat_sink(&s);
 }
 
 // The lobby, its CA and the voice port, once per game (lock held).
@@ -256,7 +300,9 @@ static void fetch_status(void) {
 
 // The answer seat.c understands for a view (seat_parse).
 static int view_reply(const SeatApiView *v, char *buf, size_t cap, const char **body) {
-    if (!strcmp(v->state, "seated") && v->ticket[0])
+    int seated = !strcmp(v->state, "seated") && v->ticket[0];
+    seat_tell(seated ? SEATD_SEAT_SEATED : SEATD_SEAT_QUEUED, v, NULL);
+    if (seated)
         return reply(buf, cap, body, 200, "{\"state\":\"seated\",\"ticket\":\"%s\",\"lobby\":\"%s\",\"name\":\"%s\",\"room\":%s}",
                      v->ticket, v->ticket_lobby, C.name, v->room[0] ? v->room : "null");
     return reply(buf, cap, body, 200, "{\"state\":\"queued\",\"position\":%d,\"seatsTotal\":%d}", v->position,
@@ -270,6 +316,7 @@ static int refused(const SeatApiResult *r, char *buf, size_t cap, const char **b
                       : !strcmp(r->code, "NAME_REGISTERED")   ? "Your name expired and someone else took it: sign up with another in the MKWMP launcher"
                                                               : r->message;
     mkwmp_log("seat: refused: %s (%s)", r->code, r->message);
+    seat_tell(SEATD_SEAT_REFUSED, NULL, r);
     return reply(buf, cap, body, 409, "{\"state\":\"refused\",\"message\":\"%s\"}", clean(why));
 }
 
@@ -282,6 +329,7 @@ static int seat(char *buf, size_t cap, const char **body) {
         if (r.status == 200) return view_reply(&v, buf, cap, body);
         if (r.status != 404) {
             mkwmp_event("seat: heartbeat: %d %s", r.status, r.message);
+            seat_tell(SEATD_SEAT_UNAVAILABLE, NULL, &r);
             return reply(buf, cap, body, 503, "{\"state\":\"unavailable\",\"message\":\"%s\"}", clean(r.message));
         }
         mkwmp_event("seat: session gone (server restarted or timed out): joining again");
@@ -299,6 +347,7 @@ static int seat(char *buf, size_t cap, const char **body) {
         (r.status == 409 && (!strcmp(r.code, "NAME_TAKEN") || !strcmp(r.code, "NAME_REGISTERED"))))
         return refused(&r, buf, cap, body);
     mkwmp_event("seat: join: %d %s %s (retry after %d s)", r.status, r.code, r.message, r.retry_after);
+    seat_tell(SEATD_SEAT_UNAVAILABLE, NULL, &r);
     return reply(buf, cap, body, 503, "{\"state\":\"unavailable\",\"message\":\"%s\"}", clean(r.message));
 }
 
@@ -450,6 +499,7 @@ void seatd_stop(void) {
         seatapi_set_timeout_ms(0);
     }
     g_sid[0] = g_presence[0] = 0;
+    seat_tell(SEATD_SEAT_NONE, NULL, NULL);
     plat_unlock(&g_flock);
     plat_unlock(&g_lock);
 }

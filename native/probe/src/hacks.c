@@ -98,9 +98,41 @@ static void (*g_toast)(const char *, const char *);
 static volatile int g_locked;     // hacks_lock(1) was called and not released
 static volatile unsigned g_shown; // the mask last refused (shown once per change)
 
+static int g_native;              // the runtime's own overlay has Settings > Hacks (hacks_set_native)
+static void (*g_report)(unsigned);
+
 void hacks_set_runtime(int (*lock)(int), void (*toast)(const char *, const char *)) {
     g_lock = lock;
     g_toast = toast;
+}
+
+void hacks_set_native(int native, void (*report)(unsigned mask)) {
+    g_native = native;
+    g_report = report;
+}
+
+size_t hacks_refusal_text(unsigned mask, int native, char *out, size_t cap) {
+    char words[200];
+    if (!out || !cap) return 0;
+    out[0] = 0;
+    if (!hacks_describe(mask, 0, words, sizeof words)) return 0;
+    const int many = strchr(words, ',') != NULL;
+    int w;
+    if (!native)   // the runtime's menu is closed to players (menu_redirect): the launcher takes them out at its next online start
+        w = snprintf(out, cap, "%s %s on: online play is off while mkw-recomp's hacks are on. Close the game and press PLAY in MKWMP: it turns %s off.",
+                     words, many ? "are" : "is", many ? "them" : "it");
+    else   // what only applies when the game starts needs the game started again
+        w = snprintf(out, cap, "%s %s on: online play is off while mkw-recomp's hacks are on. Turn %s off in Settings > Hacks%s.", words,
+                     many ? "are" : "is", many ? "them" : "it",
+                     mask & (HACK_SEED | HACK_LOGIC_HZ) ? ", then start the game again" : ", then choose Online Play again");
+    return w < 0 ? 0 : (size_t)w < cap ? (size_t)w : cap - 1;
+}
+
+unsigned hacks_preview(void) {
+    const unsigned scanned = hacks_scan(g_rt.cfg_get) & HACKS_BLOCKING;
+    // with hacks_lock the runtime makes the live ones inert while online: only what applies at the game's start is
+    // sure to refuse
+    return g_lock ? scanned & (HACK_SEED | HACK_LOGIC_HZ) : scanned;
 }
 
 static unsigned decide_now(void) {
@@ -114,17 +146,15 @@ static unsigned decide_now(void) {
 }
 
 static void refused(unsigned mask, const char *what) {
-    char keys[160], words[200];
+    char keys[160];
     hacks_describe(mask, 1, keys, sizeof keys);
-    hacks_describe(mask, 0, words, sizeof words);
     mkwmp_log("hacks: %s on: %s", keys, what);
     if (g_shown == mask) return;
     g_shown = mask;
+    if (g_report) g_report(mask);
     if (g_toast) {
-        char body[320];
-        // the runtime's menu is closed to players (menu_redirect): the launcher takes them out at its next online start
-        snprintf(body, sizeof body, "%s %s on: online play is off while mkw-recomp's hacks are on. Close the game and press PLAY in MKWMP: it turns %s off.", words,
-                 strchr(words, ',') ? "are" : "is", strchr(words, ',') ? "them" : "it");
+        char body[360];
+        hacks_refusal_text(mask, g_native, body, sizeof body);
         g_toast("Online play is off", body);
     }
 }
@@ -137,6 +167,7 @@ void hacks_offline(void) {
 unsigned hacks_going_online(void) {
     const unsigned mask = decide_now();
     if (!mask) {
+        if (g_shown && g_report) g_report(0);   // what was refused is allowed again
         g_shown = 0;
         return 0;
     }

@@ -12,6 +12,8 @@
 #include "ui.h"
 
 #include "../online/core.h"
+#include "page_friends.h"
+#include "page_online.h"
 #include "page_profile.h"
 #include "page_nextendo.h"
 #include "page_servers.h"
@@ -95,5 +97,7 @@ int mkwmp_ui_pages_register(void) {
                         .user = user_of(&kFriends)});
     ui_home((MkwUiHomeItem){.kind = MKW_UI_HOME_DOCK, .id = "friends", .title = "Friends", .icon = ui_icon("friends"),
                             .page = "friends"});
+    mkwmp_page_friends_register(50, 20);   // M4: replaces "friends", its dock item and options/notifications; adds online/friends, the side entry
+    mkwmp_page_online_register(10);        // M5: replaces online/status; adds online/lobby, races, voice (placeholders)
     return 1;
 }

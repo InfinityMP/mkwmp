@@ -86,6 +86,11 @@ NATIVE_UI = NATIVE_UI + ["online/nx_crypto.c", "online/nx_json.c", "online/nexte
 NATIVE_UI_NEEDS_WIN = NATIVE_UI_NEEDS_WIN + ["plat_net_win.c", "plat_secret_win.c"]
 NATIVE_UI_NEEDS_POSIX = NATIVE_UI_NEEDS_POSIX + ["plat_net_posix.c", "plat_secret_posix.c"]
 NATIVE_UI_LIBS_WIN = NATIVE_UI_LIBS_WIN + ["-lws2_32", "-lcrypt32"]
+# M4, friends on MKWMP servers: the presence and the long poll (online/friendsvc.c), the notifications' rules
+# (online/friendwatch.c), the page "friends" for both networks with its home items and Options > Notifications
+# (ui/page_friends.c). M5, the page "online" behind the overlay's tab: status, seat and queue, the hacks card
+# (ui/page_online.c).
+NATIVE_UI = NATIVE_UI + ["online/friendwatch.c", "online/friendsvc.c", "ui/page_friends.c", "ui/page_online.c"]
 WIN_PLAT = WIN_PLAT + ["plat_secret_win.c"]
 POSIX_HTTP = POSIX_HTTP + ["plat_secret_posix.c"]
 # the controller under Wine / Proton (XInput asked at load; a no-op elsewhere, so in both builds)
@@ -209,6 +214,43 @@ def test_ui(zig, lib):
     test_account(zig, windows, target, out_dir)
     test_servers(zig, windows, target, out_dir)
     test_nx_account(zig, windows, target, out_dir)
+    test_friends_online(zig, windows, target, out_dir)
+
+
+def test_friends_online(zig, windows, target, out_dir):
+    """tests/test_friendsvc.c (M4: online/friendwatch.c, online/friendsvc.c, ui/page_friends.c) and
+    tests/test_page_online.c (M5: ui/page_online.c) for the host, each against the fake "ui" extension and a fake
+    seat server of its own on 127.0.0.1 (tests/fake_seat.py, with its long poll). The other network's address is one
+    nothing listens on, and every file is under a temporary folder."""
+    import os
+    import tempfile
+    import time
+    for name in ("test_friendsvc", "test_page_online"):
+        exe = out_dir / (name + (".exe" if windows else ""))
+        run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
+             str(HERE / "tests" / (name + ".c")), str(HERE / "tests" / "fake_ui.c")]
+            + [str(SRC / s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
+            + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
+        with tempfile.TemporaryDirectory() as tmp:
+            portfile = pathlib.Path(tmp) / "port"
+            server = subprocess.Popen([sys.executable, "-I", str(HERE / "tests" / "fake_seat.py"), str(portfile)])
+            try:
+                for _ in range(200):
+                    if portfile.exists() and portfile.read_text():
+                        break
+                    time.sleep(0.05)
+                else:
+                    sys.exit("build_plugin.py: tests/fake_seat.py did not start")
+                work = pathlib.Path(tmp) / "work"
+                work.mkdir()
+                env = dict(os.environ, NO_PROXY="127.0.0.1", no_proxy="127.0.0.1", MKWMP_DATA_DIR=str(work / "env-data"))
+                cmd = [str(exe), f"http://127.0.0.1:{portfile.read_text()}", str(work)]
+                print("+", " ".join(cmd), flush=True)
+                r = subprocess.run(cmd, env=env)
+                if r.returncode:
+                    sys.exit(r.returncode)
+            finally:
+                server.kill()
 
 
 def test_account(zig, windows, target, out_dir):

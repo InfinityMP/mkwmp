@@ -283,6 +283,9 @@ static uint64_t g_server_ids[FRIENDS_MAX];   // Nextendo: the accounts the game'
 static int g_server_n;
 static PlatEvent *g_wake;          // auto-reset: the game went online
 static PlatEvent *g_answered;      // manual-reset: the refresher is up to date since friends_online
+static FriendsSource g_source;     // set once at load, before the game goes online; NULL: the launcher's local API
+
+void friends_set_source(FriendsSource source) { g_source = source; }
 
 int friends_list(const uint64_t owner[2], int offset, int count, GFriend *out) {
     plat_lock(&g_lock);
@@ -326,8 +329,9 @@ static int refresh(void) {
     static char buf[16384];   // 100 names fit several times over; only this thread uses it
     static FriendRoster roster, names;
     static int last_status = 200, last_count = -1;
-    const char *body;
-    int status = launcher_request("GET", "/local/v1/friends", buf, sizeof buf, &body);
+    const char *body = buf;
+    FriendsSource source = g_source;   // native mode: the mod's own friends service holds the list (friends.h)
+    int status = source ? source(buf, sizeof buf, &body) : launcher_request("GET", "/local/v1/friends", buf, sizeof buf, &body);
     // Nextendo: the friends the launcher gives an id for (it leaves the player out itself), used as they are; an
     // entry without one is only a name, for a friend the game's server names (friends_merge).
     int nextendo = mkwmp_config_nextendo();
