@@ -68,14 +68,15 @@ int main(int argc, char **argv) {
     friendsvc_set_pace(20, 100);
     char want[4096];
 
-    // ---- the start screen. Nothing set up: PLAY goes to Nextendo Network, nobody is signed in
+    // ---- the start screen. PLAY goes to Nextendo Network (chosen: unset means MKWMP), nobody is signed in
     fake_ui_reset(MKW_UI_HOST_LAUNCHER, NULL);
+    fake_ui_setting("play_on", "nextendo");
     assert(mkwmp_ui_start(fake_ui_api(), "test"));
     assert(fake_ui_has(MKW_UI_TAB, "online") && fake_ui_has(MKW_UI_NAV_ITEM, "online/status") &&
            fake_ui_has(MKW_UI_NAV_ITEM, "online/friends") && fake_ui_has(MKW_UI_NAV_ITEM, "online/lobby") &&
            fake_ui_has(MKW_UI_NAV_ITEM, "online/races") && fake_ui_has(MKW_UI_NAV_ITEM, "online/voice"));
     ready();
-    expect_status("card on.network \"Nextendo Network\" \"Not signed in. Sign in from Mods > MKWMP > Options > Nextendo.\" icon=globe warn\n"
+    expect_status("card on.network \"Nextendo Network\" \"Not signed in. Sign in from Mods > MKWMP > Options > Servers.\" icon=globe warn\n"
                   "text dim \"Online play goes to Nextendo Network. No MKWMP server is contacted.\"\n");
     // a seat told while the game goes to the other network is not shown; the hacks card is
     mkwmp_online_hacks("Turbo is on: online play is off while mkw-recomp's hacks are on. Turn it off in Settings > Hacks, then choose Online Play again.");

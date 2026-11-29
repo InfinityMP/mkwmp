@@ -222,7 +222,7 @@ static void use_settings(const MkwPluginApi *api) {
         }
         if (nextendo_play_on(play_on, server, pin) == NX_PLAY_NEXTENDO) {
             mkwmp_log("plugin: online play is set to Nextendo Network and no account is linked: the game stays offline "
-                      "(sign in from Mods > MKWMP > Options > Nextendo)");
+                      "(sign in from Mods > MKWMP > Options > Servers)");
             return;
         }
     }

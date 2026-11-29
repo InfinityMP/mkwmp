@@ -679,7 +679,9 @@ static void test_pages(const Ports *a) {
         servers_row_id(key, rid[i]);
     }
     char *w = want;
-    w += sprintf(w, "section \"Servers\"\n"
+    w += sprintf(w, "section \"Choose your provider\"\n"
+                    "row_choice srv.provider \"Provider\" 0 [MKWMP|Nextendo]\n"
+                    "section \"Servers\"\n"
                     "text normal \"No server chosen: you play offline.\"\n"
                     "row_toggle srv.closest \"Show closest to me\" off\n"
                     "row_text srv.address \"Server address\" \"\" cap=256 flags=0 hint=\"host:port or https://...\"\n"

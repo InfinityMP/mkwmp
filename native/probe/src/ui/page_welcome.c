@@ -433,6 +433,7 @@ void page_welcome_build(const MkwUiBuilder *b, void *user) {
         W.net_pending = -1, W.quiet = s.acct.seq + 1;
     }
     mkwmp_welcome_refresh();   // the step and the card follow what the page is about to show
+    mkwmp_privacy_nav_sync();  // the network may have been chosen here: Privacy follows it
 
     b->section(b, T(S_TITLE));
     b->text(b, MKW_UI_TONE_NORMAL, T(S_INTRO));

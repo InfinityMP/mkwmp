@@ -2,7 +2,7 @@
 //   - the page "friends" (the home screen's dock icon and chip open it) and the same content as the entry Friends of
 //     the page "online". On MKWMP servers: add by gamertag, REQUESTS, FRIENDS, SENT (online/friendsvc.h). While PLAY
 //     goes to Nextendo Network: the account's friend code, add by friend code, REQUESTS, FRIENDS, SENT, PLAYERS YOU MET
-//     (online/nx_friends.h). Which one: the network chosen in Options > Nextendo (play_on);
+//     (online/nx_friends.h). Which one: the network chosen in Options > Servers (play_on);
 //   - the home screen: the dock icon "friends" with the requests waiting as its badge, and the side entry
 //     "friends-online" with the friends online as its count;
 //   - Options > Notifications: the three switches (notify_online, notify_playing, notify_requests) and a test;

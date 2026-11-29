@@ -24,6 +24,7 @@
 #include "../src/online/nx_json.h"
 #include "../src/plat_http.h"
 #include "../src/ui/page_nextendo.h"
+#include "../src/ui/page_servers.h"
 #include "../src/ui/ui.h"
 
 #include <assert.h>
@@ -47,6 +48,7 @@ static char g_text[16384];
 // ui/pages.c's part for this test: the Options page and this package's entry, nothing of the other packages.
 int mkwmp_ui_pages_register(void) {
     if (!ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_SIDEBAR_CONTENT, .id = "options", .title = "MKWMP"})) return 0;
+    mkwmp_page_servers_register(20);   // the provider choice, with the Nextendo account as its page
     mkwmp_page_nextendo_register(60);
     return 1;
 }
@@ -222,9 +224,9 @@ static void test_auth_pure(void) {
 
     // where PLAY goes online: the choice as it is; unset, the other network unless an MKWMP setup is there
     assert(nextendo_play_on("nextendo", "s", "1") == NX_PLAY_NEXTENDO && nextendo_play_on("mkwmp", "", "") == NX_PLAY_MKWMP);
-    assert(nextendo_play_on("", "", "") == NX_PLAY_NEXTENDO && nextendo_play_on(NULL, "http://s", "123456") == NX_PLAY_MKWMP &&
+    assert(nextendo_play_on("", "", "") == NX_PLAY_MKWMP && nextendo_play_on(NULL, "http://s", "123456") == NX_PLAY_MKWMP &&
            nextendo_play_on("", "http://s", "") == NX_PLAY_MKWMP && nextendo_play_on("", "", "123456") == NX_PLAY_MKWMP);
-    assert(nextendo_mode_of("", "1001", "", "") && !nextendo_mode_of("", "", "", "") && !nextendo_mode_of("mkwmp", "1001", "", "") &&
+    assert(!nextendo_mode_of("", "1001", "", "") && nextendo_mode_of("nextendo", "1001", "", "") && !nextendo_mode_of("nextendo", "", "", "") && !nextendo_mode_of("mkwmp", "1001", "", "") &&
            !nextendo_mode_of("", "1001", "http://s", "123456") && nextendo_mode_of("nextendo", "1001", "http://s", "123456"));
     printf("sign-in: the browser's answer (13 cases), the authorize address, the answers' readers, the choice of network\n");
 }
@@ -511,7 +513,10 @@ static int browser_goes(const char *how) {
     return get(back);
 }
 
-static int build_page(void) { return fake_ui_build(MKW_UI_NAV_ITEM, "options/nextendo", 0, g_text, sizeof g_text); }
+// Options > Servers with the provider Nextendo: the choice, then the account (the announcer is a closed local port: a
+// switch to MKWMP servers in this test never reaches a real one).
+#define PROVIDER_NX "section \"Choose your provider\"\nrow_choice srv.provider \"Provider\" 1 [MKWMP|Nextendo]\n"
+static int build_page(void) { return fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text); }
 
 static void vault(char *out, size_t cap) {   // the refresh token the protected file holds now ("" when none)
     static char path[1000];
@@ -546,20 +551,22 @@ static void sign_in_and_use(void) {
 
     // ---- the start screen: nobody is signed in
     fake_ui_reset(MKW_UI_HOST_LAUNCHER, home);
+    fake_ui_setting("play_on", "nextendo");
+    fake_ui_setting("beholder", "http://127.0.0.1:9");
     assert(mkwmp_ui_start(fake_ui_api(), "test") && nextendo_service_threads() == 1);
     fake_ui_dump(g_text, sizeof g_text);
-    EXPECT_TEXT(g_text, "page options sidebar \"MKWMP\"\nnav options/nextendo \"Nextendo\" icon=star order=60\n"
+    EXPECT_TEXT(g_text, "page options sidebar \"MKWMP\"\nnav options/servers \"Servers\" icon=globe order=20\npage hidden-servers content \"Hidden servers\"\n"
                         "page blocked content \"Blocked Players\"\n");
     WAIT(view().loaded);
     assert(!view().linked && view().play_on == NX_PLAY_NEXTENDO && !view().mode && !view().in_game);
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/nextendo", 1, g_text, sizeof g_text) == 6);
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 1, g_text, sizeof g_text) == 7);
     EXPECT_TEXT(g_text,
+                PROVIDER_NX
                 "section \"Nextendo Network\"\n"
                 "text normal \"Sign in with your Nextendo account to race online on Nextendo Network.\"\n"
                 "text dim \"The sign-in opens nextendo.network in your browser and stays on this device. Nothing of it is sent to MKWMP servers.\"\n"
                 "button nx.signin \"Sign in with Nextendo\" primary\n"
-                "row_action nx.create \"Create a Nextendo Account\"\n"
-                "row_choice nx.playon \"Play online on\" 0 [Nextendo Network|MKWMP servers]\n");
+                "row_action nx.create \"Create a Nextendo Account\"\n");
     NxSession *session = calloc(1, sizeof *session);
     assert(session);
     nextendo_auth_session(session);
@@ -636,8 +643,9 @@ static void sign_in_and_use(void) {
     WAIT(view().standing == NX_STANDING_ALLOWED && !view().checking);
     assert(build_page() >= 9);
     WAIT((build_page(), nx_friends_lobby_players() == 10));   // the count is asked for while the page shows it
-    assert(build_page() == 11 + HAVE_CLIPBOARD);
+    assert(build_page() == 12 + HAVE_CLIPBOARD);
     EXPECT_TEXT(g_text,
+                PROVIDER_NX
                 "section \"Nextendo Network\"\n"
                 "card nx.account \"bia\" \"Friend code SW-1111-2222-3333\" icon=user ok\n"
                 "text ok \"This account can go online.\"\n"
@@ -648,7 +656,6 @@ static void sign_in_and_use(void) {
 #endif
                 "row_toggle nx.show \"Show me online to friends\" on\n"
                 "row_action nx.blocked \"Blocked players\"\n"
-                "row_choice nx.playon \"Play online on\" 0 [Nextendo Network|MKWMP servers]\n"
                 "text dim \"Signing out forgets the account on this device. You can sign in again any time.\"\n"
                 "button nx.signout \"Sign out\" danger\n"
                 "text info \"Signed in as bia.\"\n");
@@ -862,16 +869,15 @@ static void sign_in_and_use(void) {
     assert(calls("/api/friends") == lists + 1);   // nothing is asked before it is over
 
     // ---- the choice of network: MKWMP servers (friends see the player offline, nothing of the lists stays), and back
-    fake_ui_value_int("nx.playon", 1);
+    fake_ui_value_int("srv.provider", 0);
     build_page();
     WAIT(!view().mode && view().play_on == NX_PLAY_MKWMP && fake_ui_setting_is("play_on", "mkwmp"));
     WAIT(presence_said() == 0 && (nx_friends_view(&fv), !fv.on && !fv.loaded && fv.list.n_friends == 0));
     assert(view().linked);   // the account stays linked
     build_page();
-    assert(strstr(g_text, "text dim \"Online play goes to MKWMP servers now. Choose Nextendo Network below to play there.\"\n") &&
-           strstr(g_text, "row_choice nx.playon \"Play online on\" 1 "));
+    assert(strstr(g_text, "row_choice srv.provider \"Provider\" 0 [MKWMP|Nextendo]\n") && !strstr(g_text, "nx.signout"));
     assert(fake_ui_build(MKW_UI_PAGE, "blocked", 1, g_text, sizeof g_text) == 1);
-    fake_ui_value_int("nx.playon", 0);
+    fake_ui_value_int("srv.provider", 1);
     build_page();
     WAIT(view().mode && fake_ui_setting_is("play_on", "nextendo"));
     WAIT((nx_friends_view(&fv), fv.loaded && fv.list.n_friends == 2));
@@ -899,7 +905,7 @@ static void sign_in_and_use(void) {
     assert(count == 0 && bytes == 0 && !nx_avatars_path(1001, other, sizeof other) && plat_read_file(path, other, sizeof other) < 0);
     nx_friends_view(&fv);
     assert(!fv.on && !fv.loaded && fv.list.n_friends == 0 && fv.n_blocked == 0);
-    assert(build_page() == 7 && strstr(g_text, "button nx.signin") && strstr(g_text, "text info \"Signed out.\"\n"));
+    assert(build_page() == 8 && strstr(g_text, "button nx.signin") && strstr(g_text, "text info \"Signed out.\"\n"));
     assert(nextendo_call("GET", "/api/oauth/userinfo", NULL, buf, sizeof buf, NULL, NULL) == NXE_SIGNED_OUT);
     nx_avatars_enable(0);
 
@@ -914,6 +920,8 @@ static void sign_in_and_use(void) {
 static void game_host(void) {
     // signed in again first, in a start screen
     fake_ui_reset(MKW_UI_HOST_LAUNCHER, NULL);
+    fake_ui_setting("play_on", "nextendo");
+    fake_ui_setting("beholder", "http://127.0.0.1:9");
     assert(mkwmp_ui_start(fake_ui_api(), "test"));
     WAIT(view().loaded);
     int opens = plat_load(&g_opens);
@@ -931,12 +939,14 @@ static void game_host(void) {
     fake_ui_setting("nx_username", "bia");
     fake_ui_setting("nx_friend_code", "SW-1111-2222-3333");
     fake_ui_setting("play_on", "nextendo");
+    fake_ui_setting("beholder", "http://127.0.0.1:9");
     assert(mkwmp_ui_start(fake_ui_api(), "test"));
     WAIT(view().loaded);
     assert(view().in_game && view().linked && view().mode);
     assert(!nextendo_sign_in() && !nextendo_sign_out() && !nextendo_set_play_on(NX_PLAY_MKWMP));   // fixed while the game runs
     build_page();
-    assert(strstr(g_text, "disabled on\nrow_choice nx.playon \"Play online on\" 0 [Nextendo Network|MKWMP servers]\n") &&
+    assert(strstr(g_text, "disabled on\nrow_choice srv.provider \"Provider\" 1 [MKWMP|Nextendo]\ndisabled off\n"
+                          "text dim \"The server is chosen in the start screen.") &&
            strstr(g_text, "button nx.signout \"Sign out\" danger\ndisabled off\n"
                           "text dim \"The game cannot change networks or accounts while it runs. Change this from the start screen.\"\n"));
     NxSession *session = calloc(1, sizeof *session);
@@ -950,6 +960,7 @@ static void game_host(void) {
 
     // not signed in, in the game: the sign-in is shown, not offered
     fake_ui_reset(MKW_UI_HOST_GAME, NULL);
+    fake_ui_setting("play_on", "nextendo");
     assert(mkwmp_ui_start(fake_ui_api(), "test"));
     WAIT(view().loaded);
     build_page();

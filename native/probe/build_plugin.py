@@ -413,7 +413,7 @@ def test_servers(zig, windows, target, out_dir):
     plat = NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX
     run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
          str(HERE / "tests" / "test_servers.c"), str(HERE / "tests" / "fake_ui.c")]
-        + [str(SRC / s) for s in ["online/core.c", "online/servers.c", "ui/ui.c", "ui/page_servers.c"] + STRINGS + plat]
+        + [str(SRC / s) for s in NEXTENDO_TEST + ["online/servers.c", "ui/page_servers.c"] + plat]
         + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
     with tempfile.TemporaryDirectory() as tmp:
         fakes = []
@@ -450,7 +450,7 @@ NEXTENDO_TEST = ["online/core.c", "ui/ui.c", "online/nx_crypto.c", "online/nx_js
 
 def test_nx_account(zig, windows, target, out_dir):
     """tests/test_nx_account.c for the host (M8): the account on the other network (online/nextendo_auth.c, nx_*.c) and
-    Options > Nextendo (ui/page_nextendo.c) against the fake "ui" extension and a fake provider on 127.0.0.1
+    Options > Servers with the provider Nextendo (ui/page_nextendo.c) against the fake "ui" extension and a fake provider on 127.0.0.1
     (tests/fake_nextendo.py): never the real one. Every file it writes is under a temporary folder."""
     import os
     import tempfile
@@ -459,7 +459,7 @@ def test_nx_account(zig, windows, target, out_dir):
     plat = NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX
     run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
          str(HERE / "tests" / "test_nx_account.c"), str(HERE / "tests" / "fake_ui.c")]
-        + [str(SRC / s) for s in NEXTENDO_TEST + plat]
+        + [str(SRC / s) for s in NEXTENDO_TEST + ["online/servers.c", "ui/page_servers.c"] + plat]
         + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
     with tempfile.TemporaryDirectory() as tmp:
         portfile = pathlib.Path(tmp) / "port"

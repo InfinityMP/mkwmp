@@ -9,4 +9,9 @@
 // files at <mod folder>/data. 1 done. Called by mkwmp_ui_pages_register after the Options page exists.
 int mkwmp_page_servers_register(int order);
 
+// The page starts with the provider (play_on: MKWMP when unset, else Nextendo) and shows that provider's rows: the
+// servers, or the Nextendo account (ui/page_nextendo.c). hook runs on each build of the page (the UI thread): the
+// Privacy entry follows the provider there (ui/page_privacy.c). NULL: none.
+void mkwmp_servers_set_provider_hook(void (*hook)(void));
+
 #endif

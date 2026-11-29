@@ -47,7 +47,6 @@ static const char kRegistered[] =
     "nav options/privacy \"Privacy\" icon=shield order=30\n"
     "nav options/voice \"Voice & Camera\" icon=mic order=40\n"
     "nav options/notifications \"Notifications\" icon=bell order=50\n"
-    "nav options/nextendo \"Nextendo\" icon=star order=60\n"
     "nav options/about \"About\" icon=info order=70\n"
     "nav options/updates \"Updates\" icon=download order=80\n"
     "page hidden-servers content \"Hidden servers\"\n"
@@ -69,7 +68,7 @@ static const char kRegistered[] =
     "home online-setup card \"Set up online play\" \"Pick a network, register or sign in. Offline play works without it.\" icon=globe page=welcome order=-10 tone=warn\n"
     "home friends dock \"Friends\" icon=friends page=friends order=0\n"
     "home friends-online sidebar \"Friends\" \"0 online\" icon=friends page=friends order=0 tone=dim\n";
-enum { N_REGISTERED = 28 };
+enum { N_REGISTERED = 27 };
 
 // Waits (at most 5 s) until the core's state says so.
 static int wait_state(int (*done)(const OnlineSnapshot *s)) {
@@ -219,6 +218,7 @@ static void test_ui(uint32_t host) {
     const char *where = host == MKW_UI_HOST_GAME ? "Running in the game." : "Running in the start screen.";
     char want[1024], page[64];
     fake_ui_reset(host, NULL);
+    fake_ui_setting("beholder", "http://127.0.0.1:9");   // the announcer of the Servers page: a closed local port, never the real one
     const MkwUiApi *ui = fake_ui_api();
     assert(!mkwmp_ui_running() && !ui_toast(MKW_UI_TONE_INFO, NULL, "t", "x") && !ui_open("friends"));   // no UI yet
 
@@ -250,11 +250,19 @@ static void test_ui(uint32_t host) {
     // tests/test_page_online.c): here only that they build
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/notifications", 1, g_text, sizeof g_text) >= 1 &&
            !strncmp(g_text, "section \"Notifications\"\n", 24));
-    // options/nextendo is M8's (tests/test_nx_account.c builds it, against a fake provider): here only that it builds, and
-    // that with nobody signed in it contacts nothing
-    for (int i = 0; i < 500 && (fake_ui_build(MKW_UI_NAV_ITEM, "options/nextendo", 1, g_text, sizeof g_text), strstr(g_text, "busy")); i++)
+    // MKWMP is the default provider: options/servers starts with the choice. Nextendo's rows (M8, tests/test_nx_account.c
+    // builds them against a fake provider) come with the provider "Nextendo": here only that they build, and that with
+    // nobody signed in they contact nothing
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 1, g_text, sizeof g_text) >= 3 &&
+           !strncmp(g_text, "section \"Choose your provider\"\n", 31) &&
+           strstr(g_text, "row_choice srv.provider \"Provider\" 0 [MKWMP|Nextendo]\n"));
+    fake_ui_setting("play_on", "nextendo");
+    for (int i = 0; i < 500 && (fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 1, g_text, sizeof g_text), strstr(g_text, "busy")); i++)
         plat_sleep_ms(10);   // its service reads the settings first
-    assert(!strncmp(g_text, "section \"Nextendo Network\"\n", 27) && strstr(g_text, "button nx.signin \"Sign in with Nextendo\" primary\n"));
+    assert(strstr(g_text, "row_choice srv.provider \"Provider\" 1 [MKWMP|Nextendo]") && strstr(g_text, "section \"Nextendo Network\"\n") &&
+           strstr(g_text, "button nx.signin \"Sign in with Nextendo\" primary\n") && !fake_ui_has(MKW_UI_NAV_ITEM, "options/privacy"));
+    fake_ui_setting("play_on", "mkwmp");
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 1, g_text, sizeof g_text) >= 3 && fake_ui_has(MKW_UI_NAV_ITEM, "options/privacy"));
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/status", 1, g_text, sizeof g_text) >= 1 && !strncmp(g_text, "section \"Status\"\n", 17));
     assert(fake_ui_build(MKW_UI_PAGE, "friends", 1, g_text, sizeof g_text) >= 1 && !strncmp(g_text, "section \"Friends\"\n", 18));
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/friends", 1, g_text, sizeof g_text) >= 1 && !strncmp(g_text, "section \"Friends\"\n", 18));
@@ -316,7 +324,7 @@ static void test_ui(uint32_t host) {
     // on_close: the worker is gone and so is every registration, taken away by the mod itself before it returns
     int logs = fake_ui_log_count();
     assert(fake_ui_close() == 1);
-    assert(fake_ui_log_count() > logs && /* the friends service may have logged meanwhile */ strstr(fake_ui_last_log(), "28 registration(s) removed"));
+    assert(fake_ui_log_count() > logs && /* the friends service may have logged meanwhile */ strstr(fake_ui_last_log(), "27 registration(s) removed"));
     assert(fake_ui_count(MKW_UI_ANY) == 0 && !mkwmp_ui_running() && !online_core_running() && online_core_threads() == 0);
     assert(!ui_toast(MKW_UI_TONE_INFO, NULL, "late", NULL) && !ui_page((MkwUiPage){.layout = 2, .id = "late"}));
     assert(fake_ui_close() == 0);   // the runtime forgot the callback: nothing is called twice
@@ -384,7 +392,7 @@ static void test_library(const char *path, const char *mod_dir) {
     assert(strstr(g_text, "row_action about.account \"Account in this profile\" \"Luz\"\n"));
     // Play or Quit: on_close leaves nothing; the mod enabled again: mkw_ui_init again
     assert(fake_ui_close() == 1 && fake_ui_count(MKW_UI_ANY) == 0);
-    assert(strstr(fake_ui_last_log(), "28 registration(s) removed"));
+    assert(strstr(fake_ui_last_log(), "27 registration(s) removed"));
     assert(init(fake_ui_api(), MKW_UI_VERSION, &message) == 0 && fake_ui_count(MKW_UI_ANY) == N_REGISTERED);
     assert(fake_ui_close() == 1 && fake_ui_count(MKW_UI_ANY) == 0);
     printf("library: mkw_ui_init without a plugin API registers %d, on_close removes them, twice\n", N_REGISTERED);

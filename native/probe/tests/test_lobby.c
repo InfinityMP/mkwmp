@@ -673,8 +673,9 @@ static void test_pages(void) {
     lobby_set_clock(NULL), races_set_clock(NULL);      // the pages run on the system's clock
     races_set_folder(g_folder, NULL);
 
-    // ---- nothing set up (PLAY goes to the other network): the lobby's entry says so, nothing to report to
+    // ---- PLAY goes to the other network (chosen: unset means MKWMP): the lobby's entry says so, nothing to report to
     fake_ui_reset(MKW_UI_HOST_GAME, NULL);
+    fake_ui_setting("play_on", "nextendo");
     assert(mkwmp_ui_start(fake_ui_api(), "1.7.0-test"));
     assert(fake_ui_has(MKW_UI_NAV_ITEM, "online/lobby") && fake_ui_has(MKW_UI_NAV_ITEM, "online/races") && fake_ui_has(MKW_UI_PAGE, "player") &&
            fake_ui_has(MKW_UI_PAGE, "race") && fake_ui_has(MKW_UI_PAGE, "report") && fake_ui_refusals() == 0);

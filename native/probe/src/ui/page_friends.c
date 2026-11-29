@@ -83,7 +83,7 @@ static const struct {
 // i18n:begin
     .locked_title = "Your Nextendo friends",
     .locked_text = "Sign in with Nextendo to see your friends, add new ones and know when they play (Mods > MKWMP > Options > "
-                   "Nextendo).",
+                   "Servers).",
     .my_code = "Your friend code",
     .copy_desc = "Puts your friend code on the clipboard.",
     .copied = "Friend code copied.",
@@ -126,7 +126,7 @@ static const struct {
     .test_title = "Luna is online",
     .test_text = "This is what a friend notification looks like.",
     .locked = "Friend notifications need a server (Mods > MKWMP > Options > Servers).",
-    .locked_nx = "Sign in with Nextendo to get friend notifications (Mods > MKWMP > Options > Nextendo).",
+    .locked_nx = "Sign in with Nextendo to get friend notifications (Mods > MKWMP > Options > Servers).",
     .is_online = "%s is online",
     .is_playing = "%s is playing",
     .wants = "%s wants to be your friend",

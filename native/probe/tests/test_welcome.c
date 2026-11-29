@@ -183,17 +183,26 @@ static void test_mkwmp_first_run(void) {
                    "without it.\" icon=globe page=welcome order=-10 tone=warn"));
     assert(fake_ui_count(MKW_UI_HOME_ITEM) >= 1);
 
-    // the network: nothing chosen is Nextendo Network (nobody has an MKWMP setup)
+    // the network: nothing chosen is MKWMP servers (the default provider); Nextendo is one press away, and back
     welcome(1);
     EXPECT_HAS("section \"Welcome to MKWMP\"\n");
     EXPECT_HAS("section \"1. Where do you play online?\"\n");
+    EXPECT_HAS("row_choice wl.network \"Play online on\" 1 [Nextendo Network|MKWMP servers]\n");
+    EXPECT_HAS("section \"2. Pick a server\"\n");
+    assert(fake_ui_has(MKW_UI_NAV_ITEM, "options/privacy"));
+    fake_ui_value_int("wl.network", 0);
+    welcome(0);
     EXPECT_HAS("row_choice wl.network \"Play online on\" 0 [Nextendo Network|MKWMP servers]\n");
+    WAIT(setting_is("play_on", "nextendo"));
+    welcome(0);
     EXPECT_HAS("section \"2. Your Nextendo account\"\n");
+    assert(!fake_ui_has(MKW_UI_NAV_ITEM, "options/privacy"));   // Privacy is there only while MKWMP is the provider
     fake_ui_value_int("wl.network", 1);
     welcome(0);
     EXPECT_HAS("row_choice wl.network \"Play online on\" 1 [Nextendo Network|MKWMP servers]\n");   // at once, before the settings say so
     WAIT(setting_is("play_on", "mkwmp"));
     welcome(0);
+    assert(fake_ui_has(MKW_UI_NAV_ITEM, "options/privacy"));
     EXPECT_HAS("section \"2. Pick a server\"\n");
     EXPECT_NOT("Nextendo account");
     EXPECT_NOT("section \"3. Your gamertag\"\n");   // after the server
@@ -350,7 +359,7 @@ static void test_nextendo_first_run(void) {
     nextendo_auth_set_data_dir(in_dir("nx-data"));
     nextendo_auth_set_browser(no_browser);
     nx_avatars_enable(0);
-    start(MKW_UI_HOST_LAUNCHER, NULL);
+    start(MKW_UI_HOST_LAUNCHER, "nextendo");
     begin();
     WAIT(view().loaded);
     assert(!step_done() && !(step_flags() & MKW_UI_WELCOME_REQUIRED));

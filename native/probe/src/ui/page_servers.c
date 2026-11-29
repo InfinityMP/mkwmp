@@ -4,7 +4,9 @@
 #include "page_servers.h"
 
 #include "../online/core.h"
+#include "../online/nextendo_auth.h"
 #include "../online/servers.h"
+#include "page_nextendo.h"
 #include "ui.h"
 
 #include <stdio.h>
@@ -12,7 +14,7 @@
 
 // English, one table per page (the menu language comes from strings.h).
 static const struct {
-    const char *title, *loading, *in_game, *connected, *offline, *disconnect, *closest, *closest_desc, *address, *address_hint,
+    const char *title, *provider_title, *provider, *provider_desc, *provider_mkwmp, *provider_nextendo, *loading, *in_game, *connected, *offline, *disconnect, *closest, *closest_desc, *address, *address_hint,
         *address_desc, *use_typed, *list_title, *none, *none_off, *all_hidden, *not_listed_in_game, *more, *more_count,
         *refresh, *refresh_desc, *hidden_row, *hidden_desc, *beholder, *beholder_hint, *beholder_desc, *beholder_bad, *use,
         *hide, *in_use, *no_answer, *measuring, *players, *players_queue, *ms;
@@ -22,6 +24,11 @@ static const struct {
 } kServersEn = {
 // i18n:begin
     .title = "Servers",
+    .provider_title = "Choose your provider",
+    .provider = "Provider",
+    .provider_desc = "Where the game goes online: community servers with a gamertag and a PIN, or Nextendo Network with your Nextendo account.",
+    .provider_mkwmp = "MKWMP",
+    .provider_nextendo = "Nextendo",
     .loading = "Looking for servers...",
     .in_game = "The server is chosen in the start screen. The game cannot change servers while it runs.",
     .connected = "Playing on: %s",
@@ -92,7 +99,9 @@ static struct {
     char typed[256];           // the address field
     char beholder[256];        // the announcer field
     int beholder_bad, beholder_synced;   // synced: the field holds the setting (read by the worker, so not at once)
-} P = {.limit = SERVERS_PAGE_SIZE};
+    int provider_pending;      // the choice just made, until the setting shows it; -1 none
+    int active;                // the MKWMP content was built since the page opened or the provider changed
+} P = {.limit = SERVERS_PAGE_SIZE, .provider_pending = -1};
 
 static ServersView V;          // the copy a build works on (one build at a time)
 
@@ -131,12 +140,10 @@ static void detail_of(const ServerRow *r, int closest, char *out, size_t cap) {
     }
 }
 // ---- Options > Servers
-static void build_servers(const MkwUiBuilder *b, void *user) {
-    (void)user;
-    if (!ui_builder_ok(b)) return;
+static void servers_content(const MkwUiBuilder *b, int fresh) {
     const int game = b->host == MKW_UI_HOST_GAME;
     char line[512];
-    if (b->opened) {
+    if (fresh) {
         P.limit = SERVERS_PAGE_SIZE, P.notice = NOTICE_NONE;
         P.typed[0] = 0;
         servers_check("");
@@ -149,8 +156,6 @@ static void build_servers(const MkwUiBuilder *b, void *user) {
     servers_view(&V, P.limit);
     if (!P.beholder_synced && V.loaded) snprintf(P.beholder, sizeof P.beholder, "%s", V.beholder), P.beholder_synced = 1;
 
-    b->section(b, kServers.title);
-    if (game) b->text(b, MKW_UI_TONE_DIM, kServers.in_game);
     if (V.selected[0]) snprintf(line, sizeof line, kServers.connected, V.selected);
     else snprintf(line, sizeof line, "%s", kServers.offline);
     b->text(b, MKW_UI_TONE_NORMAL, line);
@@ -225,6 +230,44 @@ static void build_servers(const MkwUiBuilder *b, void *user) {
     if (P.beholder_bad || (V.beholder[0] && !V.beholder_ok)) b->text(b, MKW_UI_TONE_WARN, kServers.beholder_bad);
     else b->text(b, MKW_UI_TONE_DIM, kServers.beholder_desc);
     if (game) b->disabled(b, 0);
+}
+
+static void (*g_on_provider)(void);
+void mkwmp_servers_set_provider_hook(void (*hook)(void)) { g_on_provider = hook; }
+
+// The page: the provider first (the setting play_on; MKWMP when unset), then what belongs to it.
+static void build_servers(const MkwUiBuilder *b, void *user) {
+    (void)user;
+    if (!ui_builder_ok(b)) return;
+    const int game = b->host == MKW_UI_HOST_GAME;
+    int network = nextendo_provider();
+    if (P.provider_pending >= 0) {   // the account's thread writes the choice a moment later
+        if (P.provider_pending == network) P.provider_pending = -1;
+        else network = P.provider_pending;
+    }
+    b->section(b, kServers.provider_title);
+    const char *const names[] = {kServers.provider_mkwmp, kServers.provider_nextendo};
+    int index = network == NX_PLAY_NEXTENDO ? 1 : 0;
+    if (game) b->disabled(b, 1);
+    if (b->row_choice(b, "srv.provider", kServers.provider, kServers.provider_desc, names, 2, &index)) {
+        int pick = index == 1 ? NX_PLAY_NEXTENDO : NX_PLAY_MKWMP;
+        if (!nextendo_set_play_on(pick)) online_core_setting_set("play_on", pick == NX_PLAY_MKWMP ? "mkwmp" : "nextendo");
+        P.provider_pending = pick, network = pick;
+    }
+    if (game) {
+        b->disabled(b, 0);
+        b->text(b, MKW_UI_TONE_DIM, kServers.in_game);
+    }
+    if (g_on_provider) g_on_provider();   // Privacy is there while MKWMP is the provider
+
+    if (network == NX_PLAY_MKWMP) {
+        b->section(b, kServers.title);
+        servers_content(b, b->opened || !P.active);
+        P.active = 1;
+    } else {
+        P.active = 0;
+        mkwmp_nextendo_content(b);
+    }
 }
 
 // ---- Hidden servers

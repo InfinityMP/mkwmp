@@ -14,6 +14,7 @@
 #include "../online/nextendo_auth.h"
 #include "../plat.h"
 #include "page_profile.h"
+#include "page_servers.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -333,6 +334,8 @@ void page_privacy_build(const MkwUiBuilder *b, void *user) {
     page_privacy_consent_rows(b, &s, "pv", 0, 0);
 }
 
+static int g_nav_order = 30, g_nav_on;   // the sidebar entry: where it goes, and whether it is registered
+
 int mkwmp_page_privacy_register(int order) {
     plat_lock(&P.lock);
     P.state = POLICY_NONE, P.base[0] = 0, P.version[0] = 0, P.len = 0, P.doc_set = 0;   // the runtime dropped its copy
@@ -340,6 +343,21 @@ int mkwmp_page_privacy_register(int order) {
     C.withdraw = 0, C.began = 0;
     int ok = ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "privacy", .title = T(S_SECTION),
                                  .build = page_privacy_build});
-    return ui_nav((MkwUiNavItem){.page = "options", .id = "privacy", .label = T(S_NAV), .icon = ui_icon("shield"),
-                                 .order = order, .build = page_privacy_build}) && ok;
+    g_nav_order = order, g_nav_on = 0;
+    mkwmp_servers_set_provider_hook(mkwmp_privacy_nav_sync);
+    mkwmp_privacy_nav_sync();   // the entry is there while MKWMP servers are the provider
+    return ok;
+}
+
+void mkwmp_privacy_nav_sync(void) {
+    int want = nextendo_provider() == NX_PLAY_MKWMP;
+    if (want == g_nav_on) return;
+    if (want) {
+        if (!ui_nav((MkwUiNavItem){.page = "options", .id = "privacy", .label = T(S_NAV), .icon = ui_icon("shield"),
+                                   .order = g_nav_order, .build = page_privacy_build}))
+            return;
+    } else {
+        ui_remove(MKW_UI_NAV_ITEM, "options/privacy");
+    }
+    g_nav_on = want;
 }

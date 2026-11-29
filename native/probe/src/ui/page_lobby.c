@@ -166,7 +166,7 @@ static void network_now(int *nextendo, char *server, size_t cap) {
     OnlineSnapshot s;
     nextendo_view(&nx);
     online_core_snapshot(&s);
-    *nextendo = nx.loaded ? nx.play_on == NX_PLAY_NEXTENDO : !s.server[0];
+    *nextendo = nx.loaded ? nx.play_on == NX_PLAY_NEXTENDO : 0;
     account_server_host(*nextendo ? NX_ORIGIN : s.server, server, cap);
 }
 

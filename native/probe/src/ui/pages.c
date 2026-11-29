@@ -66,10 +66,8 @@ static void build_about(const MkwUiBuilder *b, void *user) {
 static const Coming kOptions[] = {
     {"profile", "Profile", "user", "Your MKWMP name and PIN: sign up, use a PIN you already have, or delete the profile."},
     {"servers", "Servers", "globe", "The servers with their latency, an address you type, and the servers you hid."},
-    {"privacy", "Privacy", "shield", "The privacy policy of the server you play on, and your consent to it."},
     {"voice", "Voice & Camera", "mic", "Microphone, output, volumes, the camera, and the players you muted."},
     {"notifications", "Notifications", "bell", "Which toasts about friends are shown: online, playing, requests."},
-    {"nextendo", "Nextendo", "star", "Your Nextendo Network account: sign in, sign out, your friend code."},
 };
 static const Coming kOnlineStatus = {"status", "Status", "signal",
                                      "The server you are on, your seat or your place in line, and the room."};
@@ -88,11 +86,11 @@ int mkwmp_ui_pages_register(void) {
                               .icon = ui_icon(kOptions[i].icon), .order = order += 10, .build = build_coming,
                               .user = user_of(&kOptions[i])});
     ui_nav((MkwUiNavItem){.page = "options", .id = "about", .label = TR("About"), .icon = ui_icon("info"),
-                          .order = order += 10, .build = build_about});
+                          .order = 70, .build = build_about});
     page_profile_register(10);         // M1: replaces the "profile" placeholder above (same id)
     mkwmp_page_servers_register(20);   // M2: replaces the "servers" placeholder above (same id), adds "hidden-servers"
-    mkwmp_page_nextendo_register(60);  // M8: replaces the "nextendo" placeholder above (same id), adds "blocked"
-    mkwmp_page_privacy_register(30);   // M3: replaces the "privacy" placeholder above (same id), adds the page "privacy"
+    mkwmp_page_nextendo_register(60);  // M8: adds "blocked" (the Nextendo content is on the "servers" entry, as a provider)
+    mkwmp_page_privacy_register(30);   // M3: adds the page "privacy" and the entry options/privacy while MKWMP is the provider
     mkwmp_page_about_register(80);     // M11: adds options/updates after About (the update check, the mod's updater)
 
     // the in-game overlay's tab

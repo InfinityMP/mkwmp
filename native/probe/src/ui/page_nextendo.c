@@ -33,8 +33,7 @@ static char g_said[160];         // what a row of this page answered ("Copied.")
 
 static void say(const char *text) { snprintf(g_said, sizeof g_said, "%s", text); }
 
-static void build_nextendo(const MkwUiBuilder *b, void *user) {
-    (void)user;
+void mkwmp_nextendo_content(const MkwUiBuilder *b) {
     if (!ui_builder_ok(b)) return;
     NxView v;
     nextendo_view(&v);
@@ -85,7 +84,6 @@ static void build_nextendo(const MkwUiBuilder *b, void *user) {
         if (v.checking) b->busy(b, TR("Asking Nextendo Network..."));
         else if (v.standing == NX_STANDING_ALLOWED) b->text(b, MKW_UI_TONE_OK, TR("This account can go online."));
         else if (v.standing != NX_STANDING_NONE) b->text(b, tone, v.standing_text);
-        if (!v.mode) b->text(b, MKW_UI_TONE_DIM, TR("Online play goes to MKWMP servers now. Choose Nextendo Network below to play there."));
         if (v.mode) {
             nx_friends_want_lobbies();   // the count is on screen: kept current while it is
             int players = nx_friends_lobby_players();
@@ -108,13 +106,8 @@ static void build_nextendo(const MkwUiBuilder *b, void *user) {
             ui_open("blocked");
     }
 
-    // where PLAY goes online: the choice is its own, with or without an account
-    const char *const kNetworks[] = {TR("Nextendo Network"), TR("MKWMP servers")};
-    int network = v.play_on;
+    // where PLAY goes online is chosen at the top of Options > Servers (the provider), which shows this
     if (v.in_game) b->disabled(b, 1);
-    if (b->row_choice(b, "nx.playon", TR("Play online on"), TR("Where the game goes online. Without an account on Nextendo Network it stays offline there."),
-                      kNetworks, 2, &network))
-        nextendo_set_play_on(network);
     if (v.linked) {
         b->text(b, MKW_UI_TONE_DIM, TR("Signing out forgets the account on this device. You can sign in again any time."));
         if (b->button(b, "nx.signout", g_confirm_out ? TR("Press again to sign out") : TR("Sign out"), MKW_UI_BUTTON_DANGER)) {
@@ -166,8 +159,7 @@ static void notice(int tone, const char *id, const char *title, const char *text
 }
 
 void mkwmp_page_nextendo_register(int order) {
-    ui_nav((MkwUiNavItem){.page = "options", .id = "nextendo", .label = TR("Nextendo"), .icon = ui_icon("star"), .order = order,
-                          .build = build_nextendo});
+    (void)order;   // no entry of its own: the page "servers" shows the content (mkwmp_nextendo_content)
     ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "blocked", .title = TR("Blocked Players"), .build = build_blocked});
     nextendo_on_notice(notice);
     nextendo_service_start();

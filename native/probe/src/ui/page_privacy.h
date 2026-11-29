@@ -13,6 +13,10 @@
 // before. 1 done.
 int mkwmp_page_privacy_register(int order);
 
+// Adds or removes the sidebar entry options/privacy to follow the provider (play_on): shown only while MKWMP servers
+// are the provider. Cheap when nothing changed; called by the builds that may change it and at registration.
+void mkwmp_privacy_nav_sync(void);
+
 // The build callback of both.
 void page_privacy_build(const MkwUiBuilder *b, void *user);
 

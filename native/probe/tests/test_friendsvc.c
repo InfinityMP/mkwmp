@@ -237,8 +237,9 @@ static void test_service(void) {
     const char *const extra[] = {"Ana", "Bia", "Dan", "Eva"};
     for (int i = 0; i < 4; i++) assert(seatapi_register_with(g_server, extra[i], "111111", pin).status == 201);
 
-    // ---- nothing set up: PLAY goes to Nextendo Network by default, nobody is signed in, no MKWMP server is asked
+    // ---- PLAY goes to Nextendo Network (chosen: MKWMP is the default), nobody is signed in, no MKWMP server is asked
     fake_ui_reset(MKW_UI_HOST_LAUNCHER, NULL);
+    fake_ui_setting("play_on", "nextendo");
     friendsvc_set_pace(20, 100);   // a "second" is 100 ms here
     start(MKW_UI_HOST_LAUNCHER);
     WAIT(view()->state == FRIENDSVC_OTHER_NETWORK);
@@ -247,7 +248,7 @@ static void test_service(void) {
     assert(friendsvc_threads() == 1 && !friendsvc_act(FRIENDS_ADD, "!") && view()->note == FRIENDS_E_NAME_INVALID);
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/notifications", 1, g_text, sizeof g_text) >= 1);
     WAIT((fake_ui_build(MKW_UI_NAV_ITEM, "options/notifications", 0, g_text, sizeof g_text), strstr(g_text, "row_toggle")));
-    EXPECT_HAS("text dim \"Sign in with Nextendo to get friend notifications (Mods > MKWMP > Options > Nextendo).\"\n");
+    EXPECT_HAS("text dim \"Sign in with Nextendo to get friend notifications (Mods > MKWMP > Options > Servers).\"\n");
     assert(fake_ui_close() == 1 && friendsvc_threads() == 0 && view()->state == FRIENDSVC_OFF);
 
     // ---- MKWMP servers, step by step: no server, no gamertag, no consent
