@@ -1,6 +1,7 @@
 // The seat server's API called directly (seatapi.h; docs/contracts/SEAT_API.md).
 #include "seatapi.h"
 
+#include "plat.h"   // the clocks only (inline)
 #include "plat_http.h"
 
 #include <ctype.h>
@@ -89,6 +90,15 @@ int seatapi_json_int(const char *body, const char *key, long long *out) {
     return 1;
 }
 
+int seatapi_json_bool(const char *body, const char *key, int *out) {
+    const char *p = value_of(body, key);
+    if (!p) return 0;
+    if (!strncmp(p, "true", 4)) *out = 1;
+    else if (!strncmp(p, "false", 5)) *out = 0;
+    else return 0;
+    return 1;
+}
+
 int seatapi_json_span(const char *body, const char *key, const char **begin, const char **end) {
     const char *p = value_of(body, key);
     if (!p || (*p != '[' && *p != '{')) return 0;
@@ -138,20 +148,46 @@ static SeatApiResult call(const char *method, const char *base, const char *path
     return call_t(method, base, path, bearer, json, out, cap, g_timeout_ms);
 }
 
-SeatApiResult seatapi_register(const char *base, const char *name, char pin[SEATAPI_PIN_LEN + 1]) {
-    char json[64], out[1024];
-    pin[0] = 0;
-    if (!seatapi_name_ok(name)) {
+SeatApiResult seatapi_register_with(const char *base, const char *name, const char *pin, char got[SEATAPI_PIN_LEN + 1]) {
+    char json[96], out[1024];
+    got[0] = 0;
+    if (!seatapi_name_ok(name) || (pin && !seatapi_pin_ok(pin))) {
         SeatApiResult r = {400, 0, "NAME_INVALID", "3-16 letters, digits, - or _"};
+        if (pin) snprintf(r.message, sizeof r.message, "3-16 letters, digits, - or _, and a 6-digit PIN");
         return r;
     }
-    snprintf(json, sizeof json, "{\"name\":\"%s\"}", name);
+    if (pin) snprintf(json, sizeof json, "{\"name\":\"%s\",\"pin\":\"%s\"}", name, pin);
+    else snprintf(json, sizeof json, "{\"name\":\"%s\"}", name);
     SeatApiResult r = call("POST", base, "/seat/v1/profiles", NULL, json, out, sizeof out);
-    if (r.status == 201 && !(seatapi_json_str(out, "pin", pin, SEATAPI_PIN_LEN + 1) && seatapi_pin_ok(pin))) {
+    if (r.status == 201 && !(seatapi_json_str(out, "pin", got, SEATAPI_PIN_LEN + 1) && seatapi_pin_ok(got))) {
+        got[0] = 0;
         r.status = 0;
         snprintf(r.code, sizeof r.code, "BAD_ANSWER");
         snprintf(r.message, sizeof r.message, "the server's answer has no PIN");
     }
+    return r;
+}
+
+SeatApiResult seatapi_register(const char *base, const char *name, char pin[SEATAPI_PIN_LEN + 1]) {
+    return seatapi_register_with(base, name, NULL, pin);
+}
+
+SeatApiResult seatapi_profile_get(const char *base, const char *name, SeatApiProfile *p) {
+    char path[96], out[512];
+    memset(p, 0, sizeof *p);
+    if (!seatapi_name_ok(name)) {
+        SeatApiResult r = {400, 0, "NAME_INVALID", "3-16 letters, digits, - or _"};
+        return r;
+    }
+    snprintf(path, sizeof path, "/seat/v1/profiles/%s", name);
+    SeatApiResult r = call("GET", base, path, NULL, NULL, out, sizeof out);
+    if (r.status != 200) return r;
+    if (!seatapi_json_bool(out, "registered", &p->registered)) {
+        r.status = 0;
+        snprintf(r.code, sizeof r.code, "BAD_ANSWER");
+        snprintf(r.message, sizeof r.message, "the server's answer does not say whether the name is registered");
+    }
+    seatapi_json_bool(out, "reserved", &p->reserved);
     return r;
 }
 
@@ -162,7 +198,16 @@ SeatApiResult seatapi_restore(const char *base, const char *name, const char *pi
         return r;
     }
     snprintf(json, sizeof json, "{\"name\":\"%s\",\"pin\":\"%s\"}", name, pin);
-    return call("POST", base, "/seat/v1/profiles", NULL, json, out, sizeof out);
+    return call("POST", base, "/seat/v1/profiles", NULL, json, out, sizeof out);   // (seatd.c: the answer's PIN is not read)
+}
+
+// A policy version as the server makes it (hex), short enough for the struct: it goes back into a JSON body.
+static int version_ok(const char *v) {
+    size_t n = v ? strlen(v) : 0;
+    if (!n || n > SEATAPI_PRIVACY_VERSION_MAX) return 0;
+    for (size_t i = 0; i < n; i++)
+        if (!isxdigit((unsigned char)v[i])) return 0;
+    return 1;
 }
 
 SeatApiResult seatapi_status(const char *base, SeatApiStatus *s) {
@@ -185,6 +230,16 @@ SeatApiResult seatapi_status(const char *base, SeatApiStatus *s) {
     if (seatapi_json_int(out, "seated", &v)) s->seated = (int)v;
     if (seatapi_json_int(out, "queued", &v)) s->queued = (int)v;
     s->report_kinds = seatapi_report_kinds(out);
+    seatapi_json_str(out, "name", s->name, sizeof s->name);
+    const char *b, *e;
+    char privacy[200];
+    if (seatapi_json_span(out, "privacy", &b, &e) && *b == '{' && (size_t)(e - b) < sizeof privacy) {
+        memcpy(privacy, b, (size_t)(e - b));
+        privacy[e - b] = 0;
+        seatapi_json_str(privacy, "version", s->privacy_version, sizeof s->privacy_version);
+        seatapi_json_bool(privacy, "enforced", &s->privacy_enforced);
+        if (!version_ok(s->privacy_version)) s->privacy_version[0] = 0;
+    }
     char *ca = malloc(16384 + 1);
     if (ca && seatapi_json_str(out, "lobbyCa", ca, 16384 + 1) && strstr(ca, "-----BEGIN CERTIFICATE-----")) s->lobby_ca = ca;
     else free(ca);
@@ -253,16 +308,72 @@ SeatApiResult seatapi_leave(const char *base, const char *session_id, const char
     return call("DELETE", base, path, session_key, NULL, out, sizeof out);
 }
 
-SeatApiResult seatapi_presence(const char *base, const char *name, const char *pin, char *token, size_t cap) {
+SeatApiResult seatapi_sign_in(const char *base, const char *name, const char *pin, SeatApiPresence *p) {
     char json[96], out[1024];
-    if (cap) token[0] = 0;
+    memset(p, 0, sizeof *p);
     if (!seatapi_name_ok(name) || !seatapi_pin_ok(pin)) {
         SeatApiResult r = {400, 0, "NAME_INVALID", "the name or the PIN is not valid"};
         return r;
     }
     snprintf(json, sizeof json, "{\"name\":\"%s\",\"pin\":\"%s\"}", name, pin);
     SeatApiResult r = call("POST", base, "/seat/v1/presence", NULL, json, out, sizeof out);
-    if (r.status == 200 || r.status == 201) seatapi_json_str(out, "token", token, cap);
+    if (r.status != 200 && r.status != 201) return r;
+    seatapi_json_str(out, "token", p->token, sizeof p->token);
+    if (!seatapi_json_str(out, "name", p->name, sizeof p->name) || !seatapi_name_ok(p->name)) p->name[0] = 0;
+    p->privacy_known = seatapi_json_bool(out, "privacyAccepted", &p->privacy_accepted);
+    seatapi_json_bool(out, "privacyEnforced", &p->privacy_enforced);
+    seatapi_json_str(out, "privacyVersion", p->privacy_version, sizeof p->privacy_version);
+    if (!version_ok(p->privacy_version)) p->privacy_version[0] = 0;
+    return r;
+}
+
+SeatApiResult seatapi_presence(const char *base, const char *name, const char *pin, char *token, size_t cap) {
+    SeatApiPresence p;
+    if (cap) token[0] = 0;
+    SeatApiResult r = seatapi_sign_in(base, name, pin, &p);
+    if (cap) snprintf(token, cap, "%s", p.token);
+    return r;
+}
+
+// ---- the privacy policy, the consent, the latency
+SeatApiResult seatapi_privacy_get(const char *base, char *text, size_t cap, SeatApiPrivacy *out) {
+    memset(out, 0, sizeof *out);
+    if (cap) text[0] = 0;
+    SeatApiResult r = call("GET", base, "/privacy", NULL, NULL, text, cap);
+    if (r.status != 200) {
+        if (cap) text[0] = 0;   // an error's body is not a policy
+        return r;
+    }
+    out->truncated = cap && strlen(text) + 1 >= cap;
+    SeatApiStatus s;
+    SeatApiResult q = seatapi_status(base, &s);
+    if (q.status != 200) return q;
+    free(s.lobby_ca);
+    snprintf(out->version, sizeof out->version, "%s", s.privacy_version);
+    out->enforced = s.privacy_enforced;
+    return r;
+}
+
+SeatApiResult seatapi_privacy_put(const char *base, const char *token, int accepted, const char *version) {
+    char json[SEATAPI_PRIVACY_VERSION_MAX + 48], out[512];
+    if (accepted && !version_ok(version)) {
+        SeatApiResult r = {400, 0, "REQUEST_INVALID", "version is required to accept"};
+        return r;
+    }
+    if (accepted) snprintf(json, sizeof json, "{\"accepted\":true,\"version\":\"%s\"}", version);
+    else snprintf(json, sizeof json, "{\"accepted\":false}");
+    return call("PUT", base, "/seat/v1/privacy", token, json, out, sizeof out);
+}
+
+SeatApiResult seatapi_ping(const char *base, int timeout_ms, int *ms) {
+    char out[256];
+    int64_t t0[2], t1[2];
+    if (ms) *ms = 0;
+    plat_monotonic(t0);
+    SeatApiResult r = call_t("GET", base, "/ping", NULL, NULL, out, sizeof out, timeout_ms > 0 ? timeout_ms : g_timeout_ms);
+    plat_monotonic(t1);
+    int64_t us = (t1[0] - t0[0]) * 1000000 + (t1[1] - t0[1]) / 1000;
+    if (ms && r.status) *ms = us < 0 ? 0 : us > 600000000 ? 600000 : (int)((us + 500) / 1000);
     return r;
 }
 

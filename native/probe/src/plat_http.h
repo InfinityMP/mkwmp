@@ -21,4 +21,20 @@ PlatHttpResult plat_http(const char *method, const char *url, const char *bearer
 // Why the last request on this thread got no answer (status 0), for the log: "libcurl not found", the OS error...
 const char *plat_http_error(void);
 
+// The same for a request plat_http cannot say (the mod's own sign-in on a third party's network): a body of any
+// content type (a form), a bearer of any length up to 4 KiB, an Accept header, and an answer that may be bytes
+// (out is still NUL-terminated; length says how many came). no_redirect: a 3xx is the answer and is never followed,
+// so a token is never carried to another address.
+typedef struct {
+    const char *method, *url;
+    const char *bearer;         // NULL: none
+    const char *body;           // NULL: none
+    size_t body_len;
+    const char *content_type;   // of body; NULL: application/json
+    const char *accept;         // NULL: none
+    int timeout_ms;
+    int no_redirect;
+} PlatHttpRequest;
+PlatHttpResult plat_http_ex(const PlatHttpRequest *q, char *out, size_t cap);
+
 #endif

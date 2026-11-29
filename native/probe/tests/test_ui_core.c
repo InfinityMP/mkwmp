@@ -49,12 +49,14 @@ static const char kRegistered[] =
     "nav options/notifications \"Notifications\" icon=bell order=50\n"
     "nav options/nextendo \"Nextendo\" icon=star order=60\n"
     "nav options/about \"About\" icon=info order=70\n"
+    "page hidden-servers content \"Hidden servers\"\n"
+    "page blocked content \"Blocked Players\"\n"
     "page online sidebar \"Online\"\n"
     "nav online/status \"Status\" icon=signal order=10\n"
     "page friends content \"Friends\"\n"
     "tab online \"Online\" icon=globe page=online order=0\n"
     "home friends dock \"Friends\" icon=friends page=friends order=0\n";
-enum { N_REGISTERED = 13 };
+enum { N_REGISTERED = 15 };
 
 #define COMING "text dim \"Not here yet: it comes with a later version of the mod. Until then the MKWMP launcher sets this up.\"\n"
 
@@ -225,15 +227,19 @@ static void test_ui(uint32_t host) {
 
     // the placeholders, each built
     assert(fake_ui_build(MKW_UI_PAGE, "options", 1, g_text, sizeof g_text) == -1);   // the sidebar page has no build
-    expect_coming("options/profile", "Profile",
-                  "Your MKWMP name and PIN: sign up, use a PIN you already have, or delete the profile.");
-    expect_coming("options/servers", "Servers",
-                  "The servers with their latency, an address you type, and the servers you hid.");
+    // options/profile is M1's (tests/test_account.c builds it, against a fake seat server): here only that it builds
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/profile", 1, g_text, sizeof g_text) >= 2 &&
+           !strncmp(g_text, "section \"Profile\"\n", 18));
+    // options/servers is M2's (tests/test_servers.c builds it, against a fake beholder: never the real one here)
     expect_coming("options/privacy", "Privacy", "The privacy policy of the server you play on, and your consent to it.");
     expect_coming("options/voice", "Voice & Camera", "Microphone, output, volumes, the camera, and the players you muted.");
     expect_coming("options/notifications", "Notifications",
                   "Which toasts about friends are shown: online, playing, requests.");
-    expect_coming("options/nextendo", "Nextendo", "Your Nextendo Network account: sign in, sign out, your friend code.");
+    // options/nextendo is M8's (tests/test_nx_account.c builds it, against a fake provider): here only that it builds, and
+    // that with nobody signed in it contacts nothing
+    for (int i = 0; i < 500 && (fake_ui_build(MKW_UI_NAV_ITEM, "options/nextendo", 1, g_text, sizeof g_text), strstr(g_text, "busy")); i++)
+        plat_sleep_ms(10);   // its service reads the settings first
+    assert(!strncmp(g_text, "section \"Nextendo Network\"\n", 27) && strstr(g_text, "button nx.signin \"Sign in with Nextendo\" primary\n"));
     expect_coming("online/status", "Status", "The server you are on, your seat or your place in line, and the room.");
     expect_coming("friends", "Friends", "Your friends, who is online or playing, and the requests you got and sent.");
     // the dock item opens the page (the runtime does the opening: the fake says which)
@@ -289,7 +295,7 @@ static void test_ui(uint32_t host) {
     // on_close: the worker is gone and so is every registration, taken away by the mod itself before it returns
     int logs = fake_ui_log_count();
     assert(fake_ui_close() == 1);
-    assert(fake_ui_log_count() == logs + 1 && strstr(fake_ui_last_log(), "13 registration(s) removed"));
+    assert(fake_ui_log_count() == logs + 1 && strstr(fake_ui_last_log(), "15 registration(s) removed"));
     assert(fake_ui_count(MKW_UI_ANY) == 0 && !mkwmp_ui_running() && !online_core_running() && online_core_threads() == 0);
     assert(!ui_toast(MKW_UI_TONE_INFO, NULL, "late", NULL) && !ui_page((MkwUiPage){.layout = 2, .id = "late"}));
     assert(fake_ui_close() == 0);   // the runtime forgot the callback: nothing is called twice
@@ -333,8 +339,8 @@ static void test_library(const char *path, const char *mod_dir) {
     assert(init(fake_ui_api(), MKW_UI_VERSION, &message) == 0 && !message);
     assert(fake_ui_dump(g_text, sizeof g_text) == N_REGISTERED && fake_ui_refusals() == 0);
     EXPECT_TEXT(g_text, kRegistered);
-    expect_coming("options/profile", "Profile",
-                  "Your MKWMP name and PIN: sign up, use a PIN you already have, or delete the profile.");
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/profile", 1, g_text, sizeof g_text) >= 2 &&
+           !strncmp(g_text, "section \"Profile\"\n", 18));
     // its own worker reads the fake's settings and tells the runtime
     fake_ui_setting("pin_name", "Luz");
     fake_ui_setting("pin", "333333");
@@ -351,7 +357,7 @@ static void test_library(const char *path, const char *mod_dir) {
     assert(strstr(g_text, "row_action about.account \"Account in this profile\" \"Luz\"\n"));
     // Play or Quit: on_close leaves nothing; the mod enabled again: mkw_ui_init again
     assert(fake_ui_close() == 1 && fake_ui_count(MKW_UI_ANY) == 0);
-    assert(strstr(fake_ui_last_log(), "13 registration(s) removed"));
+    assert(strstr(fake_ui_last_log(), "15 registration(s) removed"));
     assert(init(fake_ui_api(), MKW_UI_VERSION, &message) == 0 && fake_ui_count(MKW_UI_ANY) == N_REGISTERED);
     assert(fake_ui_close() == 1 && fake_ui_count(MKW_UI_ANY) == 0);
     printf("library: mkw_ui_init without a plugin API registers %d, on_close removes them, twice\n", N_REGISTERED);

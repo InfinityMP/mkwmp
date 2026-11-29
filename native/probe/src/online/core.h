@@ -30,6 +30,23 @@ typedef struct OnlineHost {
     void (*invalidate)(void *ctx);                    // the state changed: build the shown page again; may be NULL
 } OnlineHost;
 
+// The account's own part of the state (online/account.h writes it: the action that runs, how the last one ended, what
+// the server said of the consent). Zero at every start of the core.
+typedef struct OnlineAccount {
+    int busy;             // ACCOUNT_OP_* queued or running on the worker; 0: none
+    int op, result;       // the last action that ended: its ACCOUNT_OP_* and its AccountResult (0 before any)
+    int retry_after;      // seconds the server asked to wait (429), else 0
+    uint32_t seq;         // counts the actions that ended
+    char about[20];       // the name that action was about
+    char detail[200];     // the server's own message, for a result the mod has no text of its own for
+    int pin_shown;        // the PIN can be read with account_pin (the player asked for it, or it is new)
+    int pin_new;          // registered in this run: the PIN is shown until the player says they wrote it down
+    int checked;          // the server took the name and its PIN since the start
+    // what the last sign-in said of the consent (privacy_known 0: not asked yet, or a server that keeps none)
+    int privacy_known, privacy_accepted, privacy_enforced;
+    char privacy_version[72];
+} OnlineAccount;
+
 // The state a page shows, copied whole. Never a secret: the PIN stays in the settings.
 typedef struct OnlineSnapshot {
     uint32_t rev;         // counts the changes since the process started (kept over a stop and a start)
@@ -42,6 +59,7 @@ typedef struct OnlineSnapshot {
     char server[256];     // "" when none
     char name[64];        // pin_name; "" when none
     uint32_t reloads;     // how often the settings were read since the start
+    OnlineAccount acct;   // online/account.c
 } OnlineSnapshot;
 
 // 1 when the core runs after the call (also when it ran already: host is then ignored), 0 without a worker thread.
@@ -50,6 +68,12 @@ int online_core_start(const OnlineHost *host);
 // Stops the worker and waits for it; what was queued and has not started is dropped. Nothing when it is not running.
 void online_core_stop(void);
 int online_core_running(void);
+// A service with a thread of its own beside the worker (one that waits on a server for long: a sign-in in the
+// browser, a poll): fn() is called by every online_core_stop of a running core, before the worker is stopped, on the
+// stopping thread; it must return with the service's threads gone (they may still use the core until then). Kept for
+// the process's life (a core started again calls it again at its next stop); the same fn twice is one. 1 kept, 0
+// when 8 are there already.
+int online_core_on_stop(void (*fn)(void));
 // The worker threads alive now: 0 after online_core_stop returned.
 int online_core_threads(void);
 

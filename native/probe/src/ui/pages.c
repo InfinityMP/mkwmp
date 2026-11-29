@@ -12,6 +12,9 @@
 #include "ui.h"
 
 #include "../online/core.h"
+#include "page_profile.h"
+#include "page_nextendo.h"
+#include "page_servers.h"
 
 #include <stdio.h>
 
@@ -75,6 +78,9 @@ int mkwmp_ui_pages_register(void) {
                               .user = user_of(&kOptions[i])});
     ui_nav((MkwUiNavItem){.page = "options", .id = "about", .label = "About", .icon = ui_icon("info"),
                           .order = order += 10, .build = build_about});
+    page_profile_register(10);         // M1: replaces the "profile" placeholder above (same id)
+    mkwmp_page_servers_register(20);   // M2: replaces the "servers" placeholder above (same id), adds "hidden-servers"
+    mkwmp_page_nextendo_register(60);  // M8: replaces the "nextendo" placeholder above (same id), adds "blocked"
 
     // the in-game overlay's tab
     ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_SIDEBAR_CONTENT, .id = "online", .title = "Online"});

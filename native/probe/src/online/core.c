@@ -149,6 +149,7 @@ static void running_set(const OnlineHost *host) {   // host NULL: stopped
         g_state.account_read = g_state.consent = g_state.has_pin = 0;
         g_state.server[0] = g_state.name[0] = 0;
         g_state.reloads = 0;
+        memset(&g_state.acct, 0, sizeof g_state.acct);
     }
     plat_unlock(&g_lock);
 }
@@ -175,9 +176,31 @@ int online_core_start(const OnlineHost *host) {
     return on;
 }
 
+// ---- services with their own threads: told to stop first (their own lock: fn may be registered from any thread)
+enum { MAX_STOP_HOOKS = 8 };
+static PlatLock g_hooks_lock = PLAT_LOCK_INIT;
+static void (*g_stop_hooks[MAX_STOP_HOOKS])(void);
+static int g_nhooks;
+
+int online_core_on_stop(void (*fn)(void)) {
+    int kept = 0;
+    plat_lock(&g_hooks_lock);
+    for (int i = 0; i < g_nhooks && !kept; i++) kept = g_stop_hooks[i] == fn;
+    if (!kept && fn && g_nhooks < MAX_STOP_HOOKS) g_stop_hooks[g_nhooks++] = fn, kept = 1;
+    plat_unlock(&g_hooks_lock);
+    return kept;
+}
+
 void online_core_stop(void) {
     plat_lock(&g_life);
     if (online_core_running()) {
+        for (int i = 0;; i++) {   // the core still runs: a service's thread may be in a call of it
+            plat_lock_shared(&g_hooks_lock);
+            void (*fn)(void) = i < g_nhooks ? g_stop_hooks[i] : NULL;
+            plat_unlock_shared(&g_hooks_lock);
+            if (!fn) break;
+            fn();
+        }
         // no new jobs and no host calls from here on; the job that runs now ends on its own (not from a job: the
         // worker cannot wait for itself)
         plat_lock(&g_lock);

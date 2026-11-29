@@ -136,3 +136,71 @@ PlatHttpResult plat_http(const char *method, const char *url, const char *bearer
     C.easy_cleanup(h);
     return r;
 }
+
+// ---- plat_http_ex: as above, with the request's own headers
+PlatHttpResult plat_http_ex(const PlatHttpRequest *rq, char *out, size_t cap) {
+    enum { OPT_FOLLOWLOCATION = 52 };
+    PlatHttpResult r = {0};
+    if (cap) out[0] = 0;
+    g_error[0] = 0;
+    pthread_once(&once, load);
+    if (!C.loaded) {
+        snprintf(g_error, sizeof g_error, "libcurl not found");
+        return r;
+    }
+    void *h = rq ? C.easy_init() : NULL;
+    char *line = malloc(4400);
+    if (!h || !line) {
+        snprintf(g_error, sizeof g_error, "curl_easy_init failed");
+        if (h) C.easy_cleanup(h);
+        free(line);
+        return r;
+    }
+    Sink sink = {out, cap, 0, 0};
+    void *headers = NULL;
+    if (rq->body) {
+        snprintf(line, 4400, "Content-Type: %s", rq->content_type ? rq->content_type : "application/json");
+        headers = C.slist_append(headers, line);
+    }
+    if (rq->accept) {
+        snprintf(line, 4400, "Accept: %s", rq->accept);
+        headers = C.slist_append(headers, line);
+    }
+    int fits = 1;
+    if (rq->bearer && *rq->bearer) {
+        fits = snprintf(line, 4400, "Authorization: Bearer %s", rq->bearer) < 4400;
+        if (fits) headers = C.slist_append(headers, line);
+    }
+    memset(line, 0, 4400);   // the bearer was in it
+    free(line);
+    C.easy_setopt(h, OPT_URL, rq->url);
+    C.easy_setopt(h, OPT_CUSTOMREQUEST, rq->method);
+    C.easy_setopt(h, OPT_USERAGENT, "mkwmp");
+    C.easy_setopt(h, OPT_NOSIGNAL, 1L);
+    C.easy_setopt(h, OPT_TIMEOUT_MS, (long)rq->timeout_ms);
+    C.easy_setopt(h, OPT_CONNECTTIMEOUT_MS, (long)rq->timeout_ms);
+    C.easy_setopt(h, OPT_FOLLOWLOCATION, rq->no_redirect ? 0L : 1L);
+    C.easy_setopt(h, OPT_WRITEFUNCTION, on_body);
+    C.easy_setopt(h, OPT_WRITEDATA, &sink);
+    C.easy_setopt(h, OPT_HEADERFUNCTION, on_header);
+    C.easy_setopt(h, OPT_HEADERDATA, &sink);
+    if (headers) C.easy_setopt(h, OPT_HTTPHEADER, headers);
+    if (rq->body || !strcmp(rq->method, "POST")) {   // a POST without a body still says Content-Length: 0
+        C.easy_setopt(h, OPT_POSTFIELDS, rq->body ? rq->body : "");
+        C.easy_setopt(h, OPT_POSTFIELDSIZE, (long)(rq->body ? rq->body_len : 0));
+    }
+    int e = fits ? C.easy_perform(h) : -1;
+    if (e == 0) {
+        long status = 0;
+        C.easy_getinfo(h, INFO_RESPONSE_CODE, &status);
+        r.status = (int)status;
+        r.retry_after = sink.retry_after;
+        r.length = sink.got;
+    } else {
+        snprintf(g_error, sizeof g_error, "%s", !fits ? "headers too long" : C.easy_strerror ? C.easy_strerror(e) : "curl error");
+    }
+    if (cap) out[sink.got < cap ? sink.got : cap - 1] = 0;
+    if (headers) C.slist_free_all(headers);
+    C.easy_cleanup(h);
+    return r;
+}

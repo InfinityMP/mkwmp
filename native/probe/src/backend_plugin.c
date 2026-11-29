@@ -51,6 +51,7 @@
 #include "log.h"
 #include "nextendo.h"
 #include "nnssl.h"
+#include "online/nx_friends.h"   // native mode on the other network: the mod's own account (brings nextendo_auth.h)
 #include "overlay.h"
 #include "plat.h"
 #include "probe.h"
@@ -194,7 +195,31 @@ static void use_settings(const MkwPluginApi *api) {
                   mkwmp_config()->launcher_port);
         mkwmp_config_ignore_launcher();
     }
-    int lang_pt = api->language && (!strcmp(api->language, "pt-BR") || !strcmp(api->language, "pt"));
+    // Native mode on Nextendo Network (work package M8): no launcher, a runtime with the "ui" extension (the mod's own
+    // pages hold the account; the entry is only looked at here, asking is the mode's job below), and the player's
+    // settings say PLAY goes there. With a linked account the mod's own sign-in answers what the launcher did (the
+    // session, the friends the game can know); without one the game stays offline and no MKWMP server is contacted,
+    // whatever `server` holds (NEXTENDO_API.md section 2). A runtime without the extension never gets here.
+    if (!mkwmp_config()->launcher_port && api->size >= offsetof(MkwPluginApi, extension) + sizeof api->extension && api->extension) {
+        char play_on[16] = "", nx_pid[24] = "", nx_name[64] = "";
+        api->setting_get("play_on", play_on, sizeof play_on);
+        api->setting_get("nx_pid", nx_pid, sizeof nx_pid);
+        api->setting_get("nx_username", nx_name, sizeof nx_name);
+        if (nextendo_mode_of(play_on, nx_pid, server, pin)) {
+            mkwmp_config_use_nextendo(nx_name);
+            launcher_set_direct(nx_local_request);
+            nextendo_set_source(nextendo_auth_session);
+            mkwmp_log("plugin: online play goes to Nextendo Network with the account linked in the mod's pages: no MKWMP "
+                      "server is contacted, no seat is taken");   // never who: logs go into reports
+            return;
+        }
+        if (nextendo_play_on(play_on, server, pin) == NX_PLAY_NEXTENDO) {
+            mkwmp_log("plugin: online play is set to Nextendo Network and no account is linked: the game stays offline "
+                      "(sign in from Mods > MKWMP > Options > Nextendo)");
+            return;
+        }
+    }
+    int lang_pt =api->language && (!strcmp(api->language, "pt-BR") || !strcmp(api->language, "pt"));
     if (strcmp(consent, "1") || !seatapi_name_ok(name) || !seatapi_pin_ok(pin)) {
         g_needs_setup = !mkwmp_config()->present;   // a mkwmp.toml (the launcher's) still works without them
         mkwmp_log("plugin: no MKWMP account in the mod's settings (consent %s, %s; the MKWMP launcher writes them): %s",

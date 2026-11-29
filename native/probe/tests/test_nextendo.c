@@ -494,6 +494,51 @@ static void test_running(void) {
     printf("  (session log, %u bytes)\n%s", (unsigned)strlen(text), text);
 }
 
+// ---- native mode: the session comes from the mod's own sign-in, in the process (nextendo_set_source), and the config
+// is the mod's own (mkwmp_config_use_nextendo): no launcher, no mkwmp.toml
+static NxSession g_given;
+static int g_asked;
+static void own_source(NxSession *out) {
+    *out = g_given;
+    g_asked++;
+}
+
+static void test_source(void) {
+    char name[64], server[128], nat[128], ca[128];
+    static char jwt[NX_TOKEN_MAX * 2];
+    nextendo_set_source(own_source);
+    memset(&g_given, 0, sizeof g_given);
+    g_given.state = NX_REFUSED;
+    snprintf(g_given.reason, sizeof g_given.reason, "unlinked");
+    assert(nextendo_fetch() == NX_REFUSED && !nextendo_have() && g_asked == 1);   // the session in hand is dropped
+    g_given.state = NX_READY;
+    snprintf(g_given.token, sizeof g_given.token, "%s", NX2);
+    g_given.pid = 77, g_given.account_id = 0x1234, g_given.expires_at = 4102444800000ull;
+    snprintf(g_given.username, sizeof g_given.username, "luz");
+    snprintf(g_given.server_host, sizeof g_given.server_host, "198.51.100.9");
+    snprintf(g_given.nat_host, sizeof g_given.nat_host, "198.51.100.10");
+    snprintf(g_given.ca_file, sizeof g_given.ca_file, "nextendo-ca.pem");
+    assert(nextendo_fetch() == NX_READY && nextendo_have() && nextendo_pid() == 77 && nextendo_account() == 0x1234 && g_asked == 2);
+    assert(nextendo_username(name, sizeof name) && !strcmp(name, "luz"));
+    assert(nextendo_hosts(server, nat, ca, sizeof server) && !strcmp(server, "198.51.100.9") && !strcmp(nat, "198.51.100.10") &&
+           !strcmp(ca, "nextendo-ca.pem"));
+    assert(nextendo_token(jwt, sizeof jwt) > 100);
+    // a session that is not whole is not used; a hiccup keeps the one in hand, a refusal drops it
+    snprintf(g_given.server_host, sizeof g_given.server_host, "not a host");
+    assert(nextendo_fetch() == NX_UNAVAILABLE && nextendo_have() && nextendo_pid() == 77);
+    g_given.state = NX_UNAVAILABLE;
+    assert(nextendo_fetch() == NX_UNAVAILABLE && nextendo_have());
+    g_given.state = NX_REFUSED;
+    assert(nextendo_fetch() == NX_REFUSED && !nextendo_have() && !nextendo_token(jwt, sizeof jwt));
+    nextendo_set_source(NULL);
+
+    mkwmp_config_use_nextendo("luz");
+    const MkwmpConfig *c = mkwmp_config();
+    assert(c->present && c->direct && c->backend == BACKEND_NEXTENDO && mkwmp_config_nextendo() && mkwmp_config_has_seat(c));
+    assert(!strcmp(c->name, "luz") && !c->voice_port && !c->ticket[0] && !c->launcher_port);
+    assert(mkwmp_config_reload()->backend == BACKEND_NEXTENDO);   // a re-read keeps it
+}
+
 int main(void) {
     assert(strlen(NX2) == 40);
     test_config();
@@ -502,6 +547,8 @@ int main(void) {
     test_cache();
     test_account();
     test_running();
-    puts("nextendo: config, session JSON, name rules, address cache, account id, token and the running session passed");
+    test_source();
+    puts("nextendo: config, session JSON, name rules, address cache, account id, token, the running session and the mod's "
+         "own source passed");
     return 0;
 }

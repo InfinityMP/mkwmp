@@ -65,6 +65,8 @@ uint32_t mkwmp_ui_host(void) {
 }
 
 const char *mkwmp_ui_version(void) { return g_version; }   // written before the first registration, then left alone
+static char g_mod_dir[400];
+const char *mkwmp_ui_mod_dir(void) { return g_mod_dir; }   // likewise
 
 // g_lock held.
 static void remember(uint32_t kind, const char *id) {
@@ -233,6 +235,7 @@ int mkwmp_ui_start(const MkwUiApi *ui, const char *version) {
         } else {
             plat_lock(&g_lock);
             snprintf(g_version, sizeof g_version, "%s", version ? version : "");
+            snprintf(g_mod_dir, sizeof g_mod_dir, "%s", ui->mod_dir ? ui->mod_dir : "");
             g_ui = ui;
             plat_unlock(&g_lock);
             ui->on_close(ui->ctx, on_close, NULL);

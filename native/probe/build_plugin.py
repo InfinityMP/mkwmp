@@ -65,6 +65,29 @@ POSIX_HTTP = ["plat_http_posix.c", "plat_tls_posix.c"]
 VERSION_SCRIPT = "{ global: mkw_plugin_init; mkw_ui_init; local: *; };\n"
 # the native UI: the online core (no plugin API in it) and the registrations through the "ui" extension
 NATIVE_UI = ["online/core.c", "ui/ui.c", "ui/pages.c"]
+# M1, the account: register, use a PIN, restore, delete, per-server PINs (online/account.c) and Options > Profile
+NATIVE_UI = NATIVE_UI + ["online/account.c", "ui/page_profile.c"]
+# M2, the servers: the beholder's list, ping median, ranking, hidden list (online/servers.c) and Options > Servers
+NATIVE_UI = NATIVE_UI + ["online/servers.c", "ui/page_servers.c"]
+# what those sources call outside themselves, for the host tests that link them alone (the library has all of it):
+# the seat client and the target's HTTP
+NATIVE_UI_NEEDS = ["seatapi.c"]
+NATIVE_UI_NEEDS_WIN = ["plat_win.c", "plat_http_win.c"]
+NATIVE_UI_NEEDS_POSIX = ["plat_posix.c", "plat_http_posix.c"]
+NATIVE_UI_LIBS_WIN = ["-lwinhttp"]
+NATIVE_UI_LIBS_POSIX = ["-lpthread", "-ldl"]
+# M8, the account on the other network the game can play on: the sign-in in the browser, its tokens and the protected
+# file of the refresh token (online/nextendo_auth.c), SHA-256 / base64url / PKCE (online/nx_crypto.c), a JSON reader
+# (online/nx_json.c), friends and presence (online/nx_friends.c), profile pictures (online/nx_avatars.c), Options >
+# Nextendo and the page "blocked" (ui/page_nextendo.c). They call sockets (the browser's answer on 127.0.0.1) and
+# plat.h's secrets, random bytes and browser (plat_secret_*.c: the data protection API on Windows, crypt32).
+NATIVE_UI = NATIVE_UI + ["online/nx_crypto.c", "online/nx_json.c", "online/nextendo_auth.c", "online/nx_friends.c",
+                         "online/nx_avatars.c", "ui/page_nextendo.c"]
+NATIVE_UI_NEEDS_WIN = NATIVE_UI_NEEDS_WIN + ["plat_net_win.c", "plat_secret_win.c"]
+NATIVE_UI_NEEDS_POSIX = NATIVE_UI_NEEDS_POSIX + ["plat_net_posix.c", "plat_secret_posix.c"]
+NATIVE_UI_LIBS_WIN = NATIVE_UI_LIBS_WIN + ["-lws2_32", "-lcrypt32"]
+WIN_PLAT = WIN_PLAT + ["plat_secret_win.c"]
+POSIX_HTTP = POSIX_HTTP + ["plat_secret_posix.c"]
 # the controller under Wine / Proton (XInput asked at load; a no-op elsewhere, so in both builds)
 PLUGIN_ONLY = PLUGIN_ONLY + ["winepad.c"]
 # the game's codes (Room ID) on the overlay's keyboard: nn::swkbd::ShowKeyboard (swkbdhook.c)
@@ -176,13 +199,128 @@ def test_ui(zig, lib):
     out_dir = OUT / "test-ui"
     out_dir.mkdir(parents=True, exist_ok=True)
     exe = out_dir / ("test_ui_core.exe" if windows else "test_ui_core")
-    # the sources alone, with the one plat file: they must need nothing else of the mod (no plugin API, no log)
+    # the sources alone, with the plat files they call: they must need nothing else of the mod (no plugin API, no log)
     run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
          str(HERE / "tests" / "test_ui_core.c"), str(HERE / "tests" / "fake_ui.c")]
-        + [str(SRC / s) for s in NATIVE_UI + (["plat_win.c"] if windows else ["plat_posix.c"])]
-        + ([] if windows else ["-lpthread", "-ldl"]))
+        + [str(SRC / s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
+        + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
     with tempfile.TemporaryDirectory() as mod_dir:
         run([str(exe), str(lib), mod_dir])
+    test_account(zig, windows, target, out_dir)
+    test_servers(zig, windows, target, out_dir)
+    test_nx_account(zig, windows, target, out_dir)
+
+
+def test_account(zig, windows, target, out_dir):
+    """tests/test_account.c for the host (M1): the account (online/account.c) and Options > Profile
+    (ui/page_profile.c) against the fake "ui" extension and a fake seat server on 127.0.0.1 (tests/fake_seat.py)."""
+    import os
+    import tempfile
+    import time
+    exe = out_dir / ("test_account.exe" if windows else "test_account")
+    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
+         str(HERE / "tests" / "test_account.c"), str(HERE / "tests" / "fake_ui.c")]
+        + [str(SRC / s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
+        + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
+    with tempfile.TemporaryDirectory() as tmp:
+        portfile = pathlib.Path(tmp) / "port"
+        server = subprocess.Popen([sys.executable, "-I", str(HERE / "tests" / "fake_seat.py"), str(portfile)])
+        try:
+            for _ in range(200):
+                if portfile.exists() and portfile.read_text():
+                    break
+                time.sleep(0.05)
+            else:
+                sys.exit("build_plugin.py: tests/fake_seat.py did not start")
+            env = dict(os.environ, NO_PROXY="127.0.0.1", no_proxy="127.0.0.1")
+            cmd = [str(exe), f"http://127.0.0.1:{portfile.read_text()}"]
+            print("+", " ".join(cmd), flush=True)
+            r = subprocess.run(cmd, env=env)
+            if r.returncode:
+                sys.exit(r.returncode)
+        finally:
+            server.kill()
+
+def test_servers(zig, windows, target, out_dir):
+    """tests/test_servers.c for the host (M2): the server list (online/servers.c) and Options > Servers
+    (ui/page_servers.c) against the fake "ui" extension and two fake beholders with fake servers on 127.0.0.1
+    (tests/fake_beholder.py: 7 servers 60 ms apart, and 60 at once)."""
+    import os
+    import tempfile
+    import time
+    exe = out_dir / ("test_servers.exe" if windows else "test_servers")
+    plat = NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX
+    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
+         str(HERE / "tests" / "test_servers.c"), str(HERE / "tests" / "fake_ui.c")]
+        + [str(SRC / s) for s in ["online/core.c", "online/servers.c", "ui/ui.c", "ui/page_servers.c"] + plat]
+        + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
+    with tempfile.TemporaryDirectory() as tmp:
+        fakes = []
+        try:
+            files = []
+            for name, n, gap in (("a", 7, 60), ("b", 60, 0)):
+                portfile = pathlib.Path(tmp) / f"ports-{name}"
+                fakes.append(subprocess.Popen([sys.executable, "-I", str(HERE / "tests" / "fake_beholder.py"),
+                                               str(portfile), str(n), str(gap)]))
+                files.append(portfile)
+            for portfile in files:
+                for _ in range(200):
+                    if portfile.exists() and portfile.read_text():
+                        break
+                    time.sleep(0.05)
+                else:
+                    sys.exit("build_plugin.py: tests/fake_beholder.py did not start")
+            work = pathlib.Path(tmp) / "work"
+            work.mkdir()
+            env = dict(os.environ, NO_PROXY="127.0.0.1", no_proxy="127.0.0.1")
+            cmd = [str(exe), str(files[0]), str(files[1]), str(work)]
+            print("+", " ".join(cmd), flush=True)
+            r = subprocess.run(cmd, env=env)
+            if r.returncode:
+                sys.exit(r.returncode)
+        finally:
+            for fake in fakes:
+                fake.kill()
+
+
+NEXTENDO_TEST = ["online/core.c", "ui/ui.c", "online/nx_crypto.c", "online/nx_json.c", "online/nextendo_auth.c",
+                 "online/nx_friends.c", "online/nx_avatars.c", "ui/page_nextendo.c"]
+
+
+def test_nx_account(zig, windows, target, out_dir):
+    """tests/test_nx_account.c for the host (M8): the account on the other network (online/nextendo_auth.c, nx_*.c) and
+    Options > Nextendo (ui/page_nextendo.c) against the fake "ui" extension and a fake provider on 127.0.0.1
+    (tests/fake_nextendo.py): never the real one. Every file it writes is under a temporary folder."""
+    import os
+    import tempfile
+    import time
+    exe = out_dir / ("test_nx_account.exe" if windows else "test_nx_account")
+    plat = NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX
+    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
+         str(HERE / "tests" / "test_nx_account.c"), str(HERE / "tests" / "fake_ui.c")]
+        + [str(SRC / s) for s in NEXTENDO_TEST + plat]
+        + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
+    with tempfile.TemporaryDirectory() as tmp:
+        portfile = pathlib.Path(tmp) / "port"
+        server = subprocess.Popen([sys.executable, "-I", str(HERE / "tests" / "fake_nextendo.py"), str(portfile)])
+        try:
+            for _ in range(200):
+                if portfile.exists() and portfile.read_text():
+                    break
+                time.sleep(0.05)
+            else:
+                sys.exit("build_plugin.py: tests/fake_nextendo.py did not start")
+            work = pathlib.Path(tmp) / "work"
+            work.mkdir()
+            # no proxy for the loopback, and no data folder of the user's: the test names its own
+            env = dict(os.environ, NO_PROXY="127.0.0.1", no_proxy="127.0.0.1", MKWMP_DATA_DIR=str(work / "env-data"))
+            cmd = [str(exe), f"http://127.0.0.1:{portfile.read_text()}", str(work)]
+            print("+", " ".join(cmd), flush=True)
+            r = subprocess.run(cmd, env=env)
+            if r.returncode:
+                sys.exit(r.returncode)
+        finally:
+            server.kill()
 
 
 def test(zig, so):

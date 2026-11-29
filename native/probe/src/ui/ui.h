@@ -38,6 +38,7 @@ void mkwmp_ui_stop(void);
 int mkwmp_ui_running(void);
 const char *mkwmp_ui_version(void);   // mkwmp_ui_start's ("" before)
 uint32_t mkwmp_ui_host(void);         // MKW_UI_HOST_* of the running UI, else 0
+const char *mkwmp_ui_mod_dir(void);   // MkwUiApi.mod_dir of the running UI ("" when none): where a page's files go
 
 // ---- registration helpers. Each fills the struct's size, registers or updates by id (as the table's entries: the
 // runtime keeps a copy) and remembers the id, so the stop above takes it away again. 1 done, 0 refused or no UI. Any
