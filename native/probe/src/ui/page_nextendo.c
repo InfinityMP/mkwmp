@@ -48,7 +48,7 @@ void mkwmp_nextendo_content(const MkwUiBuilder *b) {
     if (v.linking) {
         b->busy(b, TR("nextendo.waiting_for_the_browser", "Waiting for the browser"));
         b->text(b, MKW_UI_TONE_NORMAL,
-                v.browser_opened ? TR("nextendo.sign_in_on_the_page_that_opened_in", "Sign in on the page that opened in your browser. If no page opened, open this address in a "
+                v.browser_opened ? TR("nextendo.sign_in_on_the_page_that_opened_in", "Finish linking on the page that opened in your browser. If no page opened, open this address in a "
                                    "browser on this device:")
                                  : TR("nextendo.no_browser_address", "No browser could be opened from here. Open this address in a browser on this device:"));
         b->text(b, MKW_UI_TONE_DIM, v.link_url);
@@ -60,14 +60,14 @@ void mkwmp_nextendo_content(const MkwUiBuilder *b) {
     }
     char line[300];
     if (!v.linked) {
-        b->text(b, MKW_UI_TONE_NORMAL, TR("nextendo.sign_in_with_your_nextendo_account", "Sign in with your Nextendo account to race online on Nextendo Network."));
-        b->text(b, MKW_UI_TONE_DIM, TR("nextendo.the_sign_in_opens_nextendo_network", "The sign-in opens nextendo.network in your browser and stays on this device. Nothing of it is "
+        b->text(b, MKW_UI_TONE_NORMAL, TR("nextendo.sign_in_with_your_nextendo_account", "Link your Nextendo account to race online on Nextendo Network."));
+        b->text(b, MKW_UI_TONE_DIM, TR("nextendo.the_sign_in_opens_nextendo_network", "Linking opens nextendo.network in your browser and stays on this device. Nothing of it is "
                                     "sent to MKWMP servers."));
         if (v.in_game) {
-            b->text(b, MKW_UI_TONE_WARN, TR("nextendo.sign_in_from_the_start_screen_the", "Sign in from the start screen: the game cannot change accounts while it runs."));
+            b->text(b, MKW_UI_TONE_WARN, TR("nextendo.sign_in_from_the_start_screen_the", "Link from the start screen: the game cannot change accounts while it runs."));
             b->disabled(b, 1);
         }
-        if (b->button(b, "nx.signin", TR("nextendo.sign_in_with_nextendo", "Sign in with Nextendo"), MKW_UI_BUTTON_PRIMARY)) {
+        if (b->button(b, "nx.signin", TR("nextendo.sign_in_with_nextendo", "Link Nextendo account"), MKW_UI_BUTTON_PRIMARY)) {
             g_said[0] = 0;
             nextendo_sign_in();
         }
@@ -110,8 +110,8 @@ void mkwmp_nextendo_content(const MkwUiBuilder *b) {
     // content while Nextendo is the provider
     if (v.in_game) b->disabled(b, 1);
     if (v.linked) {
-        b->text(b, MKW_UI_TONE_DIM, TR("nextendo.signing_out_forgets_the_account_on", "Signing out forgets the account on this device. You can sign in again any time."));
-        if (b->button(b, "nx.signout", g_confirm_out ? TR("nextendo.press_again_to_sign_out", "Press again to sign out") : TR("nextendo.sign_out", "Sign out"), MKW_UI_BUTTON_DANGER)) {
+        b->text(b, MKW_UI_TONE_DIM, TR("nextendo.signing_out_forgets_the_account_on", "Unlinking forgets the account on this device. You can link it again any time."));
+        if (b->button(b, "nx.signout", g_confirm_out ? TR("nextendo.press_again_to_sign_out", "Press again to unlink") : TR("nextendo.sign_out", "Unlink"), MKW_UI_BUTTON_DANGER)) {
             if (g_confirm_out) nextendo_sign_out();
             g_confirm_out = !g_confirm_out;
             ui_invalidate();   // the label changes
@@ -139,7 +139,7 @@ void mkwmp_nextendo_status(const MkwUiBuilder *b) {
     uint32_t tone = v.standing == NX_STANDING_ALLOWED ? MKW_UI_TONE_OK
                   : v.standing == NX_STANDING_PROBLEM || !strcmp(v.standing_reason, "suspended") ? MKW_UI_TONE_ERROR
                   : v.standing == NX_STANDING_REFUSED ? MKW_UI_TONE_WARN : MKW_UI_TONE_NORMAL;
-    if (!v.linked) b->text(b, MKW_UI_TONE_WARN, TR("servers.nx_signed_out", "Not signed in to Nextendo Network."));
+    if (!v.linked) b->text(b, MKW_UI_TONE_WARN, TR("servers.nx_signed_out", "No Nextendo account linked."));
     else if (v.checking) b->busy(b, TR("nextendo.asking_nextendo_network", "Asking Nextendo Network..."));
     else if (v.standing == NX_STANDING_ALLOWED) b->text(b, MKW_UI_TONE_OK, TR("servers.nx_connected", "Connected to Nextendo Network."));
     else if (v.standing != NX_STANDING_NONE && v.standing_text[0]) b->text(b, tone, v.standing_text);

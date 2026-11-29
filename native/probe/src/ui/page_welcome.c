@@ -89,13 +89,13 @@ static const char *const kEn[S_COUNT] = {
     [S_PIN_FIRST] = K("welcome.pin_first", "Write the PIN down first."),
     [S_CONSENT_SECTION] = K("welcome.consent_section", "4. Before you play online"),
     [S_NX_SECTION] = K("welcome.nx_section", "2. Your Nextendo account"),
-    [S_NX_TEXT] = K("welcome.nx_text", "Sign in with your Nextendo account to race online on Nextendo Network."),
-    [S_NX_PRIVACY] = K("welcome.nx_privacy", "The sign-in opens nextendo.network in your browser and stays on this device. Nothing of it is sent to "
+    [S_NX_TEXT] = K("welcome.nx_text", "Link your Nextendo account to race online on Nextendo Network."),
+    [S_NX_PRIVACY] = K("welcome.nx_privacy", "Linking opens nextendo.network in your browser and stays on this device. Nothing of it is sent to "
                      "MKWMP servers, and MKWMP's privacy policy does not apply there: Nextendo's own terms do."),
-    [S_NX_SIGN_IN] = K("welcome.nx_sign_in", "Sign in with Nextendo"),
+    [S_NX_SIGN_IN] = K("welcome.nx_sign_in", "Link Nextendo account"),
     [S_NX_CREATE] = K("welcome.nx_create", "Create a Nextendo Account"),
     [S_NX_WAITING] = K("welcome.nx_waiting", "Waiting for the browser"),
-    [S_NX_OPENED] = K("welcome.nx_opened", "Sign in on the page that opened in your browser. If no page opened, open this address in a browser on "
+    [S_NX_OPENED] = K("welcome.nx_opened", "Finish linking on the page that opened in your browser. If no page opened, open this address in a browser on "
                     "this device:"),
     [S_NX_NO_BROWSER] = K("welcome.nx_no_browser", "No browser could be opened from here. Open this address in a browser on this device:"),
     [S_NX_CANCEL] = K("welcome.nx_cancel", "Cancel"),

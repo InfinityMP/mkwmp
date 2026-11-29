@@ -260,11 +260,11 @@ static void test_ui(uint32_t host) {
     for (int i = 0; i < 500 && (fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 1, g_text, sizeof g_text), strstr(g_text, "busy")); i++)
         plat_sleep_ms(10);   // its service reads the settings first
     assert(strstr(g_text, "row_choice srv.provider \"Provider\" 1 [MKWMP|Nextendo]") && strstr(g_text, "section \"Nextendo Network\"\n") &&
-           strstr(g_text, "text warn \"Not signed in to Nextendo Network.\"\n") && !strstr(g_text, "nx.signin") &&
+           strstr(g_text, "text warn \"No Nextendo account linked.\"\n") && !strstr(g_text, "nx.signin") &&
            !fake_ui_has(MKW_UI_NAV_ITEM, "options/privacy"));
     // the account is Options > Profile's while the provider is Nextendo
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/profile", 1, g_text, sizeof g_text) >= 3 && strstr(g_text, "section \"Nextendo Network\"\n") &&
-           strstr(g_text, "button nx.signin \"Sign in with Nextendo\" primary\n"));
+           strstr(g_text, "button nx.signin \"Link Nextendo account\" primary\n"));
     fake_ui_setting("play_on", "mkwmp");
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 1, g_text, sizeof g_text) >= 3 && fake_ui_has(MKW_UI_NAV_ITEM, "options/privacy"));
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/status", 1, g_text, sizeof g_text) >= 1 && !strncmp(g_text, "section \"Status\"\n", 17));

@@ -244,11 +244,11 @@ static void test_service(void) {
     start(MKW_UI_HOST_LAUNCHER);
     WAIT(view()->state == FRIENDSVC_OTHER_NETWORK);
     build(1);
-    EXPECT_HAS("section \"Friends\"\ncard fr.locked \"Your Nextendo friends\" \"Sign in with Nextendo to see your friends");
+    EXPECT_HAS("section \"Friends\"\ncard fr.locked \"Your Nextendo friends\" \"Link your Nextendo account to see your friends");
     assert(friendsvc_threads() == 1 && !friendsvc_act(FRIENDS_ADD, "!") && view()->note == FRIENDS_E_NAME_INVALID);
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/notifications", 1, g_text, sizeof g_text) >= 1);
     WAIT((fake_ui_build(MKW_UI_NAV_ITEM, "options/notifications", 0, g_text, sizeof g_text), strstr(g_text, "row_toggle")));
-    EXPECT_HAS("text dim \"Sign in with Nextendo to get friend notifications (Mods > MKWMP > Options > Profile).\"\n");
+    EXPECT_HAS("text dim \"Link your Nextendo account to get friend notifications (Mods > MKWMP > Options > Profile).\"\n");
     assert(fake_ui_close() == 1 && friendsvc_threads() == 0 && view()->state == FRIENDSVC_OFF);
 
     // ---- MKWMP servers, step by step: no server, no gamertag, no consent

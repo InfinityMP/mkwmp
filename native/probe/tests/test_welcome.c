@@ -366,9 +366,9 @@ static void test_nextendo_first_run(void) {
     welcome(1);
     EXPECT_HAS("row_choice wl.network \"Play online on\" 1 [MKWMP servers|Nextendo Network]\n");
     EXPECT_HAS("section \"2. Your Nextendo account\"\n");
-    EXPECT_HAS("text normal \"Sign in with your Nextendo account to race online on Nextendo Network.\"\n");
+    EXPECT_HAS("text normal \"Link your Nextendo account to race online on Nextendo Network.\"\n");
     EXPECT_HAS("MKWMP's privacy policy does not apply there");
-    EXPECT_HAS("button wl.nx_signin \"Sign in with Nextendo\" primary\n");
+    EXPECT_HAS("button wl.nx_signin \"Link Nextendo account\" primary\n");
     EXPECT_HAS("row_action wl.nx_create \"Create a Nextendo Account\"\n");
     EXPECT_NOT("section \"2. Pick a server\"");
     EXPECT_NOT("wl.consent");   // MKWMP's consent is not asked for Nextendo
@@ -394,7 +394,7 @@ static void test_nextendo_first_run(void) {
     press("wl.nx_signin");
     WAIT(view().linking && plat_load(&g_opens) == opens + 1 && view().browser_opened);
     welcome(0);
-    EXPECT_HAS("text normal \"Sign in on the page that opened in your browser.");
+    EXPECT_HAS("text normal \"Finish linking on the page that opened in your browser.");
     assert(browser_goes("json") == 200);
     WAIT(view().linked && !view().linking);
     WAIT(step_done());

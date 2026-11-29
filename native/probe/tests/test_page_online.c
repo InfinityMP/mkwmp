@@ -76,7 +76,7 @@ int main(int argc, char **argv) {
            fake_ui_has(MKW_UI_NAV_ITEM, "online/friends") && fake_ui_has(MKW_UI_NAV_ITEM, "online/lobby") &&
            fake_ui_has(MKW_UI_NAV_ITEM, "online/races") && fake_ui_has(MKW_UI_NAV_ITEM, "online/voice"));
     ready();
-    expect_status("card on.network \"Nextendo Network\" \"Not signed in. Sign in from Mods > MKWMP > Options > Profile.\" icon=globe warn\n"
+    expect_status("card on.network \"Nextendo Network\" \"Not linked. Link a Nextendo account from Mods > MKWMP > Options > Profile.\" icon=globe warn\n"
                   "text dim \"Online play goes to Nextendo Network. No MKWMP server is contacted.\"\n");
     // a seat told while the game goes to the other network is not shown; the hacks card is
     mkwmp_online_hacks("Turbo is on: online play is off while mkw-recomp's hacks are on. Turn it off in Settings > Hacks, then choose Online Play again.");

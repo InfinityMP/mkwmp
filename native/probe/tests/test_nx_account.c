@@ -569,14 +569,14 @@ static void sign_in_and_use(void) {
     EXPECT_TEXT(g_text,
                 PROVIDER_NX
                 "section \"Nextendo Network\"\n"
-                "text warn \"Not signed in to Nextendo Network.\"\n"
+                "text warn \"No Nextendo account linked.\"\n"
                 "text dim \"Your Nextendo account is in Options > Profile.\"\n");
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/profile", 1, g_text, sizeof g_text) == 5);
     EXPECT_TEXT(g_text,
                 "section \"Nextendo Network\"\n"
-                "text normal \"Sign in with your Nextendo account to race online on Nextendo Network.\"\n"
-                "text dim \"The sign-in opens nextendo.network in your browser and stays on this device. Nothing of it is sent to MKWMP servers.\"\n"
-                "button nx.signin \"Sign in with Nextendo\" primary\n"
+                "text normal \"Link your Nextendo account to race online on Nextendo Network.\"\n"
+                "text dim \"Linking opens nextendo.network in your browser and stays on this device. Nothing of it is sent to MKWMP servers.\"\n"
+                "button nx.signin \"Link Nextendo account\" primary\n"
                 "row_action nx.create \"Create a Nextendo Account\"\n");
     NxSession *session = calloc(1, sizeof *session);
     assert(session);
@@ -600,7 +600,7 @@ static void sign_in_and_use(void) {
     fake_ui_press("nx.cancel");
     build_page();
     WAIT(!view().linking);
-    assert(!view().linked && !strcmp(view().note, "Sign-in cancelled.") && !view().note_error);
+    assert(!view().linked && !strcmp(view().note, "Linking cancelled.") && !view().note_error);
 
     // ---- refused on the provider's page
     nextendo_auth_set_browser(browser);
@@ -673,8 +673,8 @@ static void sign_in_and_use(void) {
 #endif
                 "row_toggle nx.show \"Show me online to friends\" on\n"
                 "row_action nx.blocked \"Blocked players\"\n"
-                "text dim \"Signing out forgets the account on this device. You can sign in again any time.\"\n"
-                "button nx.signout \"Sign out\" danger\n"
+                "text dim \"Unlinking forgets the account on this device. You can link it again any time.\"\n"
+                "button nx.signout \"Unlink\" danger\n"
                 "text info \"Signed in as bia.\"\n");
     assert(!strstr(g_text, "rt_") && !strstr(g_text, "at_") && !strstr(g_text, "nx2"));   // no token is ever on a page
 
@@ -921,7 +921,7 @@ static void sign_in_and_use(void) {
     fake_ui_press("nx.signout");
     build_page();
     build_page();
-    assert(strstr(g_text, "button nx.signout \"Press again to sign out\" danger\n") && view().linked);
+    assert(strstr(g_text, "button nx.signout \"Press again to unlink\" danger\n") && view().linked);
     fake_ui_press("nx.signout");
     build_page();
     WAIT(!view().linked);
@@ -935,7 +935,7 @@ static void sign_in_and_use(void) {
     assert(count == 0 && bytes == 0 && !nx_avatars_path(1001, other, sizeof other) && plat_read_file(path, other, sizeof other) < 0);
     nx_friends_view(&fv);
     assert(!fv.on && !fv.loaded && fv.list.n_friends == 0 && fv.n_blocked == 0);
-    assert(build_page() == 6 && strstr(g_text, "button nx.signin") && strstr(g_text, "text info \"Signed out.\"\n"));
+    assert(build_page() == 6 && strstr(g_text, "button nx.signin") && strstr(g_text, "text info \"Unlinked.\"\n"));
     assert(nextendo_call("GET", "/api/oauth/userinfo", NULL, buf, sizeof buf, NULL, NULL) == NXE_SIGNED_OUT);
     nx_avatars_enable(0);
 
@@ -983,7 +983,7 @@ static void game_host(void) {
     assert(strstr(g_text, "disabled on\nrow_choice srv.provider \"Provider\" 1 [MKWMP|Nextendo]\ndisabled off\n"
                           "text dim \"The server is chosen in the start screen."));
     build_page();
-    assert(strstr(g_text, "button nx.signout \"Sign out\" danger\ndisabled off\n"
+    assert(strstr(g_text, "button nx.signout \"Unlink\" danger\ndisabled off\n"
                           "text dim \"The game cannot change networks or accounts while it runs. Change this from the start screen.\"\n"));
     NxSession *session = calloc(1, sizeof *session);
     assert(session);
@@ -1000,8 +1000,8 @@ static void game_host(void) {
     assert(mkwmp_ui_start(fake_ui_api(), "test"));
     WAIT(view().loaded);
     build_page();
-    assert(strstr(g_text, "text warn \"Sign in from the start screen: the game cannot change accounts while it runs.\"\ndisabled on\n"
-                          "button nx.signin \"Sign in with Nextendo\" primary\n"));
+    assert(strstr(g_text, "text warn \"Link from the start screen: the game cannot change accounts while it runs.\"\ndisabled on\n"
+                          "button nx.signin \"Link Nextendo account\" primary\n"));
     assert(fake_ui_close() == 1);
     for (int i = 0; i < 50; i++) {   // the start screen's process stays in memory on Windows: no thread may be left
         fake_ui_reset(i & 1 ? MKW_UI_HOST_GAME : MKW_UI_HOST_LAUNCHER, NULL);
