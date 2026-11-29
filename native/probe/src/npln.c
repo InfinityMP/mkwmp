@@ -41,16 +41,29 @@
 // One sink for everything: our own mkwmp.log (the file players attach to
 // reports) plus a mirror into the game log via rt_log as a backstop. Format
 // once, emit twice. Safe to call from any override/thread.
-static void mlog(const char *fmt, ...) {
+static void vlog_to(int trace, const char *fmt, va_list ap) {
     char buf[4096];
-    va_list ap;
-    va_start(ap, fmt);
     int n = vsnprintf(buf, sizeof buf, fmt, ap);
-    va_end(ap);
     if (n < 0) return;
     mkwmp_log("%s", buf);
+    if (trace) return;
     crumb_text(buf);   // every line here is an event of the session: the crash record keeps the last ones
     if (g_rt.log) g_rt.log("mkwmp: %s", buf);
+}
+static void mlog(const char *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    vlog_to(0, fmt, ap);
+    va_end(ap);
+}
+// Debug mode's per-call and per-packet detail: mkwmp.log only. Mirrored, its thousands of lines a minute pushed mkw.log
+// past its 4 MiB, and the start of the session (the controllers, the GPU) was gone from the report (#26); nor does it
+// push the session's events out of the crash record.
+static void tlog(const char *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    vlog_to(1, fmt, ap);
+    va_end(ap);
 }
 static void rlog(const char *s) { mlog("%s", s); }
 // MKWMP_TRACE_EDGES=1: the probe's debugging detail (every call, hex dumps, every packet). Off for players.
@@ -60,7 +73,7 @@ static void dump_args(const char *name, Cpu *c, int n) {
     if (!g_rt.log || !g_trace_edges) return;
     uint64_t a[6] = {0};
     for (int i = 0; i < n && i < 6; i++) a[i] = arg_x(c, i);
-    mlog("CALL %s x0=%#llx x1=%#llx x2=%#llx x3=%#llx x4=%#llx", name,
+    tlog("CALL %s x0=%#llx x1=%#llx x2=%#llx x3=%#llx x4=%#llx", name,
                 (unsigned long long)a[0], (unsigned long long)a[1], (unsigned long long)a[2],
                 (unsigned long long)a[3], (unsigned long long)a[4]);
 }
@@ -75,7 +88,7 @@ static void rhex(const char *tag, const void *buf, size_t len) {
     size_t cap = len > 512 ? 512 : len, k = 0;
     for (size_t i = 0; i < cap; i++) { hb[k++] = H[b[i] >> 4]; hb[k++] = H[b[i] & 0xf]; hb[k++] = ' '; }
     hb[k] = 0;
-    mlog("%s len=%llu %s%s", tag, (unsigned long long)len, hb, cap < len ? "..." : "");
+    tlog("%s len=%llu %s%s", tag, (unsigned long long)len, hb, cap < len ? "..." : "");
 }
 
 // Linux errno numbers the game reads
@@ -1395,7 +1408,7 @@ static void ov_pia_sendto(Cpu *c) {
         struct sockaddr_in local; plat_socklen_t ll = sizeof local;
         unsigned lport = getsockname(s, (struct sockaddr *)&local, &ll) ? 0 : ntohs(local.sin_port);
         int has_guest = guest && arg_x(c, 5) >= 16;
-        mlog("Pia UDP send %u -> %s:%u (%u bytes; guest fam %u %u.%u.%u.%u:%u)", lport, inet_ntoa(sa.sin_addr),
+        (g_trace_edges ? tlog : mlog)("Pia UDP send %u -> %s:%u (%u bytes; guest fam %u %u.%u.%u.%u:%u)", lport, inet_ntoa(sa.sin_addr),
              ntohs(sa.sin_port), (unsigned)len, has_guest ? guest[1] : 0xff, has_guest ? guest[4] : 0,
              has_guest ? guest[5] : 0, has_guest ? guest[6] : 0, has_guest ? guest[7] : 0,
              has_guest ? (unsigned)((guest[2] << 8) | guest[3]) : 0);
@@ -1425,7 +1438,7 @@ static void ov_pia_recvfrom(Cpu *c) {
         if (got != 16 && pia_log_packet(0, (unsigned)got, sa.sin_addr.s_addr, sa.sin_port)) {
             struct sockaddr_in local; plat_socklen_t ll = sizeof local;
             unsigned lport = getsockname(s, (struct sockaddr *)&local, &ll) ? 0 : ntohs(local.sin_port);
-            mlog("Pia UDP recv %u <- %s:%u (%d bytes)", lport, inet_ntoa(sa.sin_addr), ntohs(sa.sin_port), got);
+            (g_trace_edges ? tlog : mlog)("Pia UDP recv %u <- %s:%u (%d bytes)", lport, inet_ntoa(sa.sin_addr), ntohs(sa.sin_port), got);
         }
         memset(out, 0, 16);
         out[0] = 16; out[1] = 2;
