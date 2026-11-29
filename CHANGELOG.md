@@ -2,6 +2,13 @@
 
 What changed in each MKWMP release, newest first. The launcher shows this file on its What's New page.
 
+## 1.6.4 — 2026-11-29
+
+- **mkw-recomp 0.1.20-mkwmp.** MKWMP's build of mkw-recomp 0.1.20; the launcher updates your install in place (same game, nothing to set up again). With game 1.8.0 at 1440, Windows no longer runs out of memory after 10 to 40 minutes; 2-player split screen renders at the resolution you chose instead of 2.37 times its pixels; fewer black scenes under the HUD and frozen menus on graphics cards with little memory; DLSS fixes on 1.8.0 and on screens wider than 16:9.
+- **Racing wheels.** mkw-recomp 0.1.20 steers with a racing wheel, its pedals and paddles, with force feedback. Its settings are in Settings › Controls: Steer with the wheel, Wheel rotation, Steering lock, dead zone and linearity, the accelerator and brake thresholds, Partial throttle, what the paddles and the clutch do, and force feedback with each effect's strength. The pedals, paddles and wheel buttons are calibrated in the game's own menu (Controls tab) with the wheel connected.
+- **Report a bug on mkw-recomp's start screen opens MKWMP's bug form.** Its Report a bug buttons opened a missing page on MKWMP's build of mkw-recomp; a known problem's link opens mkw-recomp's issue.
+- **Bug reports in Debug mode keep the start of the game's log.** Debug mode's packet and call dumps now go to mkwmp.log only, so logs/mkw.log keeps the controller and graphics card lines from the start of the session (#26).
+
 ## 1.6.3 — 2026-11-28
 
 - **The launcher starts again on PCs where 1.6.2 closed at once.** On a PC with a Wine registry key or setting (often left by another program), 1.6.2 closed as soon as it started, and the updater put 1.6.1 back. 1.6.3 starts there, with 1.6.2's full frame rate fix.

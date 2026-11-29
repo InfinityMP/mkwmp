@@ -1,3 +1,11 @@
+**mkwmp 1.6.4**: mkw-recomp 0.1.20-mkwmp, with its memory leak fix and racing wheels.
+
+- **mkw-recomp 0.1.20-mkwmp**, MKWMP's build of 0.1.20, installed by the launcher (same game, nothing to set up again): game 1.8.0 at 1440 no longer runs Windows out of memory after 10 to 40 minutes, 2-player split screen renders at the resolution you chose, and fewer black scenes and frozen menus on graphics cards with little memory.
+- **Racing wheels**, new in Settings › Controls: steering with the wheel, its rotation and lock, the pedals and paddles, and force feedback. Calibrate the pedals in the game's own menu with the wheel connected.
+- **Report a bug on mkw-recomp's start screen** opens MKWMP's bug form, instead of a missing page.
+- **Bug reports in Debug mode** keep the start of the game's log.
+
+---
 **mkwmp 1.6.3**: 1.6.2 closed at start on some Windows PCs; fixed.
 
 - **The launcher starts again on PCs where 1.6.2 closed at once** (PCs with a Wine registry key or setting, often left by another program): 1.6.2 closed at start there and went back to 1.6.1. With 1.6.3 they also get the full frame rate fix of 1.6.2.
