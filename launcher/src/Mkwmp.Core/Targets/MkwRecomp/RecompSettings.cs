@@ -7,7 +7,7 @@ namespace Mkwmp.Core.Targets.MkwRecomp;
 
 /// <summary>
 /// mkw-recomp's own settings, as its menu shows them (runtime/core/base/cfg.c <c>metas</c>,
-/// runtime/ui/menu/settings_tabs.cpp; texts from i18n/ui/mkw.pot, mkw-recomp 0.1.15 to 0.1.19):
+/// runtime/ui/menu/settings_tabs.cpp; texts from i18n/ui/mkw.pot, mkw-recomp 0.1.15 to 0.1.20):
 /// the Screen, Graphics, Sound, Controls, General and Advanced tabs. They live in <c>&lt;data dir&gt;/mkw.ini</c>
 /// (beside mkw.exe unless <c>game_dir</c> moved the installation; the same on Windows, under
 /// Proton and in the Linux build), one <c>key = value</c> line each, absent while at its default.
@@ -42,8 +42,9 @@ public static partial class RecompSettings
     /// 0.1.16's menu and its own new rows (<see cref="Has017Rows"/>); 0.1.18 has those and its own (<see cref="Has018Rows"/>).
     /// 0.1.18-mkwmp is the fork's build of 0.1.18: the same menu and mkw.ini keys (plugin API 5 and 6 add no setting).
     /// 0.1.19 has 0.1.18's rows and its own (<see cref="Has019Rows"/>), less the Logic rate; 0.1.19-mkwmp is its fork build.
+    /// 0.1.20 has 0.1.19's and the racing wheel's (<see cref="Has020Rows"/>); 0.1.20-mkwmp is its fork build.
     /// </summary>
-    public static readonly IReadOnlyList<string> Runtimes = ["0.1.15", "0.1.15-mkwmp", "0.1.16", "0.1.16-mkwmp", "0.1.16-mkwmp.1", "0.1.17", "0.1.18", "0.1.18-mkwmp", "0.1.19", "0.1.19-mkwmp"];
+    public static readonly IReadOnlyList<string> Runtimes = ["0.1.15", "0.1.15-mkwmp", "0.1.16", "0.1.16-mkwmp", "0.1.16-mkwmp.1", "0.1.17", "0.1.18", "0.1.18-mkwmp", "0.1.19", "0.1.19-mkwmp", "0.1.20", "0.1.20-mkwmp"];
 
     /// <summary>
     /// The Logic rate row came right after upstream 0.1.15 (the fork's 0.1.15-mkwmp is built from
@@ -79,7 +80,17 @@ public static partial class RecompSettings
     /// the experiments its notes keep off (MKW_TEX_PREFETCH, MKW_RTKIT, MKW_BINDLESS, MKW_SEG...) or that only apply on
     /// Linux (MKW_HDR_FORCE: Wayland).
     /// </summary>
-    internal static bool Has019Rows(string version) => version is "0.1.19" or "0.1.19-mkwmp";
+    internal static bool Has019Rows(string version) => version is "0.1.19" or "0.1.19-mkwmp" || Has020Rows(version);
+
+    /// <summary>
+    /// 0.1.20's rows: the racing wheel's (#966), in the Controls tab while a wheel is connected (wheel_page.cpp): steering
+    /// with the wheel, its rotation, lock, dead zone, linearity and direction; the pedals' thresholds, partial throttle, the
+    /// paddles' and the clutch's actions; force feedback and each effect's strength. Not the calibration (a wizard that
+    /// reads the wheel: MKW_WHEEL_*_AXIS, _REST, _FULL, the paddles' and buttons' numbers), nor the keys with no menu row
+    /// (MKW_WHEEL_DZ_OUT, STEER_AXIS, PEDAL_DZ_*, FFB_DAMPER, FRICTION, MIN, AIR), nor the developers' (MKW_TEXPRE_MAX_MIB,
+    /// MKW_PRIV_LOG, MKW_TEX_DUP, MKW_SPARSE_SYSMEM, MKW_VK_RT_RESERVE, MKW_WHEEL_FEEL_LOG).
+    /// </summary>
+    internal static bool Has020Rows(string version) => version is "0.1.20" or "0.1.20-mkwmp";
 
     /// <summary>
     /// Where the setup puts the HDR tone mapper's programs (prepare.py <c>tonemap</c>, from 0.1.16).
@@ -111,6 +122,10 @@ public static partial class RecompSettings
         ["MOTION"] = "input", ["RUMBLE_STRENGTH"] = "input", ["RUMBLE_CURVE"] = "input", ["RUMBLE_TRIGGERS"] = "input", ["RENHDRUM"] = "input", ["PAD_LAYOUT"] = "input",
         ["BUTTON_ICONS"] = "input", ["MENU_SHORTCUT"] = "input", ["MOUSE_SENS"] = "input", ["KEYBOARD_MOUSE"] = "input", ["STICK_DEADZONE"] = "input", ["SWITCH2"] = "input", ["PAD_P2"] = "input",
         ["DSU"] = "input", ["DSU_SERVER"] = "input", ["DSU_SLOT"] = "input",
+        ["WHEEL"] = "input", ["WHEEL_RANGE"] = "input", ["WHEEL_LOCK"] = "input", ["WHEEL_DZ_IN"] = "input", ["WHEEL_LINEARITY"] = "input", ["WHEEL_INVERT"] = "input",
+        ["WHEEL_THROTTLE_ON"] = "input", ["WHEEL_THROTTLE_PULSE"] = "input", ["WHEEL_BRAKE_ON"] = "input", ["WHEEL_PADDLE_RIGHT_ACTION"] = "input",
+        ["WHEEL_PADDLE_LEFT_ACTION"] = "input", ["WHEEL_CLUTCH"] = "input", ["WHEEL_FFB_ON"] = "input", ["WHEEL_FFB"] = "input", ["WHEEL_FFB_SPRING"] = "input",
+        ["WHEEL_FFB_ROAD"] = "input", ["WHEEL_FFB_BUMPS"] = "input", ["WHEEL_FFB_RUMBLE"] = "input", ["WHEEL_FFB_SOFTLOCK"] = "input", ["WHEEL_FFB_INVERT"] = "input",
         ["ASYNC_PREEMPT"] = "performance", ["REPLAY_ASYNC"] = "performance", ["FREE_CORES"] = "performance", ["TIMER_1MS"] = "performance",
         ["PIPE_WAIT"] = "performance", ["PIPE_SKIP"] = "performance", ["PIPE_PREBUILD"] = "performance", ["GPL"] = "performance", ["ASTC"] = "performance",
         ["MEMORY"] = "performance", ["TEX_ALIAS"] = "performance", ["FIX_C0"] = "performance", ["FIX_ZERO"] = "performance", ["BIND_SKIP"] = "performance",
@@ -765,6 +780,64 @@ public static partial class RecompSettings
             controls.Insert(controls.Count - 1, GameSetting.Toggle("keyboard_mouse", "Keyboard and mouse",
                 "Off: the game ignores the keyboard and the mouse (controllers only) and the mouse cursor stays free. Esc still opens this menu.",
                 true, Live));
+        }
+        if (Has020Rows(version))
+        {
+            // wheel_page.cpp wheel_rows, after the mouse sensitivity (cfg.c: all [input], live). The game shows them while a
+            // wheel is connected; here the steering and pedal rows while Steer with the wheel is on, the strengths while
+            // force feedback is.
+            var wheelOn = When("wheel", "1");
+            var ffbOn = When("wheel_ffb_on", "1");
+            GameSettingOption[] Acts() => [O("none", "Nothing"), O("drift", "Drift / hop"), O("item", "Item"), O("brake", "Brake"), O("accelerate", "Accelerate")];
+            GameSetting Strength(string id, string label, string description) =>
+                GameSetting.Range(id, label, description, 100, Live, 0, 200, 5, "%") with { Group = "Wheel force feedback", VisibleWhen = ffbOn };
+            controls.AddRange(
+            [
+                GameSetting.Toggle("wheel", "Steer with the wheel",
+                    "Reads the wheel's angle against the steering lock, with its pedals and paddles. Off: the wheel works as its controller mapping makes it, a stick and buttons. The pedals, paddles and wheel buttons are calibrated in the game's own menu (Controls tab) with the wheel connected: until then the pedals do nothing.",
+                    true, Live) with { Group = "Racing wheel" },
+                GameSetting.Range("wheel_range", "Wheel rotation",
+                    "The rotation your wheel's driver is set to, lock to lock (Thrustmaster Control Panel, Logitech G HUB, Fanatec or MOZA software). Set the same here so the angle reads true.",
+                    900, Live, 90, 2520, 10, "°") with { Group = "Wheel steering", VisibleWhen = wheelOn },
+                GameSetting.Range("wheel_lock", "Steering lock",
+                    "How far you turn the wheel for the game's full steering, lock to lock. Lower is quicker; past it the soft lock pushes back.",
+                    180, Live, 40, 1080, 10, "°") with { Group = "Wheel steering", VisibleWhen = wheelOn },
+                GameSetting.Range("wheel_dz_in", "Steering dead zone inside",
+                    "Turn around the centre that does nothing, as a share of half the lock.", 0, Live, 0, 30, 1, "%") with { Group = "Wheel steering", VisibleWhen = wheelOn },
+                GameSetting.Range("wheel_linearity", "Steering linearity",
+                    "1 is straight. Higher is finer around the centre and quicker towards the lock; lower is the opposite.", 1, Live, 0.3, 3, 0.05)
+                    with { Group = "Wheel steering", VisibleWhen = wheelOn },
+                GameSetting.Toggle("wheel_invert", "Reverse steering", "For a wheel that reads left as right.", false, Live)
+                    with { Group = "Wheel steering", VisibleWhen = wheelOn },
+                GameSetting.Range("wheel_throttle_on", "Accelerator threshold",
+                    "How far the accelerator goes down before the kart accelerates. Mario Kart's accelerator is on or off.", 25, Live, 5, 95, 5, "%")
+                    with { Group = "Pedals and paddles", VisibleWhen = wheelOn },
+                GameSetting.Toggle("wheel_throttle_pulse", "Partial throttle",
+                    "Part throttle presses the accelerator for that share of the time, so half travel gives about half the acceleration. Off: on or off at the threshold.",
+                    false, Live) with { Group = "Pedals and paddles", VisibleWhen = wheelOn },
+                GameSetting.Range("wheel_brake_on", "Brake threshold",
+                    "How far the brake goes down before the kart brakes or reverses.", 40, Live, 5, 95, 5, "%") with { Group = "Pedals and paddles", VisibleWhen = wheelOn },
+                GameSetting.Choice("wheel_paddle_right_action", "Right paddle",
+                    "What the paddle does in the game. Calibrate first, so the game knows which button it is.", "drift", Live, Acts())
+                    with { Group = "Pedals and paddles", VisibleWhen = wheelOn },
+                GameSetting.Choice("wheel_paddle_left_action", "Left paddle",
+                    "What the paddle does in the game. Calibrate first, so the game knows which button it is.", "item", Live, Acts())
+                    with { Group = "Pedals and paddles", VisibleWhen = wheelOn },
+                GameSetting.Choice("wheel_clutch", "Clutch pedal",
+                    "What the clutch does in the game. Drift makes a clutch kick start a drift.", "none", Live, Acts())
+                    with { Group = "Pedals and paddles", VisibleWhen = wheelOn },
+                GameSetting.Toggle("wheel_ffb_on", "Force feedback",
+                    "The road, the soft lock and the game's own rumble through the wheel's motor.", true, Live) with { Group = "Wheel force feedback" },
+                Strength("wheel_ffb", "Overall strength", "Scales every force. Lower it if the wheel clips (its strongest forces all feel the same)."),
+                Strength("wheel_ffb_spring", "Centring", "The pull back to centre: light when slow, strong at speed, almost gone in the air."),
+                Strength("wheel_ffb_road", "Road feel", "The slide's pull through corners and drifts, from the kart's speed and turn, read from the game's camera."),
+                Strength("wheel_ffb_bumps", "Bumps and hits", "A thud for landings and for hitting a wall, a kart or an item."),
+                Strength("wheel_ffb_rumble", "Game rumble", "The game's own vibration (items, boosts, hits, rough ground) played on the wheel."),
+                Strength("wheel_ffb_softlock", "Soft lock", "A wall at the steering lock, so a wheel set to a wider rotation stops where the game's steering does."),
+                GameSetting.Toggle("wheel_ffb_invert", "Reverse force",
+                    "The game finds the way your wheel pushes by itself, with a short nudge in the menus after it connects. Turn this on only if the soft lock pushes past the lock instead of stopping it.",
+                    false, Live) with { Group = "Wheel force feedback", VisibleWhen = ffbOn },
+            ]);
         }
 
         var general = new List<GameSetting>

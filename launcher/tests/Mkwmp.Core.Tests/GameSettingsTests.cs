@@ -99,7 +99,7 @@ public class GameSettingsTests
     {
         var (_, install, ini, _) = Game();
         GameSettingsSchema For(string version) => RecompSettings.Schema(install with { Version = version }, NoEnv)!;
-        Assert.Equal(["0.1.15", "0.1.15-mkwmp", "0.1.16", "0.1.16-mkwmp", "0.1.16-mkwmp.1", "0.1.17", "0.1.18", "0.1.18-mkwmp", "0.1.19", "0.1.19-mkwmp"], RecompSettings.Runtimes);
+        Assert.Equal(["0.1.15", "0.1.15-mkwmp", "0.1.16", "0.1.16-mkwmp", "0.1.16-mkwmp.1", "0.1.17", "0.1.18", "0.1.18-mkwmp", "0.1.19", "0.1.19-mkwmp", "0.1.20", "0.1.20-mkwmp"], RecompSettings.Runtimes);
         string[] rows016 = ["hdr_tonemap", "hdr_peak", "hdr_white", "keyboard_mouse", "gb_mature"];
 
         // upstream 0.1.15: no Logic rate (it came right after that release) and none of 0.1.16's rows
@@ -112,16 +112,17 @@ public class GameSettingsTests
         Assert.All(rows016, id => Assert.Null(fork15.Find(id)));
         Assert.Equal(v15.Settings.Count() + 1, fork15.Settings.Count());
 
-        foreach (var version in new[] { "0.1.16", "0.1.16-mkwmp", "0.1.16-mkwmp.1", "0.1.17", "0.1.18", "0.1.18-mkwmp", "0.1.19", "0.1.19-mkwmp" })
+        foreach (var version in new[] { "0.1.16", "0.1.16-mkwmp", "0.1.16-mkwmp.1", "0.1.17", "0.1.18", "0.1.18-mkwmp", "0.1.19", "0.1.19-mkwmp", "0.1.20", "0.1.20-mkwmp" })
         {
             var s = For(version);
-            var has019 = version is "0.1.19" or "0.1.19-mkwmp";
+            var has020 = version is "0.1.20" or "0.1.20-mkwmp";
+            var has019 = version is "0.1.19" or "0.1.19-mkwmp" || has020;
             var has018 = version is "0.1.18" or "0.1.18-mkwmp" || has019;
             var has017 = version is "0.1.17" || has018;
             // 0.1.19 took the Logic rate out (#817) and ignores logic_hz in mkw.ini
             Assert.Equal(!has019, s.Find("logic_hz") is not null);
             Assert.Equal(fork15.Settings.Count() + rows016.Length + (has017 ? Rows017.Length : 0) + (has018 ? Rows018.Length : 0)
-                + (has019 ? Rows019.Length - 1 : 0), s.Settings.Count());
+                + (has019 ? Rows019.Length - 1 : 0) + (has020 ? Rows020.Length : 0), s.Settings.Count());
             Assert.All(Rows017, id => Assert.Equal(has017, s.Find(id) is not null));
             Assert.All(Rows018, id => Assert.Equal(has018, s.Find(id) is not null));
             Assert.All(Rows019, id => Assert.Equal(has019, s.Find(id) is not null));
@@ -148,7 +149,8 @@ public class GameSettingsTests
             // where the game's menu has them: after HDR on Screen, before the mouse sensitivity on Controls, on General
             var screen = s.Categories.Single(c => c.Id == "screen").Settings.Select(x => x.Id).ToList();
             Assert.Equal(["hdr", "hdr_tonemap", "hdr_peak", "hdr_white"], screen[^4..]);
-            var controls = s.Categories.Single(c => c.Id == "controls").Settings.Select(x => x.Id).ToList();
+            // (0.1.20's racing wheel rows come after the mouse sensitivity, as in the game)
+            var controls = s.Categories.Single(c => c.Id == "controls").Settings.Select(x => x.Id).TakeWhile(id => id != "wheel").ToList();
             Assert.Equal(["stick_deadzone", "keyboard_mouse", "mouse_sens"], controls[^3..]);
             Assert.Equal("gb_mature", s.Categories.Single(c => c.Id == "general").Settings[^1].Id);
             // LAN play stays out, with 0.1.16's LAN network row; so do the keys the game keeps for itself
@@ -242,7 +244,7 @@ public class GameSettingsTests
     public void The_019_rows_are_the_game_s_and_the_logic_rate_is_gone()
     {
         var (_, install, ini, _) = Game();
-        foreach (var version in new[] { "0.1.19", "0.1.19-mkwmp" })
+        foreach (var version in new[] { "0.1.19", "0.1.19-mkwmp", "0.1.20", "0.1.20-mkwmp" })
         {
             var v19 = install with { Version = version };
             var s = RecompSettings.Schema(v19, NoEnv)!;
@@ -281,6 +283,67 @@ public class GameSettingsTests
         Assert.All(Rows019, id => Assert.Null(v18.Find(id)));
         Assert.DoesNotContain(v18.Find("menu_lang")!.Options, o => o.Value == "vi");
         Assert.NotNull(v18.Find("logic_hz"));
+    }
+
+    /// <summary>0.1.20's racing wheel rows (wheel_page.cpp, #966), without the calibration's.</summary>
+    private static readonly string[] Rows020 =
+    [
+        "wheel", "wheel_range", "wheel_lock", "wheel_dz_in", "wheel_linearity", "wheel_invert", "wheel_throttle_on", "wheel_throttle_pulse",
+        "wheel_brake_on", "wheel_paddle_right_action", "wheel_paddle_left_action", "wheel_clutch", "wheel_ffb_on", "wheel_ffb",
+        "wheel_ffb_spring", "wheel_ffb_road", "wheel_ffb_bumps", "wheel_ffb_rumble", "wheel_ffb_softlock", "wheel_ffb_invert",
+    ];
+
+    private static readonly string[] WheelActions = ["wheel_paddle_right_action", "wheel_paddle_left_action", "wheel_clutch"];
+    private static readonly string[] WheelStrengths = ["wheel_ffb", "wheel_ffb_spring", "wheel_ffb_road", "wheel_ffb_bumps", "wheel_ffb_rumble", "wheel_ffb_softlock"];
+
+    [Fact]
+    public void The_020_wheel_rows_are_the_game_s_after_the_mouse_sensitivity()
+    {
+        var (_, install, ini, _) = Game();
+        foreach (var version in new[] { "0.1.20", "0.1.20-mkwmp" })
+        {
+            var v20 = install with { Version = version };
+            var s = RecompSettings.Schema(v20, NoEnv)!;
+            // the game's order, after the mouse sensitivity; every row live (cfg.c LIVE)
+            var controls = s.Categories.Single(c => c.Id == "controls").Settings.ToList();
+            Assert.Equal(Rows020, controls.SkipWhile(x => x.Id != "wheel").Select(x => x.Id));
+            Assert.Equal("mouse_sens", controls[controls.FindIndex(x => x.Id == "wheel") - 1].Id);
+            Assert.All(Rows020, id => Assert.False(s.Find(id)!.RequiresRestart));
+            // cfg.c's defaults and ranges
+            var wheel = s.Find("wheel")!;
+            Assert.Equal((GameSettingKind.Toggle, "1", "Steer with the wheel", "Racing wheel"), (wheel.Kind, wheel.Default, wheel.Label, wheel.Group));
+            var range = s.Find("wheel_range")!;
+            Assert.Equal(("900", 90.0, 2520.0, "Wheel steering"), (range.Default, range.Min, range.Max, range.Group));
+            var lockTo = s.Find("wheel_lock")!;
+            Assert.Equal(("180", 40.0, 1080.0), (lockTo.Default, lockTo.Min, lockTo.Max));
+            Assert.Equal(("1", 0.3, 3.0), (s.Find("wheel_linearity")!.Default, s.Find("wheel_linearity")!.Min, s.Find("wheel_linearity")!.Max));
+            Assert.Equal(("25", "40"), (s.Find("wheel_throttle_on")!.Default, s.Find("wheel_brake_on")!.Default));
+            Assert.Equal(("drift", "item", "none"), (s.Find("wheel_paddle_right_action")!.Default, s.Find("wheel_paddle_left_action")!.Default, s.Find("wheel_clutch")!.Default));
+            Assert.All(WheelActions, id => Assert.Equal(["none", "drift", "item", "brake", "accelerate"], s.Find(id)!.Options.Select(o => o.Value)));
+            Assert.Equal(("1", "Wheel force feedback"), (s.Find("wheel_ffb_on")!.Default, s.Find("wheel_ffb_on")!.Group));
+            Assert.All(WheelStrengths, id =>
+            {
+                var x = s.Find(id)!;
+                Assert.Equal(("100", 0.0, 200.0, "wheel_ffb_on"), (x.Default, x.Min, x.Max, x.VisibleWhen!.Setting));
+            });
+            // the steering and pedal rows show while the wheel steers
+            Assert.All(Rows020.Where(id => id is not ("wheel" or "wheel_ffb_on") && !id.StartsWith("wheel_ffb", StringComparison.Ordinal)),
+                id => Assert.Equal(("wheel", "1"), (s.Find(id)!.VisibleWhen!.Setting, s.Find(id)!.VisibleWhen!.Values.Single())));
+
+            // all in [input], as cfg.c's rows
+            File.WriteAllText(ini, "");
+            var target = new MkwRecompTarget("1.4.0") { RunningOverride = () => false };
+            RecompSettings.Write(target, v20, new Dictionary<string, string?> { ["wheel_lock"] = "270", ["wheel_ffb_road"] = "150", ["wheel_clutch"] = "drift" }, NoEnv);
+            var text = File.ReadAllText(ini).Replace("\r\n", "\n", StringComparison.Ordinal);
+            Assert.Contains("[input]\n", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("[display]", text, StringComparison.Ordinal);
+            var read = RecompSettings.Read(v20, NoEnv);
+            Assert.Equal(("270", "150", "drift"), (read["wheel_lock"], read["wheel_ffb_road"], read["wheel_clutch"]));
+            Assert.Throws<LauncherException>(() => RecompSettings.Write(target, v20, One("wheel_lock", "5000"), NoEnv));
+        }
+        // none of them before 0.1.20
+        var v19 = RecompSettings.Schema(install with { Version = "0.1.19-mkwmp" }, NoEnv)!;
+        Assert.All(Rows020, id => Assert.Null(v19.Find(id)));
     }
 
     [Fact]
