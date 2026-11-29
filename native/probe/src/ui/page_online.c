@@ -26,7 +26,7 @@ static const struct {
     .reading = K("online.reading", "Reading..."),
     .nx_title = "Nextendo Network",
     .nx_signed_in = K("online.nx_signed_in", "Signed in as %s"),
-    .nx_signed_out = K("online.nx_signed_out", "Not signed in. Sign in from Mods > MKWMP > Options > Servers."),
+    .nx_signed_out = K("online.nx_signed_out", "Not signed in. Sign in from Mods > MKWMP > Options > Profile."),
     .nx_no_mkwmp = K("online.nx_no_mkwmp", "Online play goes to Nextendo Network. No MKWMP server is contacted."),
     .nx_can = K("online.nx_can", "This account can go online."),
     .no_server = K("online.no_server", "No server chosen"),

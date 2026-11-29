@@ -83,7 +83,7 @@ NATIVE_UI_LIBS_POSIX = ["-lpthread", "-ldl"]
 # Nextendo and the page "blocked" (ui/page_nextendo.c). They call sockets (the browser's answer on 127.0.0.1) and
 # plat.h's secrets, random bytes and browser (plat_secret_*.c: the data protection API on Windows, crypt32).
 NATIVE_UI = NATIVE_UI + ["online/nx_crypto.c", "online/nx_json.c", "online/nextendo_auth.c", "online/nx_friends.c",
-                         "online/nx_avatars.c", "ui/page_nextendo.c"]
+                         "online/nx_avatars.c", "ui/page_nextendo.c", "ui/avatar_pic.c", "ui/stbi.c"]
 NATIVE_UI_NEEDS_WIN = NATIVE_UI_NEEDS_WIN + ["plat_net_win.c", "plat_secret_win.c"]
 NATIVE_UI_NEEDS_POSIX = NATIVE_UI_NEEDS_POSIX + ["plat_net_posix.c", "plat_secret_posix.c"]
 NATIVE_UI_LIBS_WIN = NATIVE_UI_LIBS_WIN + ["-lws2_32", "-lcrypt32"]
@@ -451,7 +451,8 @@ def test_servers(zig, windows, target, out_dir):
 
 
 NEXTENDO_TEST = ["online/core.c", "ui/ui.c", "online/nx_crypto.c", "online/nx_json.c", "online/nextendo_auth.c",
-                 "online/nx_friends.c", "online/nx_avatars.c", "ui/page_nextendo.c"] + STRINGS
+                 "online/nx_friends.c", "online/nx_avatars.c", "ui/page_nextendo.c", "ui/avatar_pic.c", "ui/stbi.c", "online/account.c",
+                 "ui/page_profile.c", "seatapi.c"] + STRINGS
 
 
 def test_nx_account(zig, windows, target, out_dir):

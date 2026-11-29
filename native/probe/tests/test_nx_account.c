@@ -23,7 +23,9 @@
 #include "../src/online/nx_friends.h"
 #include "../src/online/nx_json.h"
 #include "../src/plat_http.h"
+#include "../src/ui/avatar_pic.h"
 #include "../src/ui/page_nextendo.h"
+#include "../src/ui/page_profile.h"
 #include "../src/ui/page_servers.h"
 #include "../src/ui/ui.h"
 
@@ -48,7 +50,8 @@ static char g_text[16384];
 // ui/pages.c's part for this test: the Options page and this package's entry, nothing of the other packages.
 int mkwmp_ui_pages_register(void) {
     if (!ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_SIDEBAR_CONTENT, .id = "options", .title = "MKWMP"})) return 0;
-    mkwmp_page_servers_register(20);   // the provider choice, with the Nextendo account as its page
+    page_profile_register(10);         // the account while Nextendo is the provider
+    mkwmp_page_servers_register(20);   // the provider choice, with the Nextendo network's state
     mkwmp_page_nextendo_register(60);
     return 1;
 }
@@ -516,7 +519,9 @@ static int browser_goes(const char *how) {
 // Options > Servers with the provider Nextendo: the choice, then the account (the announcer is a closed local port: a
 // switch to MKWMP servers in this test never reaches a real one).
 #define PROVIDER_NX "section \"Choose your provider\"\nrow_choice srv.provider \"Provider\" 1 [MKWMP|Nextendo]\n"
-static int build_page(void) { return fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text); }
+// Options > Profile: the Nextendo account; Options > Servers: the provider and the network's state
+static int build_page(void) { return fake_ui_build(MKW_UI_NAV_ITEM, "options/profile", 0, g_text, sizeof g_text); }
+static int build_servers(void) { return fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text); }
 
 static void vault(char *out, size_t cap) {   // the refresh token the protected file holds now ("" when none)
     static char path[1000];
@@ -554,14 +559,20 @@ static void sign_in_and_use(void) {
     fake_ui_setting("play_on", "nextendo");
     fake_ui_setting("beholder", "http://127.0.0.1:9");
     assert(mkwmp_ui_start(fake_ui_api(), "test") && nextendo_service_threads() == 1);
+    nx_avatars_enable(0);   // the page turned them on (the fake has textures): the pictures section below does it itself
     fake_ui_dump(g_text, sizeof g_text);
-    EXPECT_TEXT(g_text, "page options sidebar \"MKWMP\"\nnav options/servers \"Servers\" icon=globe order=20\npage hidden-servers content \"Hidden servers\"\n"
+    EXPECT_TEXT(g_text, "page options sidebar \"MKWMP\"\nnav options/profile \"Profile\" icon=user order=10\nnav options/servers \"Servers\" icon=globe order=20\npage hidden-servers content \"Hidden servers\"\n"
                         "page blocked content \"Blocked Players\"\n");
     WAIT(view().loaded);
     assert(!view().linked && view().play_on == NX_PLAY_NEXTENDO && !view().mode && !view().in_game);
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 1, g_text, sizeof g_text) == 7);
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 1, g_text, sizeof g_text) == 5);
     EXPECT_TEXT(g_text,
                 PROVIDER_NX
+                "section \"Nextendo Network\"\n"
+                "text warn \"Not signed in to Nextendo Network.\"\n"
+                "text dim \"Your Nextendo account is in Options > Profile.\"\n");
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/profile", 1, g_text, sizeof g_text) == 5);
+    EXPECT_TEXT(g_text,
                 "section \"Nextendo Network\"\n"
                 "text normal \"Sign in with your Nextendo account to race online on Nextendo Network.\"\n"
                 "text dim \"The sign-in opens nextendo.network in your browser and stays on this device. Nothing of it is sent to MKWMP servers.\"\n"
@@ -642,14 +653,20 @@ static void sign_in_and_use(void) {
     // who the account is and whether it may go online: asked once, shown
     WAIT(view().standing == NX_STANDING_ALLOWED && !view().checking);
     assert(build_page() >= 9);
-    WAIT((build_page(), nx_friends_lobby_players() == 10));   // the count is asked for while the page shows it
-    assert(build_page() == 12 + HAVE_CLIPBOARD);
+    WAIT((build_servers(), nx_friends_lobby_players() == 10));   // the count is asked for while Servers shows it
+    assert(build_servers() == 6);
     EXPECT_TEXT(g_text,
                 PROVIDER_NX
                 "section \"Nextendo Network\"\n"
-                "card nx.account \"bia\" \"Friend code SW-1111-2222-3333\" icon=user ok\n"
-                "text ok \"This account can go online.\"\n"
+                "text ok \"Connected to Nextendo Network.\"\n"
                 "text dim \"Players in lobbies now: 10\"\n"
+                "text dim \"Your Nextendo account is in Options > Profile.\"\n");
+    assert(build_page() == 10 + HAVE_CLIPBOARD);
+    EXPECT_TEXT(g_text,
+                "section \"Nextendo Network\"\n"
+                "card nx.account \"bia\" \"Friend code SW-1111-2222-3333\" icon=avatar ok\n"
+                "text dim \"Account ID: 1001\"\n"
+                "text ok \"This account can go online.\"\n"
                 "row_action nx.check \"Check again\"\n"
 #ifdef _WIN32
                 "row_action nx.copycode \"Copy friend code\" \"SW-1111-2222-3333\"\n"
@@ -842,10 +859,22 @@ static void sign_in_and_use(void) {
     char path[1000], other[1000];
     assert(nx_avatars_path(1001, path, sizeof path) && !nx_avatars_path(1003, other, sizeof other) && !nx_avatars_path(1004, other, sizeof other) &&
            !nx_avatars_path(1002, other, sizeof other));
-    assert(strstr(path, "nextendo-avatars") && !strstr(path, "1001") && strstr(path, ".img") && file_holds(path, "\xff\xd8\xff\xe0"));
+    assert(strstr(path, "nextendo-avatars") && !strstr(path, "1001") && strstr(path, ".img") && file_holds(path, "\x89PNG"));
     nx_friends_open();
     plat_sleep_ms(400);
     assert(calls("/api/avatar") == asked);   // nothing is due: nothing is asked
+    // the account's card: its picture is a texture (made once); a picture that does not decode leaves the letter disc
+    int made0 = 0, made1 = 0;
+    fake_ui_texture_calls(&made0, NULL, NULL);
+    build_page();
+    assert(strstr(g_text, "card nx.account \"bia\" \"Friend code SW-1111-2222-3333\" icon=avatar+texture ok\n"));
+    uint32_t tex = avatar_texture(1001);
+    assert(tex && avatar_texture(1001) == tex && avatar_textures_created() == 1);
+    fake_ui_texture_calls(&made1, NULL, NULL);
+    assert(made1 == made0 + 1);
+    assert(avatar_texture(1006) == 0 && avatar_texture(1006) == 0 && avatar_texture(1003) == 0 && avatar_textures_created() == 1);
+    fake_ui_texture_calls(&made1, NULL, NULL);
+    assert(made1 == made0 + 1);   // the JPEG header of 1006 does not decode: nothing is uploaded
     nx_avatars_forget();                     // "the next process" reads the folder's index
     nx_avatars_held(&count, &bytes);
     assert(count == 4 && bytes == 4 * 1988 && nx_avatars_path(1001, other, sizeof other) && !strcmp(path, other));
@@ -870,15 +899,16 @@ static void sign_in_and_use(void) {
 
     // ---- the choice of network: MKWMP servers (friends see the player offline, nothing of the lists stays), and back
     fake_ui_value_int("srv.provider", 0);
-    build_page();
+    build_servers();
     WAIT(!view().mode && view().play_on == NX_PLAY_MKWMP && fake_ui_setting_is("play_on", "mkwmp"));
     WAIT(presence_said() == 0 && (nx_friends_view(&fv), !fv.on && !fv.loaded && fv.list.n_friends == 0));
     assert(view().linked);   // the account stays linked
-    build_page();
-    assert(strstr(g_text, "row_choice srv.provider \"Provider\" 0 [MKWMP|Nextendo]\n") && !strstr(g_text, "nx.signout"));
+    build_servers();
+    assert(strstr(g_text, "row_choice srv.provider \"Provider\" 0 [MKWMP|Nextendo]\n") && !strstr(g_text, "nx.signout") &&
+           !strstr(g_text, "Nextendo Network\"\n"));
     assert(fake_ui_build(MKW_UI_PAGE, "blocked", 1, g_text, sizeof g_text) == 1);
     fake_ui_value_int("srv.provider", 1);
-    build_page();
+    build_servers();
     WAIT(view().mode && fake_ui_setting_is("play_on", "nextendo"));
     WAIT((nx_friends_view(&fv), fv.loaded && fv.list.n_friends == 2));
     fake_ui_value_int("nx.show", 0);   // "Show me online to friends" off: offline is said
@@ -905,12 +935,17 @@ static void sign_in_and_use(void) {
     assert(count == 0 && bytes == 0 && !nx_avatars_path(1001, other, sizeof other) && plat_read_file(path, other, sizeof other) < 0);
     nx_friends_view(&fv);
     assert(!fv.on && !fv.loaded && fv.list.n_friends == 0 && fv.n_blocked == 0);
-    assert(build_page() == 8 && strstr(g_text, "button nx.signin") && strstr(g_text, "text info \"Signed out.\"\n"));
+    assert(build_page() == 6 && strstr(g_text, "button nx.signin") && strstr(g_text, "text info \"Signed out.\"\n"));
     assert(nextendo_call("GET", "/api/oauth/userinfo", NULL, buf, sizeof buf, NULL, NULL) == NXE_SIGNED_OUT);
     nx_avatars_enable(0);
 
     // ---- Play or Quit: on_close stops the service's thread (and the core's) before it returns
     assert(fake_ui_close() == 1 && nextendo_service_threads() == 0 && online_core_threads() == 0 && fake_ui_count(MKW_UI_ANY) == 0);
+    {
+        int destroyed = 0;
+        fake_ui_texture_calls(NULL, NULL, &destroyed);
+        assert(destroyed >= 1);   // the picture's texture went with the core
+    }
     assert(!view().loaded && !nextendo_sign_in());
     printf("end to end: sign-in (no browser, refused, done), rotation (also over a crash and another process), the game's session, "
            "friends, blocked, pictures, 429, the network choice, sign-out\n");
@@ -944,10 +979,11 @@ static void game_host(void) {
     WAIT(view().loaded);
     assert(view().in_game && view().linked && view().mode);
     assert(!nextendo_sign_in() && !nextendo_sign_out() && !nextendo_set_play_on(NX_PLAY_MKWMP));   // fixed while the game runs
-    build_page();
+    build_servers();
     assert(strstr(g_text, "disabled on\nrow_choice srv.provider \"Provider\" 1 [MKWMP|Nextendo]\ndisabled off\n"
-                          "text dim \"The server is chosen in the start screen.") &&
-           strstr(g_text, "button nx.signout \"Sign out\" danger\ndisabled off\n"
+                          "text dim \"The server is chosen in the start screen."));
+    build_page();
+    assert(strstr(g_text, "button nx.signout \"Sign out\" danger\ndisabled off\n"
                           "text dim \"The game cannot change networks or accounts while it runs. Change this from the start screen.\"\n"));
     NxSession *session = calloc(1, sizeof *session);
     assert(session);

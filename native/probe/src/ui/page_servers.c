@@ -262,7 +262,7 @@ static void build_servers(const MkwUiBuilder *b, void *user) {
         P.active = 1;
     } else {
         P.active = 0;
-        mkwmp_nextendo_content(b);
+        mkwmp_nextendo_status(b);
     }
 }
 

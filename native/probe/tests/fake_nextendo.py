@@ -26,7 +26,9 @@ import json
 import secrets
 import sys
 import threading
+import struct
 import urllib.parse
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 CLIENT = "nxc_n38IaT09cMAh"
@@ -61,6 +63,20 @@ NEX = set()
 ONLINE = {"allow": True, "reason": ""}
 LIMITS = {}         # path -> retry_after, for its next call
 STATE = {"calls": {}, "presence": None, "revoked": [], "avatar_auth": 0, "refreshes": 0, "dead_refresh_tries": 0}
+
+
+def make_png(total):
+    """A real 8x8 PNG (RGB gradient) of exactly `total` bytes: a text chunk pads it, so every picture weighs the same."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    rows = b"".join(b"\x00" + bytes(v for x in range(8) for v in (x * 30, y * 30, 128)) for y in range(8))
+    head = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 8, 8, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows))
+    pad = total - len(head) - 12 - 12   # the text chunk and IEND
+    assert pad >= 5
+    return head + chunk(b"tEXt", b"pad\x00" + b"x" * (pad - 4)) + chunk(b"IEND", b"")
+
+
+PNG = make_png(1988)
 
 
 def b64url(raw):
@@ -142,6 +158,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(404, {"error": "none"})
                 if pid == 1003:   # not a picture, whatever it is called
                     return self.send(200, raw=b"<html>" + b"x" * 64, kind="image/jpeg")
+                if pid == 1001:   # the player's own: a picture that decodes (the others are JPEG headers that do not)
+                    return self.send(200, raw=PNG, kind="image/png", headers={"Cache-Control": "public, max-age=300"})
                 seed = (AVATAR.get(pid, "") + str(pid)).encode()
                 return self.send(200, raw=b"\xff\xd8\xff\xe0" + hashlib.sha256(seed).digest() * 62, kind="image/jpeg",
                                  headers={"Cache-Control": "public, max-age=300"})

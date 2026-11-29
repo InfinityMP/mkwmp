@@ -248,7 +248,7 @@ static void test_service(void) {
     assert(friendsvc_threads() == 1 && !friendsvc_act(FRIENDS_ADD, "!") && view()->note == FRIENDS_E_NAME_INVALID);
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/notifications", 1, g_text, sizeof g_text) >= 1);
     WAIT((fake_ui_build(MKW_UI_NAV_ITEM, "options/notifications", 0, g_text, sizeof g_text), strstr(g_text, "row_toggle")));
-    EXPECT_HAS("text dim \"Sign in with Nextendo to get friend notifications (Mods > MKWMP > Options > Servers).\"\n");
+    EXPECT_HAS("text dim \"Sign in with Nextendo to get friend notifications (Mods > MKWMP > Options > Profile).\"\n");
     assert(fake_ui_close() == 1 && friendsvc_threads() == 0 && view()->state == FRIENDSVC_OFF);
 
     // ---- MKWMP servers, step by step: no server, no gamertag, no consent

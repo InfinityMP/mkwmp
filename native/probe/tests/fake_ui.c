@@ -883,11 +883,18 @@ static int b_button(const MkwUiBuilder *b, const char *id, const char *label, ui
     return pressed(b, id);
 }
 
+// icon=NAME for a named icon; icon=avatar for a person's disc, icon=avatar+texture when a picture is on it.
+static void put_icon(const MkwUiBuilder *b, const MkwUiIcon *icon) {
+    if (!icon) return;
+    if (icon->kind == MKW_UI_ICON_NAMED) put(&pass_of(b)->t, " icon=%s", s(icon->name));
+    else if (icon->kind == MKW_UI_ICON_AVATAR) put(&pass_of(b)->t, " icon=avatar%s", icon->texture ? "+texture" : "");
+}
+
 static int b_card(const MkwUiBuilder *b, const char *id, const char *title, const char *text, const MkwUiIcon *icon,
                   uint32_t tone) {
     pass_of(b)->n++;
     put(&pass_of(b)->t, "card %s \"%s\" \"%s\"", s(id), s(title), s(text));
-    if (icon && icon->kind == MKW_UI_ICON_NAMED) put(&pass_of(b)->t, " icon=%s", s(icon->name));
+    put_icon(b, icon);
     put(&pass_of(b)->t, " %s\n", tone_name(tone));
     return pressed(b, id);
 }
@@ -904,7 +911,7 @@ static int b_list_item(const MkwUiBuilder *b, const char *id, const char *title,
     const Event *e = event_of(b, id, EV_ACTIVATE);
     pass_of(b)->n++;
     put(&pass_of(b)->t, "list_item %s \"%s\" \"%s\"", s(id), s(title), s(detail));
-    if (icon && icon->kind == MKW_UI_ICON_NAMED) put(&pass_of(b)->t, " icon=%s", s(icon->name));
+    put_icon(b, icon);
     if (badge) put(&pass_of(b)->t, " badge=%d", (int)badge);
     if (n_actions > 0) put_names(&pass_of(b)->t, actions, n_actions);
     put(&pass_of(b)->t, "\n");

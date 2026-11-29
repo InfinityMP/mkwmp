@@ -80,7 +80,7 @@ static const struct {
 } kNxEn = {
     .locked_title = K("friends_nx.locked_title", "Your Nextendo friends"),
     .locked_text = K("friends_nx.locked_text", "Sign in with Nextendo to see your friends, add new ones and know when they play (Mods > MKWMP > Options > "
-                   "Servers)."),
+                   "Profile)."),
     .my_code = K("friends_nx.my_code", "Your friend code"),
     .copy_desc = K("friends_nx.copy_desc", "Puts your friend code on the clipboard."),
     .copied = K("friends_nx.copied", "Friend code copied."),
@@ -121,7 +121,7 @@ static const struct {
     .test_title = K("notify.test_title", "Luna is online"),
     .test_text = K("notify.test_text", "This is what a friend notification looks like."),
     .locked = K("notify.locked", "Friend notifications need a server (Mods > MKWMP > Options > Servers)."),
-    .locked_nx = K("notify.locked_nx", "Sign in with Nextendo to get friend notifications (Mods > MKWMP > Options > Servers)."),
+    .locked_nx = K("notify.locked_nx", "Sign in with Nextendo to get friend notifications (Mods > MKWMP > Options > Profile)."),
     .is_online = K("notify.is_online", "%s is online"),
     .is_playing = K("notify.is_playing", "%s is playing"),
     .wants = K("notify.wants", "%s wants to be your friend"),

@@ -12,9 +12,11 @@
 // runs, and one process at a time renews the sign-in.
 #include "page_nextendo.h"
 
+#include "avatar_pic.h"
 #include "ui.h"
 
 #include "../online/nextendo_auth.h"
+#include "../online/nx_avatars.h"
 #include "../online/nx_friends.h"
 #include "../plat.h"
 
@@ -77,21 +79,19 @@ void mkwmp_nextendo_content(const MkwUiBuilder *b) {
         uint32_t tone = v.standing == NX_STANDING_ALLOWED ? MKW_UI_TONE_OK
                       : v.standing == NX_STANDING_PROBLEM || !strcmp(v.standing_reason, "suspended") ? MKW_UI_TONE_ERROR
                       : v.standing == NX_STANDING_REFUSED ? MKW_UI_TONE_WARN : MKW_UI_TONE_NORMAL;
-        MkwUiIcon icon = ui_icon("user");
+        // the account's card: its picture (a letter disc until it is there), name, friend code and id
+        uint32_t picture = avatar_texture(v.pid);
+        MkwUiIcon icon = {.kind = MKW_UI_ICON_AVATAR, .texture = picture, .name = v.username};
         if (v.friend_code[0]) snprintf(line, sizeof line, TR("nextendo.friend_code", "Friend code %s"), v.friend_code);
         else snprintf(line, sizeof line, "%s", TR("nextendo.linked_nextendo_account", "Linked Nextendo account"));
         b->card(b, "nx.account", v.username, line, &icon, tone);
+        if (v.pid > 0) {
+            snprintf(line, sizeof line, TR("nextendo.account_id", "Account ID: %lld"), (long long)v.pid);
+            b->text(b, MKW_UI_TONE_DIM, line);
+        }
         if (v.checking) b->busy(b, TR("nextendo.asking_nextendo_network", "Asking Nextendo Network..."));
         else if (v.standing == NX_STANDING_ALLOWED) b->text(b, MKW_UI_TONE_OK, TR("nextendo.this_account_can_go_online", "This account can go online."));
         else if (v.standing != NX_STANDING_NONE) b->text(b, tone, v.standing_text);
-        if (v.mode) {
-            nx_friends_want_lobbies();   // the count is on screen: kept current while it is
-            int players = nx_friends_lobby_players();
-            if (players >= 0) {
-                snprintf(line, sizeof line, TR("nextendo.players_in_lobbies_now", "Players in lobbies now: %d"), players);
-                b->text(b, MKW_UI_TONE_DIM, line);
-            }
-        }
         if (b->row_action(b, "nx.check", TR("nextendo.check_again", "Check again"), NULL, TR("nextendo.asks_nextendo_network_who_the", "Asks Nextendo Network who the account is and whether it can go online.")))
             nextendo_check();
         if (HAVE_CLIPBOARD && v.friend_code[0] &&
@@ -106,7 +106,8 @@ void mkwmp_nextendo_content(const MkwUiBuilder *b) {
             ui_open("blocked");
     }
 
-    // where PLAY goes online is chosen at the top of Options > Servers (the provider), which shows this
+    // where PLAY goes online is chosen at the top of Options > Servers (the provider); Options > Profile shows this
+    // content while Nextendo is the provider
     if (v.in_game) b->disabled(b, 1);
     if (v.linked) {
         b->text(b, MKW_UI_TONE_DIM, TR("nextendo.signing_out_forgets_the_account_on", "Signing out forgets the account on this device. You can sign in again any time."));
@@ -122,6 +123,37 @@ void mkwmp_nextendo_content(const MkwUiBuilder *b) {
     }
     if (v.note[0]) b->text(b, v.note_error ? MKW_UI_TONE_ERROR : MKW_UI_TONE_INFO, v.note);
     if (g_said[0]) b->text(b, MKW_UI_TONE_INFO, g_said);
+}
+
+// Options > Servers while the provider is Nextendo: the network (connected or not, the lobbies) and a pointer to the
+// account, which is on Options > Profile.
+void mkwmp_nextendo_status(const MkwUiBuilder *b) {
+    if (!ui_builder_ok(b)) return;
+    NxView v;
+    nextendo_view(&v);
+    b->section(b, "Nextendo Network");
+    if (!v.loaded) {
+        b->busy(b, TR("nextendo.reading", "Reading..."));
+        return;
+    }
+    uint32_t tone = v.standing == NX_STANDING_ALLOWED ? MKW_UI_TONE_OK
+                  : v.standing == NX_STANDING_PROBLEM || !strcmp(v.standing_reason, "suspended") ? MKW_UI_TONE_ERROR
+                  : v.standing == NX_STANDING_REFUSED ? MKW_UI_TONE_WARN : MKW_UI_TONE_NORMAL;
+    if (!v.linked) b->text(b, MKW_UI_TONE_WARN, TR("servers.nx_signed_out", "Not signed in to Nextendo Network."));
+    else if (v.checking) b->busy(b, TR("nextendo.asking_nextendo_network", "Asking Nextendo Network..."));
+    else if (v.standing == NX_STANDING_ALLOWED) b->text(b, MKW_UI_TONE_OK, TR("servers.nx_connected", "Connected to Nextendo Network."));
+    else if (v.standing != NX_STANDING_NONE && v.standing_text[0]) b->text(b, tone, v.standing_text);
+    else b->text(b, MKW_UI_TONE_NORMAL, TR("nextendo.linked_nextendo_account", "Linked Nextendo account"));
+    if (v.mode) {
+        nx_friends_want_lobbies();   // the count is on screen: kept current while it is
+        int players = nx_friends_lobby_players();
+        if (players >= 0) {
+            char line[120];
+            snprintf(line, sizeof line, TR("nextendo.players_in_lobbies_now", "Players in lobbies now: %d"), players);
+            b->text(b, MKW_UI_TONE_DIM, line);
+        }
+    }
+    b->text(b, MKW_UI_TONE_DIM, TR("servers.nx_profile_hint", "Your Nextendo account is in Options > Profile."));
 }
 
 static void build_blocked(const MkwUiBuilder *b, void *user) {
@@ -159,8 +191,10 @@ static void notice(int tone, const char *id, const char *title, const char *text
 }
 
 void mkwmp_page_nextendo_register(int order) {
-    (void)order;   // no entry of its own: the page "servers" shows the content (mkwmp_nextendo_content)
+    (void)order;   // no entry of its own: Options > Profile shows the content (mkwmp_nextendo_content)
     ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "blocked", UI_TITLE(K("nextendo.blocked_title", "Blocked Players")), .build = build_blocked});
     nextendo_on_notice(notice);
+    const MkwUiApi *ui = ui_api();
+    nx_avatars_enable(ui && ui->texture_create);   // pictures are asked for only where something draws them
     nextendo_service_start();
 }

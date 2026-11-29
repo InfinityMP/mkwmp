@@ -15,7 +15,9 @@
 
 #include "../online/account.h"
 #include "../online/core.h"
+#include "../online/nextendo_auth.h"
 #include "../online/servers.h"
+#include "page_nextendo.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -246,6 +248,11 @@ static void sent(int queued) { F.local = queued ? 0 : S_E_BUSY; }
 void page_profile_build(const MkwUiBuilder *b, void *user) {
     (void)user;
     if (!ui_builder_ok(b)) return;
+    // the provider decides the content: the Nextendo account, or the gamertag and PIN of the MKWMP servers
+    if (nextendo_provider() == NX_PLAY_NEXTENDO) {
+        mkwmp_nextendo_content(b);
+        return;
+    }
     OnlineSnapshot s;
     online_core_snapshot(&s);
     const OnlineAccount *a = &s.acct;
