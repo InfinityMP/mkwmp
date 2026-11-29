@@ -62,10 +62,10 @@
 #include <string.h>
 
 // The one mkw-recomp the mod runs on (launcher/src/Mkwmp.Core/Targets/MkwRecomp/Recomp.cs, Supported): its plugin API's
-// port_version, exactly; or MKWMP's own build of that release (the fork's tags: "0.1.19-mkwmp", "0.1.19-mkwmp.1", as
+// port_version, exactly; or MKWMP's own build of that release (the fork's tags: "0.1.20-mkwmp", "0.1.20-mkwmp.1", as
 // 0.1.15-mkwmp and 0.1.16-mkwmp.1 were), which adds plugin API 5 and 6 to it. What the runtime can do is never read
 // from this string: every entry is taken by the size of its table (overlay.c, ingame.h, camera.c).
-#define MKWMP_RECOMP_VERSION "0.1.19"
+#define MKWMP_RECOMP_VERSION "0.1.20"
 #define MKWMP_RECOMP_FORK "-mkwmp"
 
 static int recomp_supported(const char *version) {
@@ -73,7 +73,7 @@ static int recomp_supported(const char *version) {
     if (!version || strncmp(version, MKWMP_RECOMP_VERSION, n) != 0) return 0;
     const char *rest = version + n;
     if (!*rest) return 1;                                   // the official release
-    if (strncmp(rest, MKWMP_RECOMP_FORK, m) != 0) return 0; // "0.1.190", "0.1.19-other"
+    if (strncmp(rest, MKWMP_RECOMP_FORK, m) != 0) return 0; // "0.1.200", "0.1.20-other"
     return !rest[m] || rest[m] == '.';                      // "-mkwmp", "-mkwmp.1"
 }
 

@@ -229,7 +229,7 @@ internal sealed class Rig : IAsyncDisposable
 
     static Rig()
     {
-        // MKWMP runs on 0.1.19-mkwmp only; these older games still exercise the winmm.dll patch and the mod on an earlier runtime.
+        // MKWMP runs on 0.1.20-mkwmp only; these older games still exercise the winmm.dll patch and the mod on an earlier runtime.
         Recomp.TestSupported[LegacyVersion] = false;
         Recomp.TestSupported[LegacyModVersion] = true;
         Recomp.TestExes[Updater.Sha256Hex(TestExe)] = LegacyVersion;

@@ -155,7 +155,7 @@ public sealed partial class DesignLauncher : ILauncher
     public GameView Game { get; private set; } = new(
         [new TargetInfo("mkw-recomp", "mkw-recomp", "the folder with mkw.exe",
             TargetCapabilities.Friends | TargetCapabilities.VoiceChat | TargetCapabilities.Camera | TargetCapabilities.FriendRooms | TargetCapabilities.Launch | TargetCapabilities.OwnLauncher) { GameVersions = ["1.8.0"] }],
-        new GameInstall("mkw-recomp", @"C:\Games\MKW\mkw-recomp", @"C:\Games\MKW\mkw-recomp\mkw.exe", "0.1.19-mkwmp", "1.8.0", null),
+        new GameInstall("mkw-recomp", @"C:\Games\MKW\mkw-recomp", @"C:\Games\MKW\mkw-recomp\mkw.exe", "0.1.20-mkwmp", "1.8.0", null),
         new TargetCheck(TargetStatus.Ready, null, null, null, null),
         DemoMod,
         false, false, null, false);
@@ -348,7 +348,7 @@ public sealed partial class DesignLauncher : ILauncher
             case "wrong-runtime":
                 Change(() =>
                 {
-                    var problem = CoreStrings.RecompProblemOther("0.1.11", "0.1.19-mkwmp");
+                    var problem = CoreStrings.RecompProblemOther("0.1.11", "0.1.20-mkwmp");
                     Game = Game with
                     {
                         Install = Game.Install! with { Version = "0.1.11" },
