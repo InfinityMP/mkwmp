@@ -58,6 +58,11 @@ int ui_open(const char *page_id);      // shows a page of the mod's over the cur
 // helpers do not wrap (textures for a canvas: texture_create, texture_update, texture_destroy).
 const MkwUiApi *ui_api(void);
 void ui_invalidate(void);
+// A person's row in a list (between list_begin and list_end): their avatar (a disc with the name's first letter, the
+// picture over it when texture is not 0; avatar_pic.h) via list_item2, or the named "user" icon on a runtime without it.
+// name: whose avatar (NULL: title). tone: MKW_UI_TONE_* of detail (list_item2 only). The returns of list_item.
+int ui_person_item(const MkwUiBuilder *b, const char *id, const char *name, const char *title, const char *detail, uint32_t texture,
+                   uint32_t tone, const char *const *actions, int n_actions);
 static inline MkwUiIcon ui_icon(const char *name) {   // an icon of the runtime's set ("friends", "user", "globe"...)
     return (MkwUiIcon){.kind = name ? MKW_UI_ICON_NAMED : MKW_UI_ICON_NONE, .name = name};
 }

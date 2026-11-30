@@ -160,6 +160,18 @@ const MkwUiApi *ui_api(void) {
     return ui;
 }
 
+int ui_person_item(const MkwUiBuilder *b, const char *id, const char *name, const char *title, const char *detail, uint32_t texture,
+                   uint32_t tone, const char *const *actions, int n_actions) {
+    if (b && MKW_UI_HAS(b, MkwUiBuilder, list_item2) && b->list_item2) {
+        MkwUiListItem li = {.size = sizeof li, .id = id, .title = title, .detail = detail ? detail : "", .badge = MKW_UI_BADGE_NONE,
+                            .tone = tone, .actions = actions, .n_actions = n_actions};
+        li.icon = (MkwUiIcon){.kind = MKW_UI_ICON_AVATAR, .texture = texture, .name = name && name[0] ? name : title};
+        return b->list_item2(b, &li);
+    }
+    MkwUiIcon icon = ui_icon("user");   // a runtime from before list_item2: the named icon
+    return b->list_item(b, id, title, detail ? detail : "", &icon, MKW_UI_BADGE_NONE, actions, n_actions);
+}
+
 void ui_invalidate(void) {
     plat_lock(&g_lock);
     if (g_ui) g_ui->invalidate(g_ui->ctx);

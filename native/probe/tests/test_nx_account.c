@@ -834,8 +834,8 @@ static void sign_in_and_use(void) {
     EXPECT_TEXT(g_text,
                 "text dim \"Blocked players are not your friends and cannot send you friend requests.\"\n"
                 "list_begin blocked.list \"Nobody is blocked.\"\n"
-                "list_item blocked.1007 \"Old\" \"SW-7777-8888-9999\" icon=user [Unblock]\n"
-                "list_item blocked.1002 \"Luna\" \"SW-2222-3333-4444\" icon=user [Unblock]\n"
+                "list_item blocked.1007 \"Old\" \"SW-7777-8888-9999\" icon=avatar [Unblock]\n"
+                "list_item blocked.1002 \"Luna\" \"SW-2222-3333-4444\" icon=avatar [Unblock]\n"
                 "list_end\n"
                 "text info \"Luna is blocked.\"\n");
     fake_ui_press_action("blocked.1007", 0);

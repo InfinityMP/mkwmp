@@ -264,8 +264,8 @@ int main(int argc, char **argv) {
         "row_toggle camera.on \"Use camera in private rooms\" off\n"
         "section \"Muted players\"\n"
         "list_begin voice.mutes \"Nobody is muted.\"\n"
-        "list_item mute.123 \"Bia\" \"\" icon=user [Unmute]\n"
-        "list_item mute.456 \"Unknown player\" \"\" icon=user [Unmute]\n"
+        "list_item mute.123 \"Bia\" \"\" icon=avatar [Unmute]\n"
+        "list_item mute.456 \"Unknown player\" \"\" icon=avatar [Unmute]\n"
         "list_end\n");
     // (voice.in's index is 3: the saved device that is not listed)
 
@@ -505,14 +505,14 @@ int main(int argc, char **argv) {
     for (uint64_t until = plat_ms() + 20000; plat_ms() < until && !has("list_item vp."); plat_sleep_ms(2)) build("online/voice", 0);
     wait_for("online/voice", "list_item mute.4242 \"Caio\"");   // the muted players are read on the worker too
     char luz_line[160], bia_line[160];
-    snprintf(luz_line, sizeof luz_line, "list_item vp.%llu \"Luz (you)\" \"\"\n", (unsigned long long)luz);
-    snprintf(bia_line, sizeof bia_line, "list_item vp.%llu \"Player\" \"Talking\" icon=mic [Mute]\n", (unsigned long long)bia);
+    snprintf(luz_line, sizeof luz_line, "list_item vp.%llu \"Luz (you)\" \"\" icon=avatar\n", (unsigned long long)luz);
+    snprintf(bia_line, sizeof bia_line, "list_item vp.%llu \"Player\" \"Talking\" icon=avatar [Mute]\n", (unsigned long long)bia);
     assert(has("section \"Voice\"\ncard voice.state \"In a friend room\" \"Voice is on: everyone in the room hears everyone.\" icon=mic ok\n"
                "list_begin voice.peers \"Nobody else is in the room yet.\"\n"));
     assert(has(luz_line) && has(bia_line));   // yourself has no action: you are not muted from here
-    if (!has("list_item vp.4242 \"Caio\" \"Muted\" [Unmute]\nlist_end\n")) fprintf(stderr, "%s\n", g_text);
-    assert(has("list_item vp.4242 \"Caio\" \"Muted\" [Unmute]\nlist_end\n"));
-    assert(has("section \"Muted players\"\nlist_begin voice.muted \"Nobody is muted.\"\nlist_item mute.4242 \"Caio\" \"\" icon=user [Unmute]\nlist_end\n"));
+    if (!has("list_item vp.4242 \"Caio\" \"Muted\" icon=avatar [Unmute]\nlist_end\n")) fprintf(stderr, "%s\n", g_text);
+    assert(has("list_item vp.4242 \"Caio\" \"Muted\" icon=avatar [Unmute]\nlist_end\n"));
+    assert(has("section \"Muted players\"\nlist_begin voice.muted \"Nobody is muted.\"\nlist_item mute.4242 \"Caio\" \"\" icon=avatar [Unmute]\nlist_end\n"));
     // mute the talker, unmute the muted one
     char id[64];
     snprintf(id, sizeof id, "vp.%llu", (unsigned long long)bia);
@@ -523,7 +523,7 @@ int main(int argc, char **argv) {
     fake_ui_press_action("vp.4242", 0);
     build("online/voice", 0);
     fv.peers[2].muted = 0;   // the library follows the settings within 2 s; its name went with the mute
-    wait_for("online/voice", "list_item vp.4242 \"Player\" \"\" [Mute]");
+    wait_for("online/voice", "list_item vp.4242 \"Player\" \"\" icon=avatar [Mute]");
     // the settings now hold the list the game reads: Bia (no name known to the page: the friends' list is not running)
     char key[40];
     snprintf(key, sizeof key, "%llu", (unsigned long long)bia);

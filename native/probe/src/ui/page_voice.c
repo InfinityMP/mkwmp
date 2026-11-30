@@ -7,10 +7,12 @@
 #include "../camlib.h"
 #include "../online/core.h"
 #include "../online/friendsvc.h"
+#include "../online/nextendo_auth.h"
 #include "../online/voicedev.h"
 #include "../plat.h"
 #include "canvas.h"
 #include "page_camera_test.h"
+#include "page_lobby.h"
 #include "ui.h"
 
 #include "../../../voice/src/mkwmp_voice.h"
@@ -368,9 +370,8 @@ static void mutes_list(const MkwUiBuilder *b, const char *list_id, const char *e
     b->list_begin(b, list_id, empty);
     for (int i = 0; i < n; i++) {
         char id[64];
-        MkwUiIcon icon = ui_icon("user");
         snprintf(id, sizeof id, "mute.%llu", (unsigned long long)mutes[i].account);
-        if (b->list_item(b, id, mutes[i].name[0] ? mutes[i].name : kText.unknown_player, "", &icon, 0, actions, 1) == 2)
+        if (ui_person_item(b, id, mutes[i].name, mutes[i].name[0] ? mutes[i].name : kText.unknown_player, "", 0, MKW_UI_TONE_NORMAL, actions, 1) == 2)
             voicedev_mute(mutes[i].account, mutes[i].name, 0);
     }
     b->list_end(b);
@@ -472,6 +473,9 @@ static void build_room(const MkwUiBuilder *b, void *user) {
         refresh_names();
         OnlineSnapshot snap;
         online_core_snapshot(&snap);
+        NxView nx;
+        nextendo_view(&nx);
+        const int nextendo = nx.loaded && nx.play_on == NX_PLAY_NEXTENDO;
         b->list_begin(b, "voice.peers", kText.nobody);
         for (int i = 0; i < room.n; i++) {
             const VoicePeer *p = &room.peer[i];
@@ -486,7 +490,8 @@ static void build_room(const MkwUiBuilder *b, void *user) {
                                  : muted ? kText.muted : p->talking ? kText.talking : "";
             if (!p->self) actions[n_actions++] = muted ? kText.unmute : kText.mute;
             snprintf(id, sizeof id, "vp.%llu", (unsigned long long)p->account);
-            if (b->list_item(b, id, title, detail, p->talking ? &mic : NULL, 0, actions, n_actions) == 2 && !p->self)
+            if (ui_person_item(b, id, p->self ? snap.name : name, title, detail, p->self ? mkwmp_player_picture(nextendo, "", 1) : 0,
+                               p->talking ? MKW_UI_TONE_OK : MKW_UI_TONE_NORMAL, actions, n_actions) == 2 && !p->self)
                 voicedev_mute(p->account, strcmp(name, kText.player) ? name : "", !muted);   // a name the list does not know is not kept
         }
         b->list_end(b);

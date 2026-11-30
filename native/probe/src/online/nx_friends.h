@@ -100,6 +100,9 @@ uint32_t nx_friends_rev(void);
 void nx_friends_view(NxFriendsView *out);                    // a copy (some 200 KB: not onto a small stack)
 void nx_friends_counts(int *online, int *requests);          // for a badge: friends online or playing, requests waiting
 int nx_friends_blocked(NxPerson *out, int cap, char *note, size_t note_cap, int *note_error, int *busy);
+// The pid of the friend, request, sent request or player met whose id on the game's servers is account (16 hex digits,
+// any case), 0 when the lists do not know them: how a lobby's player gets a picture.
+int64_t nx_friends_pid_of_account(const char *account);
 int nx_friends_lobby_players(void);                          // in the game's lobbies now; -1: not known
 
 // ---- what the player asks for (any thread; each returns at once) ---------------------------------------------------

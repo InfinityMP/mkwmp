@@ -91,6 +91,7 @@
  "friends_nx.copy_failed": "無法複製好友代碼。",
  "friends_nx.empty": "還沒有好友。在上方用好友代碼新增一位吧。",
  "friends_nx.favorite": "加入最愛",
+ "friends_nx.favorite_tag": "最愛",
  "friends_nx.hint": "這些是你的 Nextendo 好友。可以用好友代碼新增好友。",
  "friends_nx.locked_text": "連結你的 Nextendo 帳號，即可查看好友、新增好友並知道他們何時在玩（模組 > MKWMP > 選項 > 個人檔案）。",
  "friends_nx.locked_title": "你的 Nextendo 好友",

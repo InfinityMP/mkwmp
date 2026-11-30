@@ -91,6 +91,7 @@
  "friends_nx.copy_failed": "De vriendcode kon niet worden gekopieerd.",
  "friends_nx.empty": "Nog geen vrienden. Voeg hierboven iemand toe via zijn of haar vriendcode.",
  "friends_nx.favorite": "Toevoegen aan favorieten",
+ "friends_nx.favorite_tag": "Favoriet",
  "friends_nx.hint": "Dit zijn je Nextendo-vrienden. Voeg iemand toe via zijn of haar vriendcode.",
  "friends_nx.locked_text": "Koppel je Nextendo-account om je vrienden te zien, nieuwe toe te voegen en te weten wanneer ze spelen (Mods > MKWMP > Opties > Profiel).",
  "friends_nx.locked_title": "Je Nextendo-vrienden",

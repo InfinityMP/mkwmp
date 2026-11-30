@@ -10,17 +10,21 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { SLOTS = 12, SIDE_MAX = 1024 };   // pictures held as textures at once; the largest side accepted
+// pictures held as textures at once (the runtime allows 64 in all, for every mod); the largest side accepted; the least
+// time between two decodes; how long a picture that was shown stays put
+enum { SLOTS = 40, SIDE_MAX = 1024, DECODE_GAP_MS = 20, KEEP_MS = 3000 };
 
 typedef struct {
     int64_t pid;       // 0: free
     uint64_t file;     // hash of the file's path (the name holds the content's hash)
     uint32_t texture;  // 0: the file did not decode
     unsigned age;
+    uint64_t used_ms;  // when a build last asked for it
 } Slot;
 
 static PlatLock g_lock = PLAT_LOCK_INIT;
 static Slot g_slot[SLOTS];
+static uint64_t g_last_decode_ms;
 static unsigned g_clock;
 static int g_created, g_hooked;
 
@@ -70,19 +74,33 @@ uint32_t avatar_texture(int64_t pid) {
         if (s->age < oldest->age) oldest = s;
     }
     uint32_t tex = 0;
+    const uint64_t now = plat_ms();
     if (mine && mine->file == file) {   // the same file (or still none): what is held
         mine->age = ++g_clock;
+        mine->used_ms = now;
         tex = mine->texture;
         plat_unlock(&g_lock);
         return tex;
     }
-    if (mine) drop(mine, ui);   // another picture, or none any more
     if (!have) {
+        if (mine) drop(mine, ui);   // the picture went
         plat_unlock(&g_lock);
         return 0;
     }
-    Slot *at = mine ? mine : free_slot ? free_slot : oldest;
-    if (at->pid) drop(at, ui);
+    // One decode per UI frame at most (a list of friends fills in over a few frames, not in one stall), and nothing
+    // shown in the last seconds is thrown out for another picture: with more people than slots the rest keep their disc.
+    if (now - g_last_decode_ms < DECODE_GAP_MS) {
+        plat_unlock(&g_lock);
+        return 0;
+    }
+    Slot *at = mine ? mine : free_slot;
+    if (!at && now - oldest->used_ms >= KEEP_MS) at = oldest;
+    if (!at) {
+        plat_unlock(&g_lock);
+        return 0;
+    }
+    if (at->pid) drop(at, ui);   // another picture of theirs, or the least recently shown one
+    g_last_decode_ms = now;
     plat_unlock(&g_lock);
 
     int w = 0, h = 0;
@@ -96,7 +114,7 @@ uint32_t avatar_texture(int64_t pid) {
         if (tex && ui->texture_destroy) ui->texture_destroy(ui->ctx, tex);
         tex = 0;
     } else {
-        at->pid = pid, at->file = file, at->texture = tex, at->age = ++g_clock;
+        at->pid = pid, at->file = file, at->texture = tex, at->age = ++g_clock, at->used_ms = plat_ms();
         if (tex) g_created++;
     }
     int hook = !g_hooked;

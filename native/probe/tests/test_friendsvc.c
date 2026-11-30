@@ -282,14 +282,14 @@ static void test_service(void) {
                "button fr.add.go \"Add\" primary\n"
                "text dim \"Friends are kept on the server, and are your friends in the game.\"\n"
                "section \"REQUESTS" DOT "1\"\nlist_begin fr.in\n"
-               "list_item fr.in.Dan \"Dan\" \"wants to be friends\" icon=user [Accept|Decline]\nlist_end\n"
+               "list_item fr.in.Dan \"Dan\" \"wants to be friends\" icon=avatar [Accept|Decline]\nlist_end\n"
                "section \"FRIENDS" DOT "1 ONLINE\"\nlist_begin fr.list\n"
-               "list_item fr.f.Ana \"Ana\" \"Online\" icon=user [Remove Friend]\n"
-               "list_item fr.f.Bia \"Bia\" \"Offline\" icon=user [Remove Friend]\nlist_end\n");
+               "list_item fr.f.Ana \"Ana\" \"Online\" icon=avatar [Remove Friend]\n"
+               "list_item fr.f.Bia \"Bia\" \"Offline\" icon=avatar [Remove Friend]\nlist_end\n");
     EXPECT_NOT("SENT");
     // the same content is the entry Friends of the page "online"
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/friends", 0, g_text, sizeof g_text) > 5);
-    EXPECT_HAS("list_item fr.f.Ana \"Ana\" \"Online\" icon=user [Remove Friend]\n");
+    EXPECT_HAS("list_item fr.f.Ana \"Ana\" \"Online\" icon=avatar [Remove Friend]\n");
     // the badges: requests on the dock icon and the tab's entry, friends online on the side entry. No toast for the
     // first list.
     WAIT((dump(), strstr(g_text, "badge=1 tone=ok")));
@@ -317,7 +317,7 @@ static void test_service(void) {
     WAIT((dump(), strstr(g_text, "home friends-online sidebar \"Friends\" \"2 online\" icon=friends page=friends order=0 badge=2 tone=ok\n")));
     EXPECT_HAS("home friends dock \"Friends\" icon=friends page=friends order=0 badge=2 tone=info\n");
     build(0);
-    EXPECT_HAS("list_item fr.f.Bia \"Bia\" \"Racing\" icon=user [Remove Friend]\nlist_item fr.f.Ana \"Ana\" \"Online\"");
+    EXPECT_HAS("list_item fr.f.Bia \"Bia\" \"Racing\" icon=avatar [Remove Friend]\nlist_item fr.f.Ana \"Ana\" \"Online\"");
 
     // ---- Options > Notifications: the switches are the settings the service reads
 #define NOTIFY(opened) fake_ui_build(MKW_UI_NAV_ITEM, "options/notifications", opened, g_text, sizeof g_text)
@@ -398,7 +398,7 @@ static void test_service(void) {
         EXPECT_HAS(kAdds[i].line);
     }
     EXPECT_HAS("row_text fr.add \"Add a friend\" \"\" cap=17");   // sent: the field is empty again
-    WAIT((build(0), strstr(g_text, "section \"SENT" DOT "1\"\nlist_begin fr.out\nlist_item fr.out.Eva \"Eva\" \"request sent\" icon=user [Cancel]\nlist_end\n")));
+    WAIT((build(0), strstr(g_text, "section \"SENT" DOT "1\"\nlist_begin fr.out\nlist_item fr.out.Eva \"Eva\" \"request sent\" icon=avatar [Cancel]\nlist_end\n")));
     fake_ui_press_action("fr.out.Eva", 0);
     act();
     EXPECT_HAS("text ok \"Request to Eva cancelled.\"\n");
@@ -416,7 +416,7 @@ static void test_service(void) {
     fake_ui_press_action("fr.f.Eva", 0);
     build(0);
     build(0);
-    EXPECT_HAS("list_item fr.f.Eva \"Eva\" \"Offline\" icon=user [Press again to remove]\n");
+    EXPECT_HAS("list_item fr.f.Eva \"Eva\" \"Offline\" icon=avatar [Press again to remove]\n");
     assert(state_of("Eva") == 0 && !view()->busy);
     fake_ui_press_action("fr.f.Eva", 0);
     act();
@@ -494,7 +494,7 @@ static void test_service(void) {
     WAIT(view()->loaded);
     assert(friendsvc_local_request(buf, sizeof buf, &body) == 200 && strstr(buf, "{\"name\":\"Ana\",\"online\":true}"));
     build(1);
-    EXPECT_HAS("list_item fr.f.Ana \"Ana\" \"Online\" icon=user [Remove Friend]\n");
+    EXPECT_HAS("list_item fr.f.Ana \"Ana\" \"Online\" icon=avatar [Remove Friend]\n");
     assert(fake_ui_close() == 1 && friendsvc_threads() == 0);
     WAIT(!fake_present("Luz"));
     printf("service: the game's process signs in again and ends its presence when the game ends\n");
@@ -555,17 +555,17 @@ static void test_nextendo_variant(void) {
     EXPECT_HAS("text dim \"3 of 5 online\"\n");
     EXPECT_HAS("text dim \"These are your Nextendo friends. Add someone by their friend code.\"\n"
                "section \"REQUESTS" DOT "1\"\nlist_begin fr.in\n"
-               "list_item fr.nxin.21 \"SW-0000-0000-0021\" \"wants to be friends\" icon=user [Accept|Decline]\nlist_end\n"
+               "list_item fr.nxin.21 \"SW-0000-0000-0021\" \"wants to be friends\" icon=avatar [Accept|Decline]\nlist_end\n"
                "section \"FRIENDS" DOT "3 ONLINE\"\nlist_begin fr.list\n"
-               "list_item fr.nx.14 \"Kim\" \"Playing MKW" DOT "Online\" icon=user [Add to Favorites|Remove Friend|Block]\n"
-               "list_item fr.nx.13 \"\xE2\x98\x85 Ana\" \"Online\" icon=user [Remove from Favorites|Remove Friend|Block]\n"
-               "list_item fr.nx.12 \"bea\" \"Online\" icon=user [Add to Favorites|Remove Friend|Block]\n"
-               "list_item fr.nx.15 \"Old\" \"Account closed\" icon=user [Add to Favorites|Remove Friend|Block]\n"
-               "list_item fr.nx.11 \"Zed\" \"Offline\" icon=user [Add to Favorites|Remove Friend|Block]\nlist_end\n"
-               "section \"SENT" DOT "1\"\nlist_begin fr.out\nlist_item fr.nxout.31 \"Sol\" \"request sent\" icon=user\nlist_end\n"
+               "list_item fr.nx.14 \"Kim\" \"Playing MKW" DOT "Online\" icon=avatar [Add to Favorites|Remove Friend|Block]\n"
+               "list_item fr.nx.13 \"Ana\" \"Favorite" DOT "Online\" icon=avatar [Remove from Favorites|Remove Friend|Block]\n"
+               "list_item fr.nx.12 \"bea\" \"Online\" icon=avatar [Add to Favorites|Remove Friend|Block]\n"
+               "list_item fr.nx.15 \"Old\" \"Account closed\" icon=avatar [Add to Favorites|Remove Friend|Block]\n"
+               "list_item fr.nx.11 \"Zed\" \"Offline\" icon=avatar [Add to Favorites|Remove Friend|Block]\nlist_end\n"
+               "section \"SENT" DOT "1\"\nlist_begin fr.out\nlist_item fr.nxout.31 \"Sol\" \"request sent\" icon=avatar\nlist_end\n"
                "section \"PLAYERS YOU MET" DOT "2\"\nlist_begin fr.met\n"
-               "list_item fr.nxmet.41 \"Met\" \"SW-0000-0000-0041\" icon=user [Add]\n"
-               "list_item fr.nxmet.42 \"NoCode\" \"\" icon=user\nlist_end\n");
+               "list_item fr.nxmet.41 \"Met\" \"SW-0000-0000-0041\" icon=avatar [Add]\n"
+               "list_item fr.nxmet.42 \"NoCode\" \"\" icon=avatar\nlist_end\n");
     // something typed that is no friend code; Block asks for a second press; a note of the network's
     fake_ui_value_text("fr.add", "hello");
     nx_build(0);
@@ -576,12 +576,12 @@ static void test_nextendo_variant(void) {
     fake_ui_press_action("fr.nx.12", 2);
     nx_build(0);
     nx_build(0);
-    EXPECT_HAS("list_item fr.nx.12 \"bea\" \"Online\" icon=user [Add to Favorites|Remove Friend|Press again to block]\n");
+    EXPECT_HAS("list_item fr.nx.12 \"bea\" \"Online\" icon=avatar [Add to Favorites|Remove Friend|Press again to block]\n");
     fake_ui_press_action("fr.nx.14", 1);   // another item's Remove: the armed one is this one now
     nx_build(0);
     nx_build(0);
-    EXPECT_HAS("list_item fr.nx.14 \"Kim\" \"Playing MKW" DOT "Online\" icon=user [Add to Favorites|Press again to remove|Block]\n");
-    EXPECT_HAS("list_item fr.nx.12 \"bea\" \"Online\" icon=user [Add to Favorites|Remove Friend|Block]\n");
+    EXPECT_HAS("list_item fr.nx.14 \"Kim\" \"Playing MKW" DOT "Online\" icon=avatar [Add to Favorites|Press again to remove|Block]\n");
+    EXPECT_HAS("list_item fr.nx.12 \"bea\" \"Online\" icon=avatar [Add to Favorites|Remove Friend|Block]\n");
     fake_ui_value_text("fr.add", "");   // typing takes the page's own line away
     nx_build(0);
     snprintf(g_nx_view.note, sizeof g_nx_view.note, "That friend code is nobody's.");
@@ -598,7 +598,7 @@ static void test_nextendo_variant(void) {
     l->n_friends = NX_FRIENDS_MAX, g_nx_view.rev = 4;
     int n = nx_build(1);
     assert(n < 512);
-    EXPECT_HAS("list_item fr.nx.1249 \"p249\" \"Offline\" icon=user [Add to Favorites|Remove Friend|Block]\nlist_end\ntext dim \"and 50 more\"\n");
+    EXPECT_HAS("list_item fr.nx.1249 \"p249\" \"Offline\" icon=avatar [Add to Favorites|Remove Friend|Block]\nlist_end\ntext dim \"and 50 more\"\n");
     EXPECT_NOT("fr.nx.1250");
     assert(fake_ui_close() == 1 && friendsvc_threads() == 0);
     printf("nextendo variant: locked, loading, the four lists in their order, the second press, the cap of a build\n");

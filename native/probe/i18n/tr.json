@@ -91,6 +91,7 @@
  "friends_nx.copy_failed": "Arkadaş kodu kopyalanamadı.",
  "friends_nx.empty": "Henüz arkadaşın yok. Yukarıdan arkadaş koduyla birini ekle.",
  "friends_nx.favorite": "Favorilere Ekle",
+ "friends_nx.favorite_tag": "Favori",
  "friends_nx.hint": "Bunlar Nextendo arkadaşların. Arkadaş koduyla birini ekle.",
  "friends_nx.locked_text": "Arkadaşlarını görmek, yenilerini eklemek ve ne zaman oynadıklarını bilmek için Nextendo hesabını bağla (Modlar > MKWMP > Seçenekler > Profil).",
  "friends_nx.locked_title": "Nextendo arkadaşların",

@@ -41,6 +41,7 @@
  "friends_nx.asking": "Nextendo Network に問い合わせ中…",
  "friends_nx.block_again": "もう一度押すとブロックします",
  "friends_nx.copy_desc": "あなたのフレンドコードをクリップボードにコピーします。",
+ "friends_nx.favorite_tag": "お気に入り",
  "friends_nx.locked_text": "Nextendo アカウントを連携すると、フレンドの確認や追加、プレイ状況の確認ができます（Mod > MKWMP > オプション > プロフィール）。",
  "hidden.empty": "非表示のサーバーはありません。",
  "hidden.in_game": "サーバーの一覧はスタート画面で管理します。",

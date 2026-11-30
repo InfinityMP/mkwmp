@@ -154,7 +154,6 @@ static void build_race(const MkwUiBuilder *b, void *user) {
     if (!ui_builder_ok(b)) return;
     const RaceList *l = mkwmp_races_shown(b->opened);
     const Race *r = NULL;
-    MkwUiIcon icon = ui_icon("user");
     char at[28], line[LOBBY_SERVER_CAP + 200], detail[1024], id[32];
     for (int i = 0; i < l->n && !r; i++)
         if (!strcmp(l->races[i].id, P.race)) r = &l->races[i];
@@ -188,7 +187,8 @@ static void build_race(const MkwUiBuilder *b, void *user) {
             lobby_cut_chars(detail, 0x7fffffff);
         }
         snprintf(id, sizeof id, "rc.p%d", i);
-        if (b->list_item(b, id, p->name[0] ? p->name : kRaces.no_name, detail, &icon, MKW_UI_BADGE_NONE, NULL, 0) == 1) open = i;
+        if (ui_person_item(b, id, p->name, p->name[0] ? p->name : kRaces.no_name, detail, mkwmp_player_picture(r->nextendo, p->uid, p->local), MKW_UI_TONE_NORMAL, NULL, 0) == 1)
+            open = i;
     }
     b->list_end(b);
     if (open >= 0) mkwmp_page_player_open_race(r->players[open].uid);

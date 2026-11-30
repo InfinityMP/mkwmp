@@ -40,6 +40,7 @@
  "friends_nx.asking": "正在詢問 Nextendo Network…",
  "friends_nx.block_again": "再按一次即可封鎖",
  "friends_nx.copy_desc": "把你的好友代碼複製到剪貼簿。",
+ "friends_nx.favorite_tag": "最愛",
  "friends_nx.locked_text": "連結你的 Nextendo 帳號，即可查看好友、新增好友並知道他們何時在玩（模組 > MKWMP > 選項 > 個人檔案）。",
  "hidden.empty": "沒有已隱藏的伺服器。",
  "hidden.in_game": "伺服器清單要在起始畫面管理。",

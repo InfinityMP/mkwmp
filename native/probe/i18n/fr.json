@@ -91,6 +91,7 @@
  "friends_nx.copy_failed": "Le code ami n'a pas pu être copié.",
  "friends_nx.empty": "Pas encore d'amis. Ajoute quelqu'un avec son code ami ci-dessus.",
  "friends_nx.favorite": "Ajouter aux favoris",
+ "friends_nx.favorite_tag": "Favori",
  "friends_nx.hint": "Ce sont tes amis Nextendo. Ajoute quelqu'un avec son code ami.",
  "friends_nx.locked_text": "Associe ton compte Nextendo pour voir tes amis, en ajouter et savoir quand ils jouent (Mods > MKWMP > Options > Profil).",
  "friends_nx.locked_title": "Tes amis Nextendo",

@@ -9,6 +9,7 @@
 #include "../online/friendsvc.h"
 #include "../online/nextendo_auth.h"
 #include "../plat.h"
+#include "avatar_pic.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -20,7 +21,6 @@ enum { HAVE_CLIPBOARD = 0 };   // the runtime's SDL has it, not the mod
 #endif
 
 #define DOT " \xC2\xB7 "       // " · "
-#define STAR "\xE2\x98\x85 "   // a favourite
 
 // ---- strings: English, one table per page (the menu language comes from strings.h)
 static const struct {
@@ -76,7 +76,7 @@ MKWMP_STR_TABLE(kFriends, kFriendsEn)
 
 static const struct {
     const char *locked_title, *locked_text, *my_code, *copy_desc, *copied, *copy_failed, *add_hint, *code_rule, *hint, *empty,
-        *met, *playing, *playing_game, *banned, *favorite, *unfavorite, *block, *block_again, *someone, *asking;
+        *met, *playing, *playing_game, *banned, *favorite, *unfavorite, *favorite_tag, *block, *block_again, *someone, *asking;
 } kNxEn = {
     .locked_title = K("friends_nx.locked_title", "Your Nextendo friends"),
     .locked_text = K("friends_nx.locked_text", "Link your Nextendo account to see your friends, add new ones and know when they play (Mods > MKWMP > Options > "
@@ -95,6 +95,7 @@ static const struct {
     .banned = K("friends_nx.banned", "Account closed"),
     .favorite = K("friends_nx.favorite", "Add to Favorites"),
     .unfavorite = K("friends_nx.unfavorite", "Remove from Favorites"),
+    .favorite_tag = K("friends_nx.favorite_tag", "Favorite"),
     .block = K("friends_nx.block", "Block"),
     .block_again = K("friends_nx.block_again", "Press again to block"),
     .someone = K("friends_nx.someone", "A player"),
@@ -167,6 +168,10 @@ static void more_line(const MkwUiBuilder *b, int total, int shown) {
 }
 
 // ---- MKWMP servers
+// the state of a friend as the tone of its line: offline is muted, the rest in the usual colour (the runtime puts a dot on an
+// avatar by a tone: online and racing get the green one)
+static uint32_t friend_tone(int offline) { return offline ? MKW_UI_TONE_DIM : MKW_UI_TONE_OK; }
+
 static const char *state_text(const char *state) {
     return !strcmp(state, "playing") ? kFriends.playing : !strcmp(state, "online") ? kFriends.online : kFriends.offline;
 }
@@ -183,7 +188,7 @@ static void build_mkwmp(const MkwUiBuilder *b) {
     static FriendsvcView V;   // the UI thread's
     const char *const kRequest[] = {kFriends.accept, kFriends.decline};
     const char *const kSent[] = {kFriends.cancel};
-    MkwUiIcon user = ui_icon("user"), lock = ui_icon("globe");
+    MkwUiIcon lock = ui_icon("globe");
     char line[300], id[48];
     friendsvc_view(&V);
     OnlineSnapshot s;
@@ -243,7 +248,7 @@ static void build_mkwmp(const MkwUiBuilder *b) {
         b->list_begin(b, "fr.in", NULL);
         for (int i = 0; i < l->nincoming && i < SHOWN_REQUESTS; i++) {
             snprintf(id, sizeof id, "fr.in.%s", l->incoming[i].name);
-            int pressed = b->list_item(b, id, l->incoming[i].name, kFriends.wants, &user, MKW_UI_BADGE_NONE, kRequest, 2);
+            int pressed = ui_person_item(b, id, l->incoming[i].name, l->incoming[i].name, kFriends.wants, 0, MKW_UI_TONE_NORMAL, kRequest, 2);
             if (pressed == 2) friendsvc_act(FRIENDS_ACCEPT, l->incoming[i].name);
             else if (pressed == 3) friendsvc_act(FRIENDS_DECLINE, l->incoming[i].name);
         }
@@ -258,7 +263,7 @@ static void build_mkwmp(const MkwUiBuilder *b) {
             snprintf(id, sizeof id, "fr.f.%s", l->friends[i].name);
             snprintf(key, sizeof key, "rm:%s", l->friends[i].name);
             const char *actions[1] = {!strcmp(P.confirm, key) ? kFriends.remove_again : kFriends.remove};
-            if (b->list_item(b, id, l->friends[i].name, state_text(l->friends[i].state), &user, MKW_UI_BADGE_NONE, actions, 1) == 2 &&
+            if (ui_person_item(b, id, l->friends[i].name, l->friends[i].name, state_text(l->friends[i].state), 0, friend_tone(!strcmp(l->friends[i].state, "offline")), actions, 1) == 2 &&
                 confirmed(key))
                 friendsvc_act(FRIENDS_REMOVE, l->friends[i].name);
         }
@@ -270,7 +275,7 @@ static void build_mkwmp(const MkwUiBuilder *b) {
         b->list_begin(b, "fr.out", NULL);
         for (int i = 0; i < l->noutgoing && i < SHOWN_REQUESTS; i++) {
             snprintf(id, sizeof id, "fr.out.%s", l->outgoing[i].name);
-            if (b->list_item(b, id, l->outgoing[i].name, kFriends.request_sent, &user, MKW_UI_BADGE_NONE, kSent, 1) == 2)
+            if (ui_person_item(b, id, l->outgoing[i].name, l->outgoing[i].name, kFriends.request_sent, 0, MKW_UI_TONE_NORMAL, kSent, 1) == 2)
                 friendsvc_act(FRIENDS_CANCEL, l->outgoing[i].name);
         }
         b->list_end(b);
@@ -314,7 +319,7 @@ void mkwmp_page_friends_build_nx(const MkwUiBuilder *b, const NxView *account, c
     static int16_t order[NX_FRIENDS_MAX];   // the UI thread's
     static uint32_t ordered_rev;
     static const NxFriendsView *ordered_of;
-    MkwUiIcon user = ui_icon("user"), star = ui_icon("star");
+    MkwUiIcon star = ui_icon("star");
     char line[300], id[48], key[48];
     if (!ui_builder_ok(b) || !account || !view) return;
     if (!account->linked) {
@@ -365,7 +370,7 @@ void mkwmp_page_friends_build_nx(const MkwUiBuilder *b, const NxView *account, c
         for (int i = 0; i < n_in && i < SHOWN_REQUESTS; i++) {
             const NxPerson *p = &l->incoming[i];
             snprintf(id, sizeof id, "fr.nxin.%lld", (long long)p->pid);
-            int pressed = b->list_item(b, id, nx_name(p), kFriends.wants, &user, MKW_UI_BADGE_NONE, kRequest, 2);
+            int pressed = ui_person_item(b, id, nx_name(p), nx_name(p), kFriends.wants, avatar_texture(p->pid), MKW_UI_TONE_NORMAL, kRequest, 2);
             if (pressed == 2) nx_friends_act(NX_VERB_ACCEPT, p->pid);
             else if (pressed == 3) nx_friends_act(NX_VERB_DECLINE, p->pid);
         }
@@ -390,12 +395,16 @@ void mkwmp_page_friends_build_nx(const MkwUiBuilder *b, const NxView *account, c
             snprintf(id, sizeof id, "fr.nx.%lld", (long long)f->pid);
             snprintf(key, sizeof key, "rm:%lld", (long long)f->pid);
             snprintf(block, sizeof block, "block:%lld", (long long)f->pid);
-            snprintf(title, sizeof title, "%s%s", f->favorite ? STAR : "", f->name[0] ? f->name : kNx.someone);
-            nx_state_text(f, detail, sizeof detail);
+            snprintf(title, sizeof title, "%s", f->name[0] ? f->name : kNx.someone);   // (the font has no star: a favourite is told in words)
+            {
+                char state[260];
+                nx_state_text(f, state, sizeof state);
+                snprintf(detail, sizeof detail, "%s%s%s", f->favorite ? kNx.favorite_tag : "", f->favorite ? DOT : "", state);
+            }
             const char *actions[3] = {f->favorite ? kNx.unfavorite : kNx.favorite,
                                       !strcmp(P.confirm, key) ? kFriends.remove_again : kFriends.remove,
                                       !strcmp(P.confirm, block) ? kNx.block_again : kNx.block};
-            int pressed = b->list_item(b, id, title, detail, &user, MKW_UI_BADGE_NONE, actions, 3);
+            int pressed = ui_person_item(b, id, nx_name(f), title, detail, avatar_texture(f->pid), friend_tone(f->banned || f->state == NX_STATE_OFFLINE), actions, 3);
             if (pressed == 2) nx_friends_favorite(f->pid, !f->favorite);
             else if (pressed == 3 && confirmed(key)) nx_friends_act(NX_VERB_REMOVE, f->pid);
             else if (pressed == 4 && confirmed(block)) nx_friends_act(NX_VERB_BLOCK, f->pid);
@@ -409,7 +418,7 @@ void mkwmp_page_friends_build_nx(const MkwUiBuilder *b, const NxView *account, c
         b->list_begin(b, "fr.out", NULL);
         for (int i = 0; i < n_sent && i < SHOWN_REQUESTS; i++) {
             snprintf(id, sizeof id, "fr.nxout.%lld", (long long)l->sent[i].pid);
-            b->list_item(b, id, nx_name(&l->sent[i]), kFriends.request_sent, &user, MKW_UI_BADGE_NONE, NULL, 0);
+            ui_person_item(b, id, nx_name(&l->sent[i]), nx_name(&l->sent[i]), kFriends.request_sent, avatar_texture(l->sent[i].pid), MKW_UI_TONE_NORMAL, NULL, 0);
         }
         b->list_end(b);
         more_line(b, n_sent, SHOWN_REQUESTS);
@@ -422,7 +431,7 @@ void mkwmp_page_friends_build_nx(const MkwUiBuilder *b, const NxView *account, c
             const NxPerson *p = &view->recent[i];
             int has_code = p->friend_code[0] != 0;
             snprintf(id, sizeof id, "fr.nxmet.%lld", (long long)p->pid);
-            if (b->list_item(b, id, nx_name(p), p->friend_code, &user, MKW_UI_BADGE_NONE, has_code ? kMet : NULL, has_code) == 2)
+            if (ui_person_item(b, id, nx_name(p), nx_name(p), p->friend_code, avatar_texture(p->pid), MKW_UI_TONE_NORMAL, has_code ? kMet : NULL, has_code) == 2)
                 nx_friends_add(p->friend_code);
         }
         b->list_end(b);

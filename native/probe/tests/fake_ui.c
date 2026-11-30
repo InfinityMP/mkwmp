@@ -918,6 +918,17 @@ static int b_list_item(const MkwUiBuilder *b, const char *id, const char *title,
     return !e ? 0 : e->ivalue == 0 ? 1 : e->ivalue <= n_actions ? 1 + e->ivalue : 0;
 }
 
+static int b_list_item2(const MkwUiBuilder *b, const MkwUiListItem *li) {
+    const Event *e = event_of(b, li->id, EV_ACTIVATE);
+    pass_of(b)->n++;
+    put(&pass_of(b)->t, "list_item %s \"%s\" \"%s\"", s(li->id), s(li->title), s(li->detail));
+    put_icon(b, &li->icon);
+    if (li->badge) put(&pass_of(b)->t, " badge=%d", (int)li->badge);
+    if (li->n_actions > 0) put_names(&pass_of(b)->t, li->actions, li->n_actions);
+    put(&pass_of(b)->t, "\n");
+    return !e ? 0 : e->ivalue == 0 ? 1 : e->ivalue <= li->n_actions ? 1 + e->ivalue : 0;
+}
+
 static void b_list_end(const MkwUiBuilder *b) {
     pass_of(b)->n++;
     put(&pass_of(b)->t, "list_end\n");
@@ -1059,7 +1070,7 @@ int fake_ui_build(uint32_t kind, const char *id, int opened, char *out, size_t c
         .row_range = b_row_range, .row_text = b_row_text, .row_action = b_row_action, .button = b_button,
         .card = b_card, .list_begin = b_list_begin, .list_item = b_list_item, .list_end = b_list_end,
         .canvas = b_canvas, .was_activated = b_was_activated, .progress = g_no_progress ? NULL : b_progress,
-        .row_text2 = b_row_text2, .ask = b_ask, .document = g_no_documents ? NULL : b_document, .tr = b_tr, .trf = b_trf};
+        .row_text2 = b_row_text2, .list_item2 = b_list_item2, .ask = b_ask, .document = g_no_documents ? NULL : b_document, .tr = b_tr, .trf = b_trf};
     if (g_no_catalogs) p.b.size = offsetof(MkwUiBuilder, tr), p.b.tr = NULL, p.b.trf = NULL;
     build(&p.b, user);
     return p.n;

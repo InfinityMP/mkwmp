@@ -38,6 +38,10 @@ void mkwmp_lobby_flag(const AcFlagOut *flag);
 int mkwmp_page_races_register(int order);                         // ui/page_races.c
 int mkwmp_page_report_register(void);                             // ui/page_report.c
 void mkwmp_page_player_open_member(const char *handle);           // a member of the current lobby ("p3")
+// The picture (a texture for MKW_UI_ICON_AVATAR) of a player of a lobby or of a saved race on Nextendo Network: the
+// player's own, or a friend's, one who asked or was asked, or one met, found by the id on the game's servers (uid).
+// 0 on an MKWMP server, for anyone else, or while the picture is not there: the letter disc is drawn then.
+uint32_t mkwmp_player_picture(int nextendo, const char *uid, int local);
 void mkwmp_page_player_open_race(const char *uid);                // a player of the saved races
 void mkwmp_page_race_open(const char *race_id);
 // Report Abuse with the name and the details filled in (NULL: empty): the player reads it, chooses the reason, and

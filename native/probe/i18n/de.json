@@ -91,6 +91,7 @@
  "friends_nx.copy_failed": "Der Freundescode konnte nicht kopiert werden.",
  "friends_nx.empty": "Noch keine Freunde. Füge oben jemanden per Freundescode hinzu.",
  "friends_nx.favorite": "Zu Favoriten hinzufügen",
+ "friends_nx.favorite_tag": "Favorit",
  "friends_nx.hint": "Das sind deine Nextendo-Freunde. Füge jemanden per Freundescode hinzu.",
  "friends_nx.locked_text": "Verknüpfe dein Nextendo-Konto, um deine Freunde zu sehen, neue hinzuzufügen und zu wissen, wann sie spielen (Mods > MKWMP > Optionen > Profil).",
  "friends_nx.locked_title": "Deine Nextendo-Freunde",

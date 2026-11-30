@@ -6,8 +6,10 @@
 #include "../online/core.h"
 #include "../online/lobby.h"
 #include "../online/nextendo_auth.h"
+#include "../online/nx_friends.h"
 #include "../online/report.h"
 #include "../plat.h"
+#include "avatar_pic.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -131,6 +133,13 @@ int mkwmp_can_report_to_host(int nextendo, const char *server, const char *name,
     return host[0] && lobby_ci_equal(server ? server : "", host);
 }
 
+uint32_t mkwmp_player_picture(int nextendo, const char *uid, int local) {
+    char account[17] = "";
+    if (!nextendo) return 0;
+    int64_t pid = local ? nextendo_self(account) : uid && uid[0] ? nx_friends_pid_of_account(uid) : 0;
+    return pid > 0 ? avatar_texture(pid) : 0;
+}
+
 // "Nextendo Network", or "MKWMP server · mkw.example.net".
 static void network_label(int nextendo, const char *server, char *out, size_t cap) {
     if (nextendo) snprintf(out, cap, "%s", kLobby.nextendo);
@@ -249,7 +258,6 @@ static void build_lobby(const MkwUiBuilder *b, void *user) {
     (void)user;
     if (!ui_builder_ok(b)) return;
     const LobbyView *v = view_now();
-    MkwUiIcon icon = ui_icon("user");
     char line[LOBBY_SERVER_CAP + 64], detail[1024], id[32];
     b->section(b, kLobby.title);
     if (!v->in_lobby) {
@@ -265,7 +273,9 @@ static void build_lobby(const MkwUiBuilder *b, void *user) {
             const LobbyMember *m = &v->members[i];
             row_detail(m->local, lobby_flags_shown(m, mkwmp_lobby_debug()) > 0, m->names, m->n_names, detail, sizeof detail);
             snprintf(id, sizeof id, "lb.%s", m->id);
-            if (b->list_item(b, id, m->name[0] ? m->name : kLobby.no_name, detail, &icon, MKW_UI_BADGE_NONE, NULL, 0) == 1) open = m->id;
+            const char *shown = m->name[0] ? m->name : kLobby.no_name;
+            if (ui_person_item(b, id, m->name, shown, detail, mkwmp_player_picture(v->nextendo, m->uid, m->local), MKW_UI_TONE_NORMAL, NULL, 0) == 1)
+                open = m->id;
         }
         b->list_end(b);
         if (open) mkwmp_page_player_open_member(open);

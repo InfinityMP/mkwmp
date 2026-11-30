@@ -91,6 +91,7 @@
  "friends_nx.copy_failed": "无法复制好友代码。",
  "friends_nx.empty": "还没有好友。在上方通过好友代码添加吧。",
  "friends_nx.favorite": "加入收藏",
+ "friends_nx.favorite_tag": "收藏",
  "friends_nx.hint": "这些是你的 Nextendo 好友。可以通过好友代码添加好友。",
  "friends_nx.locked_text": "关联你的 Nextendo 账号，即可查看好友、添加新好友并知道他们何时在玩（模组 > MKWMP > 选项 > 个人资料）。",
  "friends_nx.locked_title": "你的 Nextendo 好友",

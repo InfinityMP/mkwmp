@@ -744,7 +744,7 @@ static void test_pages(void) {
     assert(fake_ui_invalidations() > inv);
     snprintf(want, sizeof want,
              "section \"Current Lobby\"\ntext dim \"MKWMP server" DOT "%s\"\nsection \"PLAYERS" DOT "3\"\nlist_begin lb.list\n"
-             "list_item lb.p2 \"Luz\" \"You\" icon=user\nlist_item lb.p1 \"Rafa\" \"\" icon=user\nlist_item lb.p3 \"(no name)\" \"\" icon=user\n"
+             "list_item lb.p2 \"Luz\" \"You\" icon=avatar\nlist_item lb.p1 \"Rafa\" \"\" icon=avatar\nlist_item lb.p3 \"(no name)\" \"\" icon=avatar\n"
              "list_end\nrow_action lb.report \"Report Abuse\"\n", host);
     LOBBY(0);
     EXPECT_TEXT(g_text, want);
@@ -753,7 +753,7 @@ static void test_pages(void) {
     ROSTER(ROSTER_EV_CHANGE, "", {Cheat, "Turbo", 0}, {Ana, "Luz", 1}, {Rin, "", 0});
     assert(has_toast("warn \"Rafa changed their name\" \"Now Turbo, with the same Player ID. Open Current Lobby to report it.\"\n"));
     LOBBY(0);
-    HAS("list_item lb.p1 \"Turbo\" \"Used 2 names" DOT "Rafa" DOT "Turbo\" icon=user\n");
+    HAS("list_item lb.p1 \"Turbo\" \"Used 2 names" DOT "Rafa" DOT "Turbo\" icon=avatar\n");
     // the cheat checks flag them (achook.c's sink): a toast with the player and the reason, the row, the page
     AcFlagOut flag = {.uid = Cheat, .name = "Turbo", .rule = "I3", .high = 1, .item = LOBBY_ITEM_LIGHTNING, .item_name = "Lightning",
                       .count = 4, .limit = 3, .seconds = 90, .detail = "4 Lightning within 90 s; the game allows 3", .race = "7_1_0_12_ab"};
@@ -767,7 +767,7 @@ static void test_pages(void) {
     mkwmp_lobby_flag(&flag);                           // LOW: kept, not said (no Debug mode)
     assert(fake_ui_count(MKW_UI_TOAST) == toasts);
     LOBBY(0);
-    HAS("list_item lb.p1 \"Turbo\" \"Suspicious behavior\" icon=user\n");
+    HAS("list_item lb.p1 \"Turbo\" \"Suspicious behavior\" icon=avatar\n");
     assert(!strstr(fake_ui_last_log(), Cheat) && !strstr(fake_ui_last_log(), "Turbo"));   // the log: rules and counts
 
     // ---- a player of the lobby
@@ -895,8 +895,8 @@ static void test_pages(void) {
     assert(!strcmp(fake_ui_opened(), "race"));
     PAGE("race", 1);
     snprintf(want, sizeof want, "section \"%s\"\ntext dim \"MKWMP server" DOT "%s\"\ntext dim \"Match 7_1_0_12_ab\"\nsection \"PLAYERS" DOT "3\"\n"
-             "list_begin rc.players\nlist_item rc.p0 \"Luz\" \"You\" icon=user\n"
-             "list_item rc.p1 \"Turbo\" \"Used 2 names" DOT "Rafa" DOT "Turbo\" icon=user\nlist_item rc.p2 \"(no name)\" \"\" icon=user\nlist_end\n", at, host);
+             "list_begin rc.players\nlist_item rc.p0 \"Luz\" \"You\" icon=avatar\n"
+             "list_item rc.p1 \"Turbo\" \"Used 2 names" DOT "Rafa" DOT "Turbo\" icon=avatar\nlist_item rc.p2 \"(no name)\" \"\" icon=avatar\nlist_end\n", at, host);
     EXPECT_TEXT(g_text, want);
     // a player of a saved race: the names with when they were seen, the races, the same two reports
     fake_ui_press("rc.p1");

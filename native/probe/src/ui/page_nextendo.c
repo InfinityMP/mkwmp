@@ -173,13 +173,12 @@ static void build_blocked(const MkwUiBuilder *b, void *user) {
     b->text(b, MKW_UI_TONE_DIM, TR("nextendo.blocked_players_are_not_your", "Blocked players are not your friends and cannot send you friend requests."));
     if (busy) b->busy(b, TR("nextendo.asking_nextendo_network", "Asking Nextendo Network..."));
     const char *const kActions[] = {TR("nextendo.unblock", "Unblock")};
-    MkwUiIcon icon = ui_icon("user");
     b->list_begin(b, "blocked.list", TR("nextendo.nobody_is_blocked", "Nobody is blocked."));
     for (int i = 0; i < n; i++) {
         char id[40];
         snprintf(id, sizeof id, "blocked.%lld", (long long)people[i].pid);
-        if (b->list_item(b, id, people[i].name[0] ? people[i].name : TR("nextendo.a_player", "A player"), people[i].friend_code, &icon, MKW_UI_BADGE_NONE,
-                         kActions, 1) == 2)
+        if (ui_person_item(b, id, people[i].name, people[i].name[0] ? people[i].name : TR("nextendo.a_player", "A player"), people[i].friend_code,
+                           0, MKW_UI_TONE_NORMAL, kActions, 1) == 2)
             nx_friends_act(NX_VERB_UNBLOCK, people[i].pid);
     }
     b->list_end(b);

@@ -91,6 +91,7 @@
  "friends_nx.copy_failed": "フレンドコードをコピーできませんでした。",
  "friends_nx.empty": "フレンドはまだいません。上の欄からフレンドコードで追加してください。",
  "friends_nx.favorite": "お気に入りに追加",
+ "friends_nx.favorite_tag": "お気に入り",
  "friends_nx.hint": "Nextendo のフレンドです。フレンドコードで追加できます。",
  "friends_nx.locked_text": "Nextendo アカウントを連携すると、フレンドの確認や追加、プレイ状況の確認ができます（Mod > MKWMP > オプション > プロフィール）。",
  "friends_nx.locked_title": "Nextendo のフレンド",

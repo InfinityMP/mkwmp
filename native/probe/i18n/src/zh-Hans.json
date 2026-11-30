@@ -40,6 +40,7 @@
  "friends_nx.asking": "正在询问 Nextendo Network…",
  "friends_nx.block_again": "再按一次即可屏蔽",
  "friends_nx.copy_desc": "把你的好友代码复制到剪贴板。",
+ "friends_nx.favorite_tag": "收藏",
  "friends_nx.locked_text": "关联你的 Nextendo 账号，即可查看好友、添加新好友并知道他们何时在玩（模组 > MKWMP > 选项 > 个人资料）。",
  "hidden.empty": "没有已隐藏的服务器。",
  "hidden.in_game": "服务器列表在启动画面中管理。",

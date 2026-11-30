@@ -41,6 +41,7 @@
  "friends_nx.asking": "Nextendo Network에 확인하는 중…",
  "friends_nx.block_again": "차단하려면 한 번 더 누르세요",
  "friends_nx.copy_desc": "내 친구 코드를 클립보드에 복사합니다.",
+ "friends_nx.favorite_tag": "즐겨찾기",
  "friends_nx.locked_text": "Nextendo 계정을 연결하면 친구를 보고, 새로 추가하고, 친구가 언제 플레이하는지 알 수 있습니다 (모드 > MKWMP > 옵션 > 프로필).",
  "hidden.empty": "숨긴 서버가 없습니다.",
  "hidden.in_game": "서버 목록은 시작 화면에서 관리합니다.",

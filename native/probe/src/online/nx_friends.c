@@ -444,6 +444,19 @@ int nx_friends_blocked(NxPerson *out, int cap, char *note, size_t note_cap, int 
     return n;
 }
 
+int64_t nx_friends_pid_of_account(const char *account) {
+    int64_t pid = 0;
+    if (!account || !account[0]) return 0;
+    plat_lock_shared(&g_lock);
+    const NxPerson *lists[] = {g_view.list.friends, g_view.list.incoming, g_view.list.sent, g_view.recent};
+    const int counts[] = {g_view.list.n_friends, g_view.list.n_incoming, g_view.list.n_sent, g_view.n_recent};
+    for (int l = 0; l < 4 && !pid; l++)
+        for (int i = 0; i < counts[l] && !pid; i++)
+            if (lists[l][i].account[0] && !compare_ci(lists[l][i].account, account)) pid = lists[l][i].pid;
+    plat_unlock_shared(&g_lock);
+    return pid;
+}
+
 int nx_friends_lobby_players(void) {
     plat_lock_shared(&g_lock);
     int n = g_view.lobby_players;
