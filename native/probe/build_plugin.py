@@ -107,9 +107,11 @@ NATIVE_UI_NEEDS = NATIVE_UI_NEEDS + ["camlib.c", "log.c", "uuid5.c"]
 # Nextendo sign-in), the home card while online play is not set up (ui/page_welcome.c), the privacy policy of the
 # server and the consent (ui/page_privacy.c)
 NATIVE_UI = NATIVE_UI + ["ui/page_privacy.c", "ui/page_welcome.c"]
-# M11, updates: the release list and the hand-over to the mod's updater (online/update.c), Options > Updates
-# (ui/page_about.c), and the version order both share with the updater (updater/upd_semver.c)
+# M11, updates: the release list and the hand-over to the mod's updater (online/update.c), Options > About with the
+# update card (ui/page_about.c), and the version order both share with the updater (updater/upd_semver.c)
 NATIVE_UI = NATIVE_UI + ["online/update.c", "ui/page_about.c", "updater/upd_semver.c"]
+# Options > Anti-cheat: the switch of the real-time cheat checks (ui/page_anticheat.c; achook.c reads it)
+NATIVE_UI = NATIVE_UI + ["ui/page_anticheat.c"]
 # M9, the texts in the menu language: ui/strings.c asks the runtime, which reads the mod's catalogs (i18n/<lang>.json,
 # written by tools/i18n/mod_catalog.py, copied into the mod's folder by --package). No translation is compiled in.
 STRINGS = ["ui/strings.c"]

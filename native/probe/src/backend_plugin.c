@@ -64,6 +64,7 @@
 #include "seatd.h"
 #include "swkbdhook.h"
 #include "ui/page_lobby.h"       // native mode: the lobby and the cheat flags kept by the mod (brings achook.h, rosterhook.h)
+#include "ui/page_anticheat.h"     // the switch of the real-time cheat checks (achook.h)
 #include "ui/page_online.h"
 #include "ui/ui.h"
 #include "voice.h"
@@ -317,6 +318,9 @@ static void hacks_card(unsigned mask) {
     mkwmp_online_hacks(hacks_refusal_text(mask, 1, text, sizeof text) ? text : NULL);
 }
 
+// npln.c: the player opened Online Play (the game's thread; never waits: the check is a job of the core's worker)
+static void online_requested(void) { update_check_once(); }
+
 static int refuse(const char **message, const char *reason) {
     static char kept[256];   // the runtime reads it after we return
     snprintf(kept, sizeof kept, "%s", reason);
@@ -400,6 +404,13 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
     // never a toast over the game (notify.c keeps it in the log only)
 
     use_settings(api);
+    // the player's switch of the real-time cheat checks (Options > Anti-cheat; on unless turned off)
+    if (has_settings(api)) {
+        char ac[8] = "";
+        int on = !api->setting_get(MKWMP_ANTICHEAT_SETTING, ac, sizeof ac) || mkwmp_anticheat_setting_on(ac);
+        ac_set_enabled(on);
+        if (!on) mkwmp_log("anticheat: real-time checks off in the mod's settings (Options > Anti-cheat)");
+    }
 
     log_line("runtime resolved from the plugin API");
     int n = probe_register();
@@ -409,6 +420,8 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
     // in charge when mkwmp.toml still names one here: use_settings forgot one that does not answer (on plugin API 1 it
     // cannot tell, and such a runtime has no extension either).
     const MkwUiApi *ui = NULL;
+    mkwmp_ui_set_plugin_api(api_version);   // Options > About says it
+    mkwmp_page_anticheat_on_change(ac_set_enabled);   // the switch takes effect at once in the game
     g_mode = mkwmp_mode_game(mkwmp_config()->launcher_port != 0, api, &ui);
     if (g_mode == MKWMP_MODE_NATIVE && !mkwmp_ui_start(ui, MKWMP_VERSION)) {
         mkwmp_log("plugin: the runtime's \"ui\" extension did not take the mod's pages: direct mode");
@@ -424,6 +437,8 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
         mkwmp_log("overlay: off in native mode: the runtime's overlay shows the mod's Online tab and its toasts");
         seatd_on_seat(mkwmp_online_seat);
         seatd_on_join(update_online_gate);   // a required update holds online play only (online/update.h, decision D6)
+        // the first Online Play of the run: one check for a newer mod on the core's worker, a toast when there is one
+        npln_on_online_requested(online_requested);
         if (api->size >= offsetof(MkwPluginApi, quit) + sizeof api->quit && api->quit)
             update_set_quit(api->quit);   // "Update and restart": the game ends itself, then the updater swaps
         if (!mkwmp_config_nextendo()) friends_set_source(friendsvc_local_request);   // the service's list, not a second sign-in

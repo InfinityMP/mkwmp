@@ -2,7 +2,7 @@
 //   - the page "options": the runtime opens it from Mods > MKWMP > Options. [sidebar | content], one entry per
 //     subject;
 //   - the page "online" and the in-game overlay's tab "Online" that shows it;
-//   - the page "friends" and the home screen's dock icon that opens it.
+//   - the page "friends" (a drawer) and the home screen's dock icon and Y shortcut that open it.
 // Work package M0 (docs/native-ui/PHASE3-MOD-ONLINE.md, section 6.3): the wiring, with placeholder content. Each
 // later package replaces one entry's build with its own file (ui/page_profile.c, ...). Texts: strings.h.
 //
@@ -12,6 +12,7 @@
 
 #include "../online/core.h"
 #include "page_about.h"
+#include "page_anticheat.h"
 #include "page_friends.h"
 #include "page_lobby.h"
 #include "page_online.h"
@@ -30,34 +31,12 @@ typedef struct Coming {
     const char *id, *label, *icon;   // label and text: K() constants (strings.h)
     const char *text;   // what the entry will hold
 } Coming;
-static const char kAbout[] = K("about.title", "About");
-
 static void build_coming(const MkwUiBuilder *b, void *user) {
     const Coming *c = user;
     if (!ui_builder_ok(b) || !c) return;
     b->section(b, mkwmp_str(c->label));
     b->text(b, MKW_UI_TONE_NORMAL, mkwmp_str(c->text));
     b->text(b, MKW_UI_TONE_DIM, mkwmp_str(COMING));
-}
-
-// Options > About: the mod's version, the host, and the account the settings hold (read by the core's worker; the row
-// asks it to read again, which is the whole path a later page's action takes: event, worker, state, invalidate).
-static void build_about(const MkwUiBuilder *b, void *user) {
-    (void)user;
-    if (!ui_builder_ok(b)) return;
-    OnlineSnapshot s;
-    online_core_snapshot(&s);
-    char line[400];
-    b->section(b, mkwmp_str(kAbout));
-    snprintf(line, sizeof line, "MKWMP %s", mkwmp_ui_version());
-    b->text(b, MKW_UI_TONE_NORMAL, line);
-    b->text(b, MKW_UI_TONE_DIM, b->host == MKW_UI_HOST_GAME ? TR("about.running_game", "Running in the game.") : TR("about.running_start", "Running in the start screen."));
-    if (!s.account_read) snprintf(line, sizeof line, "%s", TR("about.reading", "Reading..."));
-    else if (!s.name[0] || !s.has_pin) snprintf(line, sizeof line, "%s", TR("about.not_set_up", "Not set up"));
-    else if (s.server[0]) snprintf(line, sizeof line, TR("about.account_on", "%s on %s"), s.name, s.server);
-    else snprintf(line, sizeof line, "%s", s.name);
-    if (b->row_action(b, "about.account", TR("about.account", "Account in this profile"), line, TR("about.account_desc", "Reads the mod's settings again.")))
-        online_core_reload();
 }
 
 static const Coming kOptions[] = {
@@ -86,13 +65,12 @@ int mkwmp_ui_pages_register(void) {
         ui_nav((MkwUiNavItem){.page = "options", .id = kOptions[i].id, UI_LABEL(kOptions[i].label),
                               .icon = ui_icon(kOptions[i].icon), .order = order += 10, .build = build_coming,
                               .user = user_of(&kOptions[i])});
-    ui_nav((MkwUiNavItem){.page = "options", .id = "about", UI_LABEL(kAbout), .icon = ui_icon("info"),
-                          .order = 70, .build = build_about});
     page_profile_register(10);         // M1: replaces the "profile" placeholder above (same id)
     mkwmp_page_servers_register(20);   // M2: replaces the "servers" placeholder above (same id), adds "hidden-servers"
     mkwmp_page_nextendo_register(60);  // M8: adds "blocked" (the Nextendo content is on the "servers" entry, as a provider)
     mkwmp_page_privacy_register(30);   // M3: adds the page "privacy" and the entry options/privacy while MKWMP is the provider
-    mkwmp_page_about_register(80);     // M11: adds options/updates after About (the update check, the mod's updater)
+    mkwmp_page_anticheat_register(55); // options/anticheat: the real-time cheat checks' switch
+    mkwmp_page_about_register(70);     // M11: options/about (the mod, its update check and updater, license, links)
 
     // the in-game overlay's tab
     ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_SIDEBAR_CONTENT, .id = "online", UI_TITLE(kOnlineTitle)});

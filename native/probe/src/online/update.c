@@ -35,6 +35,10 @@ static int g_queued;
 static void (*g_quit)(void);
 static int (*g_spawn)(const char *exe, const char *args);
 static void (*g_changed)(void);
+static void (*g_found)(const char *latest);
+static int32_t g_once, g_once_pending;   // update_check_once: asked in this process; its check has not answered yet
+
+void update_on_found(void (*found)(const char *latest)) { g_found = found; }
 
 void update_set_quit(void (*fn)(void)) { g_quit = fn; }
 void update_set_spawn(int (*fn)(const char *exe, const char *args)) { g_spawn = fn; }
@@ -208,7 +212,10 @@ static void job_check(void *arg) {
     g_queued = 0;
     snprintf(version, sizeof version, "%s", S.current);
     plat_unlock(&g_lock);
-    if (!upd_semver_parse(version, &current)) return;
+    if (!upd_semver_parse(version, &current)) {
+        plat_store(&g_once_pending, 0);
+        return;
+    }
     online_core_setting_get("update_channel", channel, sizeof channel);
     int alpha = !strcmp(channel, "alpha");
     if (g_api[0]) snprintf(api, sizeof api, "%s", g_api);
@@ -263,6 +270,23 @@ static void job_check(void *arg) {
     free(body);
     free(found);
     changed();
+    // the game's one check (update_check_once) answered: a newer version is told once
+    void (*tell)(const char *latest) = g_found;
+    if (plat_xchg(&g_once_pending, 0) && copy.state == UPDATE_AVAILABLE && tell) tell(copy.latest);
+}
+
+int update_check_once(void) {
+    if (plat_cas(&g_once, 1, 0) != 0) return 0;   // once per process
+    plat_lock(&g_lock);
+    int can = S.state != UPDATE_DEV && S.state != UPDATE_STARTED && S.current[0];
+    int queued = g_queued;
+    if (can) plat_store(&g_once_pending, 1);
+    plat_unlock(&g_lock);
+    if (!can) return 0;
+    online_core_log("update: Online Play opened: one check for a newer mod in this run");
+    if (queued || update_check()) return 1;   // a check queued already answers for this one too
+    plat_store(&g_once_pending, 0);
+    return 0;
 }
 
 int update_check(void) {
@@ -402,7 +426,7 @@ int update_online_refusal(char *why, size_t cap) {
     plat_lock_shared(&g_lock);
     int blocked = S.online_blocked;
     if (blocked && why && cap)
-        snprintf(why, cap, TR("update.this_server_lets_mkwmp_or_newer", "This server lets MKWMP %s or newer play online; you have %s. Update in Mods > MKWMP > Options > Updates. "
+        snprintf(why, cap, TR("update.server_needs", "This server lets MKWMP %s or newer play online; you have %s. Update in Mods > MKWMP > Options > About. "
                            "You can still play offline."), S.min_version, S.current);
     plat_unlock_shared(&g_lock);
     return blocked;

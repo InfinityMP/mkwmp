@@ -106,6 +106,13 @@ void friendsvc_counts(int *online, int *requests) {
     plat_unlock_shared(&g_lock);
 }
 
+int friendsvc_total(void) {
+    plat_lock_shared(&g_lock);
+    int n = g_view.loaded ? g_view.list.nfriends : 0;
+    plat_unlock_shared(&g_lock);
+    return n;
+}
+
 void friendsvc_note_clear(void) {
     plat_lock(&g_lock);
     int had = g_view.note != FRIENDS_NOTE_NONE && !g_note_is_poll;

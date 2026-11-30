@@ -11,10 +11,11 @@
 // The lines (strings in double quotes, as given; an absent optional part is left out):
 //   registrations, fake_ui_dump: pages in the order they came, each followed by its sidebar entries by order; then
 //   the tabs, the home items and the toasts
-//     page <id> content|sidebar "<title>" [flags=N]
+//     page <id> content|sidebar "<title>" [drawer] [icon=<name>] ["<subtitle>"] [flags=N]
 //     nav <page>/<id> "<label>" [icon=<name>] order=N [badge=N] [flags=N]
 //     tab <id> "<title>" [icon=<name>] [page=<id>] order=N [badge=N] [flags=N]
-//     home <id> dock|card|sidebar "<title>" ["<subtitle>"] [icon=<name>] [page=<id>] order=N [badge=N] [tone=<tone>] [flags=N]
+//     home <id> dock|card|sidebar|shortcut "<title>" ["<subtitle>"] [icon=<name>] [page=<id>] order=N [badge=N] [button=y|x|none]
+//          [tone=<tone>] [flags=N]
 //     toast <id> <tone> "<title>" "<text>" [page=<id>]
 //   descriptors, fake_ui_build
 //     section "<title>"                      text <tone> "<text>"            busy "<text>"
@@ -97,6 +98,13 @@ void fake_ui_answer(const char *ask_id, int answer);
 
 // The builder's `progress` entry (added within version 1) is there (default) or NULL, as on a runtime without it.
 void fake_ui_no_progress(int on);
+// A runtime from before drawers and shortcuts (on; off is the default, kept by fake_ui_reset, takes effect at once):
+// a page's fields after title_key and a home item's after subtitle_key are not read, MKW_UI_HOME_SHORTCUT is refused.
+void fake_ui_no_drawers(int on);
+// MkwUiApi.open_url: NULL (default) or an entry that keeps the address (fake_ui_opened_url; "" after fake_ui_reset).
+// Takes effect at the next fake_ui_reset.
+void fake_ui_with_open_url(int on);
+const char *fake_ui_opened_url(void);
 // ---- canvases and textures
 // What one run of a canvas's draw callback put into MkwUiCanvas.triangles (all lists added up).
 typedef struct FakeCanvasResult {

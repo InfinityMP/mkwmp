@@ -47,8 +47,8 @@ static const char kRegistered[] =
     "nav options/privacy \"Privacy\" icon=shield order=30\n"
     "nav options/voice \"Voice & Camera\" icon=mic order=40\n"
     "nav options/notifications \"Notifications\" icon=bell order=50\n"
+    "nav options/anticheat \"Anti-cheat\" icon=shield order=55\n"
     "nav options/about \"About\" icon=info order=70\n"
-    "nav options/updates \"Updates\" icon=download order=80\n"
     "page hidden-servers content \"Hidden servers\"\n"
     "page blocked content \"Blocked Players\"\n"
     "page privacy content \"Privacy Policy\"\n"
@@ -58,7 +58,7 @@ static const char kRegistered[] =
     "nav online/lobby \"Current Lobby\" icon=friends order=30\n"
     "nav online/races \"Previous Races\" icon=flag order=40\n"
     "nav online/voice \"Voice\" icon=mic order=50\n"
-    "page friends content \"Friends\"\n"
+    "page friends content \"Friends\" drawer icon=friends\n"
     "page player content \"Player\"\n"
     "page race content \"Race\"\n"
     "page report content \"Report Abuse\"\n"
@@ -67,7 +67,7 @@ static const char kRegistered[] =
     "tab online \"Online\" icon=globe page=online order=0\n"
     "home online-setup card \"Set up online play\" \"Pick a network, register or sign in. Offline play works without it.\" icon=globe page=welcome order=-10 tone=warn\n"
     "home friends dock \"Friends\" icon=friends page=friends order=0\n"
-    "home friends-online sidebar \"Friends\" \"0 online\" icon=friends page=friends order=0 tone=dim\n";
+    "home friends-y shortcut \"Friends\" icon=friends page=friends order=0 button=y\n";
 enum { N_REGISTERED = 27 };
 
 // Waits (at most 5 s) until the core's state says so.
@@ -216,7 +216,7 @@ static void test_core(void) {
 // ---- the UI on the fake extension
 static void test_ui(uint32_t host) {
     const char *where = host == MKW_UI_HOST_GAME ? "Running in the game." : "Running in the start screen.";
-    char want[1024], page[64];
+    char want[4096], page[64];
     fake_ui_reset(host, NULL);
     fake_ui_setting("beholder", "http://127.0.0.1:9");   // the announcer of the Servers page: a closed local port, never the real one
     const MkwUiApi *ui = fake_ui_api();
@@ -268,8 +268,27 @@ static void test_ui(uint32_t host) {
     fake_ui_setting("play_on", "mkwmp");
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 1, g_text, sizeof g_text) >= 3 && fake_ui_has(MKW_UI_NAV_ITEM, "options/privacy"));
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/status", 1, g_text, sizeof g_text) >= 1 && !strncmp(g_text, "section \"Status\"\n", 17));
-    assert(fake_ui_build(MKW_UI_PAGE, "friends", 1, g_text, sizeof g_text) >= 1 && !strncmp(g_text, "section \"Friends\"\n", 18));
+    // the page is a drawer here (the runtime took the Y shortcut): its header has the title, the content does not; the
+    // overlay's entry keeps its section
+    assert(fake_ui_build(MKW_UI_PAGE, "friends", 1, g_text, sizeof g_text) >= 1 && !strstr(g_text, "section \"Friends\""));
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/friends", 1, g_text, sizeof g_text) >= 1 && !strncmp(g_text, "section \"Friends\"\n", 18));
+    assert(fake_ui_activate(MKW_UI_HOME_ITEM, "friends-y", page, sizeof page) && !strcmp(page, "friends"));
+    // Options > Anti-cheat: on by default, "Experimental" in the label; turned off it is stored
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/anticheat", 1, g_text, sizeof g_text) >= 1);
+    for (int i = 0; i < 500 && strstr(g_text, "busy"); i++, plat_sleep_ms(2))
+        fake_ui_build(MKW_UI_NAV_ITEM, "options/anticheat", 0, g_text, sizeof g_text);
+    {
+        static const char head[] = "section \"Anti-cheat\"\nrow_toggle ac.realtime \"Real-time anti-cheat (Experimental)\" on\ntext dim \"";
+        assert(!strncmp(g_text, head, sizeof head - 1) && strstr(g_text, "Enabling might slightly affect performance.\"\n"));
+    }
+    fake_ui_value_int("ac.realtime", 0);
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/anticheat", 0, g_text, sizeof g_text) >= 2 && strstr(g_text, "ac.realtime \"Real-time anti-cheat (Experimental)\" off"));
+    for (int i = 0; i < 500 && !fake_ui_setting_is("anticheat_realtime", "0"); i++) plat_sleep_ms(2);
+    assert(fake_ui_setting_is("anticheat_realtime", "0"));
+    fake_ui_value_int("ac.realtime", 1);
+    fake_ui_build(MKW_UI_NAV_ITEM, "options/anticheat", 0, g_text, sizeof g_text);
+    for (int i = 0; i < 500 && !fake_ui_setting_is("anticheat_realtime", "1"); i++) plat_sleep_ms(2);
+    assert(fake_ui_setting_is("anticheat_realtime", "1"));
     // online/lobby, online/races and the pages player, race and report are M6's (tests/test_lobby.c): here only that they build
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/lobby", 1, g_text, sizeof g_text) >= 2 && !strncmp(g_text, "section \"Current Lobby\"\n", 24));
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/races", 1, g_text, sizeof g_text) >= 2 && !strncmp(g_text, "section \"Previous Races\"\n", 25));
@@ -278,17 +297,33 @@ static void test_ui(uint32_t host) {
     // the dock item opens the page (the runtime does the opening: the fake says which)
     assert(fake_ui_activate(MKW_UI_HOME_ITEM, "friends", page, sizeof page) && !strcmp(page, "friends"));
 
-    // Options > About: the state the core's worker read from the settings (none yet)
+    // Options > About: the mod, its update card (no check here: a version no release has, in no installed mod), the
+    // license, its creator, the repository, the runtime, and the state the core's worker read from the settings (none yet)
     assert(wait_state(account_read));
-    snprintf(want, sizeof want, "section \"About\"\ntext normal \"MKWMP 1.7.0-test\"\ntext dim \"%s\"\n"
+    snprintf(want, sizeof want,
+             "section \"About\"\n"
+             "card about.mod \"MKWMP 1.7.0-test\" \"The MKWMP mod: online play for MKW in mkw-recomp, on Nextendo Network or on a community "
+             "MKWMP server, with friends, voice and camera.\" icon=info normal\n"
+             "button upd.check \"Check now\" normal\n"
+             "row_choice upd.channel \"Update channel\" 0 [Stable|Alpha]\n"
+             "section \"License\"\n"
+             "text normal \"Free software under the GNU General Public License, version 3 or later (GPL-3.0-or-later): you may use, study, "
+             "share and change it under that license. It comes with no warranty.\"\n"
+             "text normal \"Created by Alexandre (anarqz) and contributors.\"\n"
+             "text dim \"A fan project, not affiliated with or endorsed by the makers of the game. It contains none of the game's files.\"\n"
+             "section \"Links\"\n"
+             "row_action about.github \"MKWMP on GitHub\" \"github.com/anarqz/mkwmp\"\n"
+             "section \"Details\"\n"
+             "text dim \"Runs on mkw-recomp 0.2.0-mkwmp (\"ui\" extension, version 1).\"\n"
+             "text dim \"%s\"\n"
              "row_action about.account \"Account in this profile\" \"Not set up\"\n", where);
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 1, g_text, sizeof g_text) == 4);
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 1, g_text, sizeof g_text) == 14);
     EXPECT_TEXT(g_text, want);
     OnlineSnapshot s;
     online_core_snapshot(&s);
     assert(s.reloads == 1 && s.where == (host == MKW_UI_HOST_GAME ? ONLINE_HOST_GAME : ONLINE_HOST_START_SCREEN));
     // a build with nothing pressed asks for nothing
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 0, g_text, sizeof g_text) == 4);
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 0, g_text, sizeof g_text) == 14);
     // The player signs up elsewhere (the settings change), then presses the row: the event comes back in the next
     // build, the worker reads the settings, the state changes and the runtime is told to build again.
     fake_ui_setting("server", "http://seat.test:8905");
@@ -297,14 +332,13 @@ static void test_ui(uint32_t host) {
     fake_ui_setting("consent18", "1");
     uint32_t inv = fake_ui_invalidations();
     fake_ui_press("about.account");
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 0, g_text, sizeof g_text) == 4);
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 0, g_text, sizeof g_text) == 14);
     assert(fake_ui_wait_invalidations(inv, 5000) && wait_state(reloaded_twice));   // (the friends service invalidates too)
     online_core_snapshot(&s);
     assert(s.reloads == 2 && s.consent && s.has_pin && !strcmp(s.name, "Luz"));
-    snprintf(want, sizeof want, "section \"About\"\ntext normal \"MKWMP 1.7.0-test\"\ntext dim \"%s\"\n"
-             "row_action about.account \"Account in this profile\" \"Luz on http://seat.test:8905\"\n", where);
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 0, g_text, sizeof g_text) == 4);
-    EXPECT_TEXT(g_text, want);
+    snprintf(want, sizeof want, "text dim \"%s\"\nrow_action about.account \"Account in this profile\" \"Luz on http://seat.test:8905\"\n", where);
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 0, g_text, sizeof g_text) == 14);
+    assert(strlen(g_text) > strlen(want) && !strcmp(g_text + strlen(g_text) - strlen(want), want));
     assert(!strstr(g_text, "333333"));   // the PIN is never part of the state a page shows
     plat_sleep_ms(20);
     online_core_snapshot(&s);
@@ -354,6 +388,23 @@ static void test_ui(uint32_t host) {
            host == MKW_UI_HOST_GAME ? "game" : "start screen", N_REGISTERED);
 }
 
+// ---- a runtime from before drawers and shortcuts: it refuses the Y shortcut and reads no field of the drawer, so the
+// dock icon is the way to Friends (mkw_ui.h's fallback), an ordinary page with its own title and count; no side entry
+static void test_old_runtime(void) {
+    fake_ui_no_drawers(1);
+    fake_ui_reset(MKW_UI_HOST_LAUNCHER, NULL);
+    fake_ui_setting("beholder", "http://127.0.0.1:9");
+    assert(mkwmp_ui_start(fake_ui_api(), "1.7.0-test"));
+    fake_ui_dump(g_text, sizeof g_text);
+    assert(strstr(g_text, "page friends content \"Friends\"\n"));   // no "drawer", no icon: not read
+    assert(strstr(g_text, "home friends dock \"Friends\" icon=friends page=friends order=0\n"));
+    assert(!strstr(g_text, "friends-y") && !strstr(g_text, "sidebar \"Friends\"") && fake_ui_refusals() == 1);   // the shortcut, once
+    assert(fake_ui_build(MKW_UI_PAGE, "friends", 1, g_text, sizeof g_text) >= 1 && !strncmp(g_text, "section \"Friends\"\n", 18));
+    assert(fake_ui_close() == 1);
+    fake_ui_no_drawers(0);
+    printf("an older runtime: the dock icon without the Y shortcut, Friends as a page\n");
+}
+
 // ---- the library's own export, as the start screen calls it: no MkwPluginApi, no mkw_plugin_init before it
 static void test_library(const char *path, const char *mod_dir) {
     void *lib = plat_dl_open(path);
@@ -385,10 +436,10 @@ static void test_library(const char *path, const char *mod_dir) {
     fake_ui_setting("pin", "333333");
     uint32_t inv = fake_ui_invalidations();
     fake_ui_press("about.account");
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 1, g_text, sizeof g_text) == 4);
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 1, g_text, sizeof g_text) >= 13);
     assert(fake_ui_wait_invalidations(inv, 5000));
     for (int i = 0; i < 5000; i++) {   // (the first read, queued at the start, may be the one that told)
-        assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 0, g_text, sizeof g_text) == 4);
+        assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 0, g_text, sizeof g_text) >= 13);
         if (strstr(g_text, "\"Account in this profile\" \"Luz\"\n")) break;
         plat_sleep_ms(1);
     }
@@ -408,6 +459,7 @@ int main(int argc, char **argv) {
     test_core();
     test_ui(MKW_UI_HOST_LAUNCHER);
     test_ui(MKW_UI_HOST_GAME);
+    test_old_runtime();
     if (argc == 3) test_library(argv[1], argv[2]);
     else printf("(no plugin library given: its mkw_ui_init is not tested)\n");
     printf("test_ui_core: OK\n");

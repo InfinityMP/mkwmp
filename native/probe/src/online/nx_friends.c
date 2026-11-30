@@ -433,6 +433,13 @@ void nx_friends_counts(int *online, int *requests) {
     if (online) *online = n;
 }
 
+int nx_friends_total(void) {
+    plat_lock_shared(&g_lock);
+    int n = g_view.list.n_friends < NX_FRIENDS_MAX ? g_view.list.n_friends : NX_FRIENDS_MAX;
+    plat_unlock_shared(&g_lock);
+    return n;
+}
+
 int nx_friends_blocked(NxPerson *out, int cap, char *note, size_t note_cap, int *note_error, int *busy) {
     plat_lock_shared(&g_lock);
     int n = g_view.n_blocked < cap ? g_view.n_blocked : cap;

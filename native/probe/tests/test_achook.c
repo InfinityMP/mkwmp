@@ -323,6 +323,31 @@ int main(void) {
     wait_bodies(sent + 2);
     assert(bodies_with("\"rule\":\"I3\"", "\"race\":\"7001_1_2_3_abc\"", "uid-bee-0002") == 1);
 
+    // the player's switch (Options > Anti-cheat): off, the hooks only pass the calls on, as offline, while online; the
+    // same spam and speed raise nothing. On again, the checks read again.
+    assert(ac_enabled());
+    ac_set_enabled(0);
+    assert(!ac_enabled());
+    int bodies = plat_load(&g_body_count), calls = g_handler_calls;
+    plat_sleep_ms(5200);   // a new race (the gap rule) so nothing of the last one is still owed
+    g_speed[3] = 1.2f;
+    frames(900);
+    for (int n = 0; n < 6; n++) { use_item(1, 6, 0x23e1ee3f); frames(100); }
+    g_speed[3] = 0.65f;
+    plat_sleep_ms(1100);
+    frames(5);
+    plat_sleep_ms(300);
+    assert(g_handler_calls == calls + 6 && plat_load(&g_body_count) == bodies);
+    log = read_log();
+    assert(strstr(log, "anticheat: real-time checks turned off by the player"));
+    ac_set_enabled(1);
+    assert(ac_enabled() && strstr(read_log(), "anticheat: real-time checks turned on by the player"));
+    plat_sleep_ms(5200);
+    frames(900);
+    plat_sleep_ms(1100);
+    for (int n = 0; n < 5; n++) { use_item(1, 6, 0x23e1ee3f); frames(100); }
+    wait_bodies(bodies + 1);
+
     // read only: the game's memory is as the test left it (but for the kart fields the fake handler and the test
     // itself write: positions, velocities, the kind used and its flag)
     for (int p = 0; p < P; p++) {
@@ -334,6 +359,6 @@ int main(void) {
     assert(!memcmp(snapshot, arena, used));
     free(snapshot);
     printf("achook: guards, item and speed flags to the launcher with the member's id, none for this PC or a CPU, "
-           "races, the log: passed\n");
+           "races, the log, the player's switch: passed\n");
     return 0;
 }

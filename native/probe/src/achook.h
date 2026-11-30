@@ -29,6 +29,11 @@ void ac_kart(uint64_t x0, int racing_pc);
 // npln.c: the player went online (1) or left (0). Offline the hooks only pass the calls on: no kart is read, so an
 // offline race (Time Trials, Grand Prix) costs the game nothing more than the calls themselves.
 void ac_set_online(int on);
+// The player's switch, Options > Anti-cheat > "Real-time anti-cheat" (the setting anticheat_realtime; on unless it is
+// "0"): off, the hooks only pass the calls on, as offline, at once and for the rest of the run until it is on again (a
+// race running then ends by the gap rule and the next one is read from its start). Any thread. On by default.
+void ac_set_enabled(int on);
+int ac_enabled(void);
 
 // Native mode (no launcher; docs/native-ui/PHASE3-MOD-ONLINE.md section 4.7): each flag goes to sink, in the process,
 // instead of the launcher's POST /local/v1/race/flag, from the same worker thread (never the game's). The strings

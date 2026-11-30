@@ -244,7 +244,8 @@ static void test_service(void) {
     start(MKW_UI_HOST_LAUNCHER);
     WAIT(view()->state == FRIENDSVC_OTHER_NETWORK);
     build(1);
-    EXPECT_HAS("section \"Friends\"\ncard fr.locked \"Your Nextendo friends\" \"Link your Nextendo account to see your friends");
+    EXPECT_HAS("card fr.locked \"Your Nextendo friends\" \"Link your Nextendo account to see your friends");
+    EXPECT_NOT("section \"Friends\"");   // a drawer: the title is its header's
     assert(friendsvc_threads() == 1 && !friendsvc_act(FRIENDS_ADD, "!") && view()->note == FRIENDS_E_NAME_INVALID);
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/notifications", 1, g_text, sizeof g_text) >= 1);
     WAIT((fake_ui_build(MKW_UI_NAV_ITEM, "options/notifications", 0, g_text, sizeof g_text), strstr(g_text, "row_toggle")));
@@ -277,8 +278,9 @@ static void test_service(void) {
     assert(view()->state == FRIENDSVC_ON && view()->online == 1 && view()->list.nfriends == 2 && view()->list.nincoming == 1 &&
            !strcmp(view()->name, "Luz") && fake_present("Luz"));
     build(0);
-    EXPECT_HAS("section \"Friends\"\ntext dim \"1 of 2 online\"\n"
-               "row_text fr.add \"Add a friend\" \"\" cap=17 flags=0 hint=\"Add a friend by gamertag\"\n"
+    // the drawer: no title and no count in the content (its header has both), then the old launcher's panel
+    assert(!strncmp(g_text, "row_text fr.add ", 16));
+    EXPECT_HAS("row_text fr.add \"Add a friend\" \"\" cap=17 flags=0 hint=\"Add a friend by gamertag\"\n"
                "button fr.add.go \"Add\" primary\n"
                "text dim \"Friends are kept on the server, and are your friends in the game.\"\n"
                "section \"REQUESTS" DOT "1\"\nlist_begin fr.in\n"
@@ -287,15 +289,17 @@ static void test_service(void) {
                "list_item fr.f.Ana \"Ana\" \"Online\" icon=avatar [Remove Friend]\n"
                "list_item fr.f.Bia \"Bia\" \"Offline\" icon=avatar [Remove Friend]\nlist_end\n");
     EXPECT_NOT("SENT");
-    // the same content is the entry Friends of the page "online"
+    // the same content is the entry Friends of the page "online", with its section and count (no drawer header there)
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/friends", 0, g_text, sizeof g_text) > 5);
+    EXPECT_HAS("section \"Friends\"\ntext dim \"1 of 2 online\"\n");
     EXPECT_HAS("list_item fr.f.Ana \"Ana\" \"Online\" icon=avatar [Remove Friend]\n");
-    // the badges: requests on the dock icon and the tab's entry, friends online on the side entry. No toast for the
-    // first list.
-    WAIT((dump(), strstr(g_text, "badge=1 tone=ok")));
+    // the badges: requests on the dock icon, the home bar's Y shortcut and the tab's entry; "1 of 2 online" in the
+    // drawer's header; no side entry (the chip of before). No toast for the first list.
+    WAIT((dump(), strstr(g_text, "page friends content \"Friends\" drawer icon=friends \"1 of 2 online\"\n")));
     EXPECT_HAS("nav online/friends \"Friends\" icon=friends order=20 badge=1\n");
     EXPECT_HAS("home friends dock \"Friends\" icon=friends page=friends order=0 badge=1 tone=info\n");
-    EXPECT_HAS("home friends-online sidebar \"Friends\" \"1 online\" icon=friends page=friends order=0 badge=1 tone=ok\n");
+    EXPECT_HAS("home friends-y shortcut \"Friends\" icon=friends page=friends order=0 badge=1 button=y tone=info\n");
+    EXPECT_NOT("friends-online");
     assert(fake_ui_count(MKW_UI_TOAST) == 0);
     // the game's own friend list reads the same list
     char buf[4096];
@@ -314,7 +318,8 @@ static void test_service(void) {
     dump();
     EXPECT_HAS(" ok \"Bia is playing\" \"Your friend is in MKW online.\"\n");
     EXPECT_HAS(" info \"Rafa wants to be your friend\" \"Open Friends to accept or decline.\"\n");
-    WAIT((dump(), strstr(g_text, "home friends-online sidebar \"Friends\" \"2 online\" icon=friends page=friends order=0 badge=2 tone=ok\n")));
+    WAIT((dump(), strstr(g_text, "home friends-y shortcut \"Friends\" icon=friends page=friends order=0 badge=2 button=y tone=info\n")));
+    WAIT((dump(), strstr(g_text, "page friends content \"Friends\" drawer icon=friends \"2 of 2 online\"\n")));
     EXPECT_HAS("home friends dock \"Friends\" icon=friends page=friends order=0 badge=2 tone=info\n");
     build(0);
     EXPECT_HAS("list_item fr.f.Bia \"Bia\" \"Racing\" icon=avatar [Remove Friend]\nlist_item fr.f.Ana \"Ana\" \"Online\"");

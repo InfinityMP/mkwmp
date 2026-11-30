@@ -17,6 +17,7 @@ enum {
 
 typedef struct Reg {
     uint32_t kind, variant, flags, tone, seq;
+    uint32_t present, button;   // a page's MKW_UI_PRESENT_*, a shortcut's MKW_UI_BUTTON_*
     int32_t order, badge;
     char id[ID_MAX], parent[ID_MAX], page[ID_MAX], icon[ID_MAX], title[TITLE_MAX], text[TEXT_MAX];
     char title_key[ID_MAX], text_key[ID_MAX];   // the *_key of the title and of a home item's subtitle ("": none)
@@ -362,16 +363,25 @@ static int refuse(void) {
 }
 
 // ---- the table's entries
+static int g_no_drawers;
+void fake_ui_no_drawers(int on) { g_no_drawers = on; }
+
 static int api_page(void *ctx, const MkwUiPage *src) {
-    MkwUiPage p;
+    MkwUiPage p = {0};
     (void)ctx;
-    if (!take(&p, sizeof p, src, offsetof(MkwUiPage, user) + sizeof p.user)) return refuse();
+    // a runtime from before drawers: its struct ends with title_key, so what lies behind is never read
+    size_t cap = g_no_drawers ? offsetof(MkwUiPage, title_key) + sizeof p.title_key : sizeof p;
+    if (!take(&p, cap, src, offsetof(MkwUiPage, user) + sizeof p.user)) return refuse();
     int sidebar = p.layout == MKW_UI_LAYOUT_SIDEBAR_CONTENT;
     if ((!sidebar && p.layout != MKW_UI_LAYOUT_CONTENT) || (!sidebar && !p.build)) return refuse();
-    Reg r = {.kind = MKW_UI_PAGE, .variant = p.layout, .flags = p.flags, .build = p.build, .user = p.user};
+    if (p.present > MKW_UI_PRESENT_DRAWER) return refuse();   // another value is refused
+    Reg r = {.kind = MKW_UI_PAGE, .variant = p.layout, .flags = p.flags, .present = p.present, .build = p.build, .user = p.user};
     copy(r.id, sizeof r.id, id_ok(p.id) ? p.id : "");
     copy(r.title, sizeof r.title, p.title);
     copy(r.title_key, sizeof r.title_key, id_ok(p.title_key) ? p.title_key : "");
+    copy(r.text, sizeof r.text, p.subtitle);
+    copy(r.text_key, sizeof r.text_key, id_ok(p.subtitle_key) ? p.subtitle_key : "");
+    icon_copy(&r, &p.icon);
     return set(&r, LIMIT_PAGES);
 }
 
@@ -407,13 +417,18 @@ static int api_tab(void *ctx, const MkwUiTab *src) {
 }
 
 static int api_home_item(void *ctx, const MkwUiHomeItem *src) {
-    MkwUiHomeItem h;
+    MkwUiHomeItem h = {0};
     (void)ctx;
-    if (!take(&h, sizeof h, src, sizeof h) || h.kind < MKW_UI_HOME_DOCK || h.kind > MKW_UI_HOME_SIDEBAR ||
-        (h.page && !id_ok(h.page)))
+    // a runtime from before shortcuts: no such kind, and its struct ends with subtitle_key
+    uint32_t last = g_no_drawers ? MKW_UI_HOME_SIDEBAR : MKW_UI_HOME_SHORTCUT;
+    size_t need = g_no_drawers ? offsetof(MkwUiHomeItem, subtitle_key) + sizeof h.subtitle_key : sizeof h;
+    if (!take(&h, need, src, need) || h.kind < MKW_UI_HOME_DOCK || h.kind > last || (h.page && !id_ok(h.page)))
+        return refuse();
+    // a shortcut: a button of the three (NONE: a hint for the pointer only) and a title
+    if (h.kind == MKW_UI_HOME_SHORTCUT && (h.button > MKW_UI_BUTTON_X || ((!h.title || !*h.title) && !id_ok(h.title_key))))
         return refuse();
     Reg r = {.kind = MKW_UI_HOME_ITEM, .variant = h.kind, .flags = h.flags, .tone = h.tone, .order = h.order,
-             .badge = h.badge, .activate = h.activate, .user = h.user};
+             .badge = h.badge, .button = h.kind == MKW_UI_HOME_SHORTCUT ? h.button : 0, .activate = h.activate, .user = h.user};
     copy(r.id, sizeof r.id, id_ok(h.id) ? h.id : "");
     copy(r.page, sizeof r.page, h.page);
     copy(r.title, sizeof r.title, h.title);
@@ -536,6 +551,19 @@ static void api_invalidate(void *ctx) {
     plat_inc(&F.invalidations);
 }
 
+static char g_url[512];
+static int g_with_open_url;
+void fake_ui_with_open_url(int on) { g_with_open_url = on; }
+static int api_open_url(void *ctx, const char *url) {
+    (void)ctx;
+    if (!url || (strncmp(url, "https://", 8) && strncmp(url, "http://", 7))) return 0;
+    plat_lock(&g_lock);
+    copy(g_url, sizeof g_url, url);
+    plat_unlock(&g_lock);
+    return 1;
+}
+const char *fake_ui_opened_url(void) { return g_url; }
+
 static int api_open(void *ctx, const char *page_id) {
     (void)ctx;
     if (page_id && !id_ok(page_id)) return 0;
@@ -635,7 +663,8 @@ void fake_ui_reset(uint32_t host, const char *mod_dir) {
         .invalidate = api_invalidate, .open = api_open, .texture_create = api_texture_create,
         .texture_update = api_texture_update, .texture_destroy = api_texture_destroy, .on_fault = api_on_fault,
         .on_close = api_on_close, .welcome = api_welcome, .document_set = g_no_documents ? NULL : api_document_set,
-        .text = api_text, .format = api_format};
+        .text = api_text, .format = api_format, .open_url = g_with_open_url ? api_open_url : NULL};
+    g_url[0] = 0;
     if (g_no_catalogs) F.api.size = offsetof(MkwUiApi, text), F.api.text = NULL, F.api.format = NULL;
     plat_unlock(&g_lock);
 }
@@ -683,10 +712,13 @@ static void put_reg_tail(Text *t, const Reg *r, int with_order) {
 }
 
 static void put_reg(Text *t, const Reg *r) {
-    static const char *const home[] = {"?", "dock", "card", "sidebar"};
+    static const char *const home[] = {"?", "dock", "card", "sidebar", "shortcut"};
     switch (r->kind) {
     case MKW_UI_PAGE:
         put(t, "page %s %s \"%s\"", r->id, r->variant == MKW_UI_LAYOUT_SIDEBAR_CONTENT ? "sidebar" : "content", shown(r->title_key, r->title));
+        if (r->present == MKW_UI_PRESENT_DRAWER) put(t, " drawer");
+        if (r->icon[0]) put(t, " icon=%s", r->icon);
+        if (r->text[0] || r->text_key[0]) put(t, " \"%s\"", shown(r->text_key, r->text));
         break;
     case MKW_UI_NAV_ITEM:
         put(t, "nav %s/%s \"%s\"", r->parent, r->id, shown(r->title_key, r->title));
@@ -697,9 +729,11 @@ static void put_reg(Text *t, const Reg *r) {
         put_reg_tail(t, r, 1);
         break;
     case MKW_UI_HOME_ITEM:
-        put(t, "home %s %s \"%s\"", r->id, home[r->variant <= 3 ? r->variant : 0], shown(r->title_key, r->title));
+        put(t, "home %s %s \"%s\"", r->id, home[r->variant <= 4 ? r->variant : 0], shown(r->title_key, r->title));
         if (r->text[0] || r->text_key[0]) put(t, " \"%s\"", shown(r->text_key, r->text));
         put_reg_tail(t, r, 1);
+        if (r->variant == MKW_UI_HOME_SHORTCUT)
+            put(t, " button=%s", r->button == MKW_UI_BUTTON_Y ? "y" : r->button == MKW_UI_BUTTON_X ? "x" : "none");
         if (r->tone) put(t, " tone=%s", tone_name(r->tone));
         break;
     default:

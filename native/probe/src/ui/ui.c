@@ -67,6 +67,17 @@ uint32_t mkwmp_ui_host(void) {
 const char *mkwmp_ui_version(void) { return g_version; }   // written before the first registration, then left alone
 static char g_mod_dir[400];
 const char *mkwmp_ui_mod_dir(void) { return g_mod_dir; }   // likewise
+static char g_port[64];
+const char *mkwmp_ui_port_version(void) { return g_port; }   // likewise
+static uint32_t g_plugin_api;
+void mkwmp_ui_set_plugin_api(uint32_t version) { g_plugin_api = version; }
+uint32_t mkwmp_ui_plugin_api(void) { return g_plugin_api; }
+uint32_t mkwmp_ui_ext_version(void) {
+    plat_lock_shared(&g_lock);
+    uint32_t v = g_ui ? g_ui->version : 0;
+    plat_unlock_shared(&g_lock);
+    return v;
+}
 
 // g_lock held.
 static void remember(uint32_t kind, const char *id) {
@@ -135,6 +146,24 @@ int ui_toast(uint32_t tone, const char *id, const char *title, const char *text)
     int ok = g_ui && g_ui->toast(g_ui->ctx, &toast);
     plat_unlock(&g_lock);
     return ok;
+}
+
+int ui_toast_page(uint32_t tone, const char *id, const char *title, const char *text, const char *page, float seconds) {
+    MkwUiToast toast = {.size = sizeof toast, .tone = tone, .id = id, .title = title, .text = text, .seconds = seconds,
+                        .page = page};
+    plat_lock(&g_lock);
+    int ok = g_ui && g_ui->toast(g_ui->ctx, &toast);
+    plat_unlock(&g_lock);
+    return ok;
+}
+
+int ui_open_url(const char *url) {
+    if (!url) return 0;
+    plat_lock_shared(&g_lock);
+    const MkwUiApi *ui = g_ui;
+    plat_unlock_shared(&g_lock);
+    if (ui && MKW_UI_HAS(ui, MkwUiApi, open_url) && ui->open_url) return ui->open_url(ui->ctx, url);
+    return plat_open_url(url);   // a runtime from before open_url
 }
 
 int ui_remove(uint32_t kind, const char *id) {
@@ -256,6 +285,7 @@ int mkwmp_ui_start(const MkwUiApi *ui, const char *version) {
             plat_lock(&g_lock);
             snprintf(g_version, sizeof g_version, "%s", version ? version : "");
             snprintf(g_mod_dir, sizeof g_mod_dir, "%s", ui->mod_dir ? ui->mod_dir : "");
+            snprintf(g_port, sizeof g_port, "%s", ui->port_version ? ui->port_version : "");
             g_ui = ui;
             plat_unlock(&g_lock);
             ui->on_close(ui->ctx, on_close, NULL);

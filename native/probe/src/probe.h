@@ -15,4 +15,8 @@ int probe_register(void);
 // indirect calls (communication-error skips, the idle-kick guard, BulkGet / Pia / matchmake traces), one
 // override_address per target of the game build's row. The COFF build installs them lazily (one dispatch hook).
 void npln_address_hooks(void);
+
+// fn() each time the player opens Online Play while the probe is dormant (the game's network request), on the game's
+// thread, before the seat or the session is asked for: it must not wait. NULL: none. Set before the game runs.
+void npln_on_online_requested(void (*fn)(void));
 #endif

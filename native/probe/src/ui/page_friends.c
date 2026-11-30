@@ -2,7 +2,8 @@
 //
 // mkw_ui.h version 1 as vendored: a list item has one named icon and no state tone (gap G2: "user", the state as
 // words), no question (gap G6: Remove and Block ask for a second press, the action's label changes), no clipboard
-// (gap G10: the mod asks the system, Windows only), a toast of ui.h's helper has no page to open.
+// (gap G10: the mod asks the system, Windows only), a toast of ui.h's helper has no page to open. The drawer and the
+// home bar's shortcut came within version 1 (MkwUiPage.present, MKW_UI_HOME_SHORTCUT).
 #include "page_friends.h"
 
 #include "../online/core.h"
@@ -107,7 +108,7 @@ MKWMP_STR_TABLE(kNx, kNxEn)
 static const struct {
     const char *title, *when, *online, *playing, *requests, *online_desc, *playing_desc, *requests_desc, *test, *test_desc,
         *test_title, *test_text, *locked, *locked_nx, *is_online, *is_playing, *wants, *online_body, *playing_body, *request_body,
-        *more, *more_body, *chip, *chip_sub;
+        *more, *more_body;
 } kNotifyEn = {
     .title = K("notify.title", "Notifications"),
     .when = K("notify.when", "Notify Me When"),
@@ -131,8 +132,6 @@ static const struct {
     .request_body = K("notify.request_body", "Open Friends to accept or decline."),
     .more = K("notify.more", "Friends: %d more"),
     .more_body = K("notify.more_body", "Open Friends to see what is new."),
-    .chip = K("notify.chip", "Friends"),
-    .chip_sub = K("notify.chip_sub", "%d online"),
 };
 MKWMP_STR_TABLE(kNotify, kNotifyEn)
 #define kNotify (*kNotify_get_())
@@ -184,7 +183,11 @@ static void note_text(const FriendsvcView *v, char *out, size_t cap) {
     else if (v->note >= FRIENDS_E_FIRST && v->note < FRIENDS_E_REFUSED) snprintf(out, cap, "%s", kFriends.error[v->note - FRIENDS_E_FIRST]);
 }
 
-static void build_mkwmp(const MkwUiBuilder *b) {
+// The page "friends" is a drawer on this runtime (it took the home bar's Y shortcut): its header holds the title and
+// "N of M online", so the content does not repeat them. Written by mkwmp_page_friends_badges, read by the builds.
+static int32_t g_drawer;
+
+static void build_mkwmp(const MkwUiBuilder *b, int drawer) {
     static FriendsvcView V;   // the UI thread's
     const char *const kRequest[] = {kFriends.accept, kFriends.decline};
     const char *const kSent[] = {kFriends.cancel};
@@ -206,7 +209,7 @@ static void build_mkwmp(const MkwUiBuilder *b) {
         b->text(b, MKW_UI_TONE_WARN, kFriends.no_consent);
         return;
     }
-    if (V.loaded && V.list.nfriends > 0) {
+    if (!drawer && V.loaded && V.list.nfriends > 0) {
         snprintf(line, sizeof line, kFriends.summary, V.online, V.list.nfriends);
         b->text(b, MKW_UI_TONE_DIM, line);
     }
@@ -313,7 +316,12 @@ static int nx_before(const NxPerson *a, const NxPerson *b) {
     return c ? c < 0 : a->pid < b->pid;
 }
 
+static void build_nx(const MkwUiBuilder *b, const NxView *account, const NxFriendsView *view, int drawer);
 void mkwmp_page_friends_build_nx(const MkwUiBuilder *b, const NxView *account, const NxFriendsView *view) {
+    build_nx(b, account, view, 0);
+}
+
+static void build_nx(const MkwUiBuilder *b, const NxView *account, const NxFriendsView *view, int drawer) {
     const char *const kRequest[] = {kFriends.accept, kFriends.decline};
     const char *const kMet[] = {kFriends.add_button};
     static int16_t order[NX_FRIENDS_MAX];   // the UI thread's
@@ -330,7 +338,7 @@ void mkwmp_page_friends_build_nx(const MkwUiBuilder *b, const NxView *account, c
     int n_friends = l->n_friends < NX_FRIENDS_MAX ? l->n_friends : NX_FRIENDS_MAX;
     int online = 0;
     for (int i = 0; i < n_friends; i++) online += !l->friends[i].banned && l->friends[i].state != NX_STATE_OFFLINE;
-    if (view->loaded && n_friends > 0) {
+    if (!drawer && view->loaded && n_friends > 0) {
         snprintf(line, sizeof line, kFriends.summary, online, n_friends);
         b->text(b, MKW_UI_TONE_DIM, line);
     }
@@ -439,12 +447,13 @@ void mkwmp_page_friends_build_nx(const MkwUiBuilder *b, const NxView *account, c
     if (!n_in && !n_friends && !n_sent && !n_recent) b->text(b, MKW_UI_TONE_DIM, kNx.empty);
 }
 
-// ---- the page, and the entry Friends of the page "online"
+// ---- the page (a drawer where the runtime has them), and the entry Friends of the page "online"
+// user: non-NULL for the page "friends", NULL for the entry.
 static void build_friends(const MkwUiBuilder *b, void *user) {
     static NxFriendsView nxv;   // some 200 KB: the UI thread's, copied again only when the list moved
     static int have;
-    (void)user;
     if (!ui_builder_ok(b)) return;
+    int drawer = user != NULL && plat_load(&g_drawer);
     NxView nx;
     nextendo_view(&nx);
     if (b->opened) {
@@ -452,43 +461,62 @@ static void build_friends(const MkwUiBuilder *b, void *user) {
         friendsvc_note_clear();
         friendsvc_wake();   // the account may have changed in Options since
     }
-    b->section(b, kFriends.title);
+    if (!drawer) b->section(b, kFriends.title);   // a drawer's header says it
     if (!nx.loaded) {
         b->busy(b, kFriends.reading);
         return;
     }
     if (nx.play_on != NX_PLAY_NEXTENDO) {
-        build_mkwmp(b);
+        build_mkwmp(b, drawer);
         return;
     }
     if (b->opened) nx_friends_open();   // asked sooner while a page shows the lists
     if (!have || nxv.rev != nx_friends_rev()) nx_friends_view(&nxv), have = 1;
-    mkwmp_page_friends_build_nx(b, &nx, &nxv);
+    build_nx(b, &nx, &nxv, drawer);
+}
+
+static void *const kPageUser = (void *)(uintptr_t)1;   // build_friends: the page, not the entry
+
+// The page "friends": a drawer with the friends icon and "N of M online" in its header (sub NULL: none yet). A runtime
+// without drawers reads none of that and shows it as a page.
+static int register_page(const char *sub) {
+    return ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "friends", UI_TITLE(kFriendsEn.title), .build = build_friends,
+                               .user = kPageUser, .present = MKW_UI_PRESENT_DRAWER, .icon = ui_icon("friends"), .subtitle = sub});
 }
 
 // ---- the home screen's items and the entry's badge
 static PlatLock g_badge_lock = PLAT_LOCK_INIT;
-static int g_badge_online = -1, g_badge_requests = -1, g_online_order;
+static int g_badge_online = -1, g_badge_requests = -1, g_badge_total = -1, g_online_order;
+static int g_shortcut = -1;   // the runtime took the Y shortcut (1) or refused it (0: one from before shortcuts); -1 not asked
 
 void mkwmp_page_friends_badges(void) {
-    int online = 0, requests = 0;
+    int online = 0, requests = 0, total = 0;
     NxView nx;
     nextendo_view(&nx);
     if (nx.loaded && nx.play_on == NX_PLAY_NEXTENDO) {
-        if (nx.mode) nx_friends_counts(&online, &requests);
+        if (nx.mode) nx_friends_counts(&online, &requests), total = nx_friends_total();
     } else {
         friendsvc_counts(&online, &requests);
+        total = friendsvc_total();
     }
     plat_lock(&g_badge_lock);
-    if (online != g_badge_online || requests != g_badge_requests) {
+    if (online != g_badge_online || requests != g_badge_requests || total != g_badge_total) {
         char sub[48];
-        snprintf(sub, sizeof sub, kNotify.chip_sub, online);
-        g_badge_online = online, g_badge_requests = requests;
+        g_badge_online = online, g_badge_requests = requests, g_badge_total = total;
+        // the drawer's header: "5 of 8 online" once there is a friend to count
+        if (total > 0) snprintf(sub, sizeof sub, kFriends.summary, online, total);
+        register_page(total > 0 ? sub : NULL);
         ui_home((MkwUiHomeItem){.kind = MKW_UI_HOME_DOCK, .id = "friends", UI_TITLE(kFriendsEn.title), .icon = ui_icon("friends"),
                                 .badge = requests, .tone = requests ? MKW_UI_TONE_INFO : MKW_UI_TONE_NORMAL, .page = "friends"});
-        ui_home((MkwUiHomeItem){.kind = MKW_UI_HOME_SIDEBAR, .id = "friends-online", UI_TITLE(kNotifyEn.chip), .subtitle = sub,
-                                .icon = ui_icon("friends"), .badge = online, .tone = online ? MKW_UI_TONE_OK : MKW_UI_TONE_DIM,
-                                .page = "friends"});
+        // the home bar's "(Y) Friends", the requests waiting as its badge; the drawer opens on Y
+        if (g_shortcut != 0)
+            g_shortcut = ui_home((MkwUiHomeItem){.kind = MKW_UI_HOME_SHORTCUT, .id = "friends-y", UI_TITLE(kFriendsEn.title),
+                                                 .icon = ui_icon("friends"), .badge = requests,
+                                                 .tone = requests ? MKW_UI_TONE_INFO : MKW_UI_TONE_NORMAL, .page = "friends",
+                                                 .button = MKW_UI_BUTTON_Y});
+        // a runtime from before shortcuts refuses it (mkw_ui.h: fall back to a DOCK item): the dock icon above opens
+        // Friends there, as a page (such a runtime reads no drawer field either)
+        plat_store(&g_drawer, g_shortcut == 1);
         ui_nav((MkwUiNavItem){.page = "online", .id = "friends", UI_LABEL(kFriendsEn.title), .icon = ui_icon("friends"),
                               .badge = requests, .order = g_online_order, .build = build_friends});
     }
@@ -572,9 +600,10 @@ int mkwmp_page_friends_register(int notifications_order, int online_order) {
     page_reset();
     plat_store(&g_notify_read, 0);
     plat_lock(&g_badge_lock);
-    g_badge_online = g_badge_requests = -1, g_online_order = online_order;
+    g_badge_online = g_badge_requests = g_badge_total = -1, g_online_order = online_order, g_shortcut = -1;
     plat_unlock(&g_badge_lock);
-    int ok = ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "friends", UI_TITLE(kFriendsEn.title), .build = build_friends});
+    plat_store(&g_drawer, 0);
+    int ok = register_page(NULL);
     ok &= ui_nav((MkwUiNavItem){.page = "options", .id = "notifications", UI_LABEL(kNotifyEn.title), .icon = ui_icon("bell"),
                                 .order = notifications_order, .build = build_notifications});
     mkwmp_page_friends_badges();   // the dock icon, the side entry and online/friends, with nothing to count yet

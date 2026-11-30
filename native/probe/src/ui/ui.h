@@ -40,6 +40,12 @@ int mkwmp_ui_running(void);
 const char *mkwmp_ui_version(void);   // mkwmp_ui_start's ("" before)
 uint32_t mkwmp_ui_host(void);         // MKW_UI_HOST_* of the running UI, else 0
 const char *mkwmp_ui_mod_dir(void);   // MkwUiApi.mod_dir of the running UI ("" when none): where a page's files go
+const char *mkwmp_ui_port_version(void);   // MkwUiApi.port_version of the running UI (the mkw-recomp build; "" when none)
+uint32_t mkwmp_ui_ext_version(void);       // MkwUiApi.version of the running UI, else 0
+// The game's plugin API version (backend_plugin.c sets it from mkw_plugin_init; 0 in the start screen, which has none):
+// for About.
+void mkwmp_ui_set_plugin_api(uint32_t version);
+uint32_t mkwmp_ui_plugin_api(void);
 
 // ---- registration helpers. Each fills the struct's size, registers or updates by id (as the table's entries: the
 // runtime keeps a copy) and remembers the id, so the stop above takes it away again. 1 done, 0 refused or no UI. Any
@@ -51,6 +57,11 @@ int ui_home(MkwUiHomeItem item);
 // A toast: one with the id of a toast still shown replaces it; id NULL: a new one each call. Not remembered (the
 // runtime takes it away itself).
 int ui_toast(uint32_t tone, const char *id, const char *title, const char *text);
+// The same, which the player can press while its card shows: the runtime then opens page (a page of the mod's, e.g.
+// "options"). seconds: how long it stays (0: the runtime's default).
+int ui_toast_page(uint32_t tone, const char *id, const char *title, const char *text, const char *page, float seconds);
+// Opens an http(s) address in the player's browser: MkwUiApi.open_url when the runtime has it, else the system's.
+int ui_open_url(const char *url);
 // Takes a registration away (a sidebar entry is "page/entry"; a page takes its entries along). How many went.
 int ui_remove(uint32_t kind, const char *id);
 int ui_open(const char *page_id);      // shows a page of the mod's over the current one (NULL: back)

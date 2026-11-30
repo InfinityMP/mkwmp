@@ -2213,10 +2213,15 @@ static int nextendo_online(void) {
     return 1;
 }
 
+static void (*g_on_online_requested)(void);
+void npln_on_online_requested(void (*fn)(void)) { g_on_online_requested = fn; }
+
 // Online Play was opened: get a seat (if a launcher is configured) and go active.
 static void try_activate(void) {
     static PlatLock lock = PLAT_LOCK_INIT;
     plat_lock(&lock);
+    void (*requested)(void) = g_on_online_requested;
+    if (!g_active && requested) requested();   // native mode: the mod's one update check of the run (never waits)
     if (!g_active && hacks_going_online()) {
         mlog("online requested: mkw-recomp's hacks are on, staying offline (stock no-network)");
     } else if (!g_active) {

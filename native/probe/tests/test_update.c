@@ -1,4 +1,4 @@
-// Update detection and Options > Updates (work package M11 of docs/native-ui/PHASE3-MOD-ONLINE.md):
+// Update detection and Options > About with its update card (work package M11 of docs/native-ui/PHASE3-MOD-ONLINE.md):
 // online/update.c and ui/page_about.c against the fake "ui" extension (fake_ui.h) and a fake release list on
 // 127.0.0.1 (tests/fake_release.py serve: its address is the first argument, an empty folder the second). Never
 // GitHub, never a real server; the updater is never started (a hook takes its command line).
@@ -13,7 +13,8 @@
 //   - the page per state, the home card, the notes (this version's section only);
 //   - "Update and restart": the updater's command line, the quit asked of the host, a start that fails;
 //   - a release without the mod's package, a mod without its updater, a list that cannot be read;
-//   - decision D6: a server's minModVersion refuses online play for an older mod, and only then.
+//   - decision D6: a server's minModVersion refuses online play for an older mod, and only then;
+//   - the game's one check when Online Play opens (update_check_once): a toast that opens the options, once per run.
 #undef NDEBUG
 #include "fake_ui.h"
 
@@ -68,7 +69,8 @@ static void api(const char *scenario) {
 static void start(uint32_t host, const char *version) {
     fake_ui_reset(host, g_mod);
     assert(mkwmp_ui_start(fake_ui_api(), version));
-    assert(fake_ui_has(MKW_UI_NAV_ITEM, "options/updates") && fake_ui_has(MKW_UI_NAV_ITEM, "options/about"));
+    // the update card is About's: there is no entry Updates of its own any more
+    assert(!fake_ui_has(MKW_UI_NAV_ITEM, "options/updates") && fake_ui_has(MKW_UI_NAV_ITEM, "options/about"));
 }
 
 static UpdateView settled(void) {   // the view once no check runs
@@ -81,10 +83,20 @@ static UpdateView settled(void) {   // the view once no check runs
 }
 
 static const char *page(void) {
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/updates", 0, g_text, sizeof g_text) > 0);
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 0, g_text, sizeof g_text) > 0);
     return g_text;
 }
 static int has(const char *line) { return strstr(page(), line) != NULL; }
+// About from its top to the section License: the mod's card and the update card with what goes with it
+static const char *update_part(void) {
+    page();
+    char *license = strstr(g_text, "section \"License\"\n");
+    assert(license);
+    *license = 0;
+    return g_text;
+}
+#define ABOUT_HEAD(version) "section \"About\"\ncard about.mod \"MKWMP " version "\" \"The MKWMP mod: online play for MKW in mkw-recomp, on " \
+                            "Nextendo Network or on a community MKWMP server, with friends, voice and camera.\" icon=info normal\n"
 // The registrations hold line (want 1) or do not (want 0), now or within a moment: the home card is registered by
 // the thread that finished the check, just after the view changed.
 static int registered(const char *line, int want) {
@@ -147,6 +159,7 @@ int main(int argc, char **argv) {
     update_set_data_dir(g_data);
     update_set_spawn(fake_spawn);
     update_set_quit(fake_quit);
+    fake_ui_with_open_url(1);   // About's repository row: the runtime opens it (never a browser here)
     api("newer");
     UpdateView v;
     char line[600];
@@ -159,16 +172,15 @@ int main(int argc, char **argv) {
     start(MKW_UI_HOST_LAUNCHER, "dev");
     v = settled();
     assert(v.state == UPDATE_DEV && !update_check() && !update_install());
-    assert(!strcmp(page(), "section \"Updates\"\ntext normal \"MKWMP dev\"\n"
-                           "text dim \"This is a development build. It is not compared with the releases.\"\n"));
+    assert(!strcmp(update_part(), ABOUT_HEAD("dev") "text dim \"This is a development build. It is not compared with the releases.\"\n"));
     assert(fake_ui_close() == 1 && hits() == asked);
     // a release's version in a folder that is no installed mod (a test's, a build tree): not by itself
     put("mod.json", NULL);
     start(MKW_UI_HOST_LAUNCHER, "1.0.0");
     v = settled();
     assert(v.state == UPDATE_NONE && hits() == asked);
-    assert(!strcmp(page(), "section \"Updates\"\ntext normal \"MKWMP 1.0.0\"\nbutton upd.check \"Check now\" normal\n"
-                           "row_choice upd.channel \"Update channel\" 0 [Stable|Alpha]\n"));
+    assert(!strcmp(update_part(), ABOUT_HEAD("1.0.0") "button upd.check \"Check now\" normal\n"
+                                  "row_choice upd.channel \"Update channel\" 0 [Stable|Alpha]\n"));
     assert(fake_ui_close() == 1);
     // a pre-release that is no release candidate ("1.7.0-test") is a build tree's too
     put("mod.json", "{\"version\": \"1.0.0\"}");
@@ -183,10 +195,22 @@ int main(int argc, char **argv) {
     assert(hits() == asked + 1);
     assert(v.state == UPDATE_AVAILABLE && !strcmp(v.latest, "1.1.0") && !strcmp(v.tag, "v1.1.0") && v.has_package && v.can_install && !v.alpha);
     assert(!strcmp(v.notes, "## What is new\n- Faster friends list\n- A fix for \"quotes\" and \\ slashes"));   // not the older versions below the rule
-    assert(has("card upd.available \"MKWMP 1.1.0 is out\" \"You have 1.0.0.\" icon=download info\n") && has("section \"What is new\"\n") &&
+    assert(has("card upd.available \"Version 1.1.0 is available\" \"You have 1.0.0.\" icon=download info\n") && has("section \"What is new\"\n") &&
            has("Faster friends list") && !has("old notes") && has("button upd.install \"Update and restart\" primary\n") &&
            has("button upd.check \"Check now\" normal\n"));
-    assert(registered("home update card \"MKWMP update\" \"Version 1.1.0 is out. Open Mods > MKWMP > Options > Updates.\" icon=download page=options order=90 tone=info\n", 1));
+    assert(!strncmp(update_part(), ABOUT_HEAD("1.0.0") "card upd.available \"Version 1.1.0 is available\" \"You have 1.0.0.\" icon=download info\n"
+                                   "button upd.install \"Update and restart\" primary\nsection \"What is new\"\n",
+                    strlen(ABOUT_HEAD("1.0.0") "card upd.available \"Version 1.1.0 is available\" \"You have 1.0.0.\" icon=download info\n"
+                           "button upd.install \"Update and restart\" primary\nsection \"What is new\"\n")));
+    assert(registered("home update card \"MKWMP update\" \"Version 1.1.0 is out. Open Mods > MKWMP > Options > About.\" icon=download page=options order=90 tone=info\n", 1));
+    // the rest of About: the license, its creator, the repository (opened in the player's browser by the runtime)
+    assert(has("section \"License\"\ntext normal \"Free software under the GNU General Public License, version 3 or later (GPL-3.0-or-later)") &&
+           has("text normal \"Created by Alexandre (anarqz) and contributors.\"\n") &&
+           has("section \"Links\"\nrow_action about.github \"MKWMP on GitHub\" \"github.com/anarqz/mkwmp\"\n") &&
+           has("text dim \"Runs on mkw-recomp 0.2.0-mkwmp (\"ui\" extension, version 1).\"\n"));
+    fake_ui_press("about.github");
+    page();
+    assert(!strcmp(fake_ui_opened_url(), "https://github.com/anarqz/mkwmp"));
     assert(fake_ui_close() == 1);
     // the answer is kept: the next start, and the game, ask nothing
     start(MKW_UI_HOST_LAUNCHER, "1.0.0");
@@ -255,7 +279,7 @@ int main(int argc, char **argv) {
     assert(!strcmp(g_args, line));
     update_view(&v);
     assert(v.state == UPDATE_STARTED && !update_check() && !update_install());
-    assert(!strcmp(page(), "section \"Updates\"\ntext normal \"MKWMP 1.0.0\"\n"
+    assert(!strcmp(update_part(), ABOUT_HEAD("1.0.0")
                            "card upd.started \"Updating to MKWMP 1.1.0\" \"Close the game now. The update is checked and installed once the "
                            "game is closed, then the game starts again.\" icon=download info\n"));
     fake_ui_press("upd.install");
@@ -275,8 +299,8 @@ int main(int argc, char **argv) {
     update_check();
     v = settled();
     assert(v.state == UPDATE_CURRENT && !v.latest[0] && !update_install());
-    assert(!strcmp(page(), "section \"Updates\"\ntext normal \"MKWMP 1.0.0\"\ntext ok \"You have the newest version.\"\n"
-                           "button upd.check \"Check now\" normal\nrow_choice upd.channel \"Update channel\" 0 [Stable|Alpha]\n"));
+    assert(!strcmp(update_part(), ABOUT_HEAD("1.0.0") "card upd.current \"You're on the latest version\" \"MKWMP 1.0.0 is the newest version.\" "
+                                  "icon=download ok\nbutton upd.check \"Check now\" normal\nrow_choice upd.channel \"Update channel\" 0 [Stable|Alpha]\n"));
     assert(registered("home update", 0));
     api("nopackage");
     update_check();
@@ -317,7 +341,7 @@ int main(int argc, char **argv) {
     assert(!update_online_refusal(why, sizeof why));
     snprintf(server, sizeof server, "%s/min/2.0.0", g_base);
     assert(update_online_gate(server, why, sizeof why) == 1);
-    assert(!strcmp(why, "This server lets MKWMP 2.0.0 or newer play online; you have 1.1.0. Update in Mods > MKWMP > Options > Updates. "
+    assert(!strcmp(why, "This server lets MKWMP 2.0.0 or newer play online; you have 1.1.0. Update in Mods > MKWMP > Options > About. "
                         "You can still play offline."));
     update_view(&v);
     assert(v.online_blocked && !strcmp(v.min_version, "2.0.0") && !strcmp(v.min_server, server));
@@ -344,6 +368,35 @@ int main(int argc, char **argv) {
     update_seat_status("a.test", "{\"name\":\"A\"}");
     assert(fake_ui_close() == 1 && online_core_threads() == 0);
     printf("required for online play: an older mod is refused on a server that says so, and only there; offline is not touched\n");
+
+    // ---- the game: Online Play opened, one check for the run, a toast that opens the options when a newer mod is out
+    api("newer");
+    start(MKW_UI_HOST_GAME, "1.0.0");
+    v = settled();
+    asked = hits();
+    assert(v.state == UPDATE_NONE && fake_ui_count(MKW_UI_TOAST) == 0);   // the game never asks by itself
+    assert(update_check_once() == 1);
+    v = settled();
+    assert(v.state == UPDATE_AVAILABLE && !strcmp(v.latest, "1.1.0") && hits() == asked + 1);
+    assert(registered("toast mod-update info \"MKWMP update available\" \"A new update for MKWMP (version 1.1.0) is available. Update it in "
+                      "the mod's options: Mods > MKWMP > Options > About.\" page=options\n", 1));
+    char opens[64];
+    assert(fake_ui_activate(MKW_UI_TOAST, "mod-update", opens, sizeof opens) && !strcmp(opens, "options"));
+    assert(ui_remove(MKW_UI_TOAST, "mod-update") == 1);
+    // once per run: Online Play opened again asks nothing and says nothing
+    assert(update_check_once() == 0);
+    plat_sleep_ms(100);
+    update_view(&v);
+    assert(!v.checking && hits() == asked + 1 && fake_ui_count(MKW_UI_TOAST) == 0);
+    // the page's own "Check now" still asks, and tells no toast (that is the run's one check's)
+    fake_ui_press("upd.check");
+    page();
+    v = settled();
+    assert(v.state == UPDATE_AVAILABLE && hits() == asked + 2);
+    plat_sleep_ms(100);
+    assert(fake_ui_count(MKW_UI_TOAST) == 0);
+    assert(fake_ui_close() == 1);
+    printf("the game: one check when Online Play opens, a toast that opens the options, once per run\n");
     printf("test_update: OK\n");
     return 0;
 }

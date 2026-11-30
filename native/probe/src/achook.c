@@ -445,13 +445,26 @@ static void kart_update(const struct game_addrs *a, uint64_t ctrl, uint64_t now)
     flush();
 }
 
-static volatile int32_t g_ac_online;   // npln.c says: online now (only online races are checked)
+static volatile int32_t g_ac_online;        // npln.c says: online now (only online races are checked)
+static volatile int32_t g_ac_enabled = 1;   // the player's switch (Options > Anti-cheat, "Real-time anti-cheat")
 
 void ac_set_online(int on) { plat_xchg(&g_ac_online, on ? 1 : 0); }
 
+void ac_set_enabled(int on) {
+    int32_t was = plat_xchg(&g_ac_enabled, on ? 1 : 0);
+    if (was != (on ? 1 : 0))
+        mkwmp_log(on ? "anticheat: real-time checks turned on by the player"
+                     : "anticheat: real-time checks turned off by the player: no kart or item use is read");
+}
+
+int ac_enabled(void) { return plat_load(&g_ac_enabled) != 0; }
+
+// Online and the player's switch on: the karts and item uses are read
+static int reading(void) { return g_ac_online && g_ac_enabled; }
+
 void ac_kart(uint64_t x0, int racing_pc) {
     const struct game_addrs *a = g_a;
-    if (!a || !g_ac_online || !lock_try()) return;
+    if (!a || !reading() || !lock_try()) return;
     uint64_t now = plat_ms();
     uint64_t ctrl = kart_ctrl_of_entry(&g_rd, x0, racing_pc, a->kart_racing, now);
     if (ctrl) kart_update(a, ctrl, now);
@@ -486,7 +499,7 @@ static void item_used(const struct game_addrs *a, uint64_t comp) {
 static void hook_use(Cpu *c) {
     const struct game_addrs *a = g_a;
     uint64_t comp = c->x[0];
-    uint32_t hash = a && g_ac_online ? ev_hash(a, c->x[1]) : 0;   // offline: nothing read, the call only passes on
+    uint32_t hash = a && reading() ? ev_hash(a, c->x[1]) : 0;   // offline or off: nothing read, the call only passes on
     guesthook_original(c, g_orig_use);
     if (a && hash == a->ac_ev_item_use) item_used(a, comp);
 }
@@ -495,7 +508,7 @@ static void hook_use(Cpu *c) {
 static void hook_owner(Cpu *c) {
     const struct game_addrs *a = g_a;
     uint64_t owner = c->x[0];
-    uint32_t hash = a && g_ac_online ? ev_hash(a, c->x[1]) : 0;
+    uint32_t hash = a && reading() ? ev_hash(a, c->x[1]) : 0;
     guesthook_original(c, g_orig_owner);
     if (!a) return;
     const char *what = hash == a->ac_ev_get_item ? "GetItem" : hash == a->ac_ev_slot_decide ? "SlotDecide"

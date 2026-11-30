@@ -1,10 +1,12 @@
 // Friends, as descriptors (docs/native-ui/PHASE3-MOD-ONLINE.md, work package M4; section 8, D5: a page first):
-//   - the page "friends" (the home screen's dock icon and chip open it) and the same content as the entry Friends of
-//     the page "online". On MKWMP servers: add by gamertag, REQUESTS, FRIENDS, SENT (online/friendsvc.h). While PLAY
-//     goes to Nextendo Network: the account's friend code, add by friend code, REQUESTS, FRIENDS, SENT, PLAYERS YOU MET
+//   - the page "friends", a right-side drawer (MKW_UI_PRESENT_DRAWER: the friends icon, "Friends" and "N of M online"
+//     in its header; the old launcher's friends panel), and the same content as the entry Friends of the page "online".
+//     On MKWMP servers: add by gamertag, REQUESTS, FRIENDS, SENT (online/friendsvc.h). While PLAY goes to Nextendo
+//     Network: the account's friend code, add by friend code, REQUESTS, FRIENDS, SENT, PLAYERS YOU MET
 //     (online/nx_friends.h). Which one: the network chosen in Options > Servers (play_on);
-//   - the home screen: the dock icon "friends" with the requests waiting as its badge, and the side entry
-//     "friends-online" with the friends online as its count;
+//   - the home screen: the dock icon "friends" and the home bar's shortcut "friends-y" ((Y) Friends: Y opens the
+//     drawer), both with the requests waiting as their badge. A runtime from before shortcuts refuses that one and
+//     reads no drawer field: there the dock icon opens Friends as a page (with its own title and count);
 //   - Options > Notifications: the three switches (notify_online, notify_playing, notify_requests) and a test;
 //   - the toasts for what is new in an MKWMP server's list (Nextendo's own come through ui/page_nextendo.c).
 // A port of the launcher's FriendsPanelModel. A build copies a view and queues what the player asked for.

@@ -5,8 +5,9 @@
 // names a test server; the tags "v<version>" and "alpha-v<version>-rc.N"; never a draft; on the stable channel never
 // a pre-release, on the alpha channel (setting update_channel = alpha) release candidates too; the highest version
 // above the running one by the semver order. The answer is kept for six hours in the mod's data folder
-// (update-check.txt): the start screen asks on its own at most that often, the game never does (it shows what the
-// start screen found), "Check now" always asks. Nothing in the list is trusted: it only says a version exists.
+// (update-check.txt): the start screen asks on its own at most that often, the game once per run when the player opens
+// Online Play (update_check_once: a toast when a newer version is out), "Check now" always asks. Nothing in the list is
+// trusted: it only says a version exists.
 //
 // Installing: the mod does not touch its own files. update_install starts the updater that ships in the mod's folder
 // (mkwmp-updater.exe, mkwmp-updater.sh: src/updater/) with the version and the tag, and asks the host to quit; the
@@ -68,6 +69,12 @@ void update_set_alpha(int alpha);
 int update_install(void);
 // Called (any thread) after the state changed: the page builds again, the home card comes or goes.
 void update_on_change(void (*fn)(void));
+// The game's one check: the player opened Online Play (npln.c's "online requested"; backend_plugin.c wires it in native
+// mode). The first call of the process queues a check on the core's worker (never waits; the kept answer's age does not
+// matter), every later one does nothing. When that check ends with a newer version (or a failed check leaves the one
+// the kept answer named), found(latest) is called once, on the worker: the page's toast. 1 when this call queued it.
+int update_check_once(void);
+void update_on_found(void (*found)(const char *latest));
 
 // ---- D6
 // What a server's status body says: remembers its minModVersion (none: forgets the one of that server).
