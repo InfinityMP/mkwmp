@@ -568,7 +568,12 @@ def package(version):
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as out:
         for f in sorted(mod.rglob("*")):
             if f.is_file():
-                out.write(f, f.relative_to(root).as_posix())
+                # the Unix modes are set here: a zip made on Windows says 0666 for every file, which unzip on Linux
+                # keeps (the libraries writable by everyone, seen on a Deck) and leaves the updater's script without x
+                info = zipfile.ZipInfo.from_file(f, f.relative_to(root).as_posix())
+                info.create_system, info.compress_type = 3, zipfile.ZIP_DEFLATED
+                info.external_attr = (0o100755 if f.suffix == ".sh" else 0o100644) << 16
+                out.writestr(info, f.read_bytes())
     print("packaged", z, z.stat().st_size, "bytes", flush=True)
 
 
