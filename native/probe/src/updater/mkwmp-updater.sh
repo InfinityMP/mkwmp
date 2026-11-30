@@ -54,8 +54,16 @@ finish() {   # code [what to tell the player]
     [ "$locked" = 1 ] && rm -f "$work/lock"
     [ -n "${2:-}" ] && tell "$2"
     if [ "$restart" = 1 ] && [ -n "$game" ] && [ -x "$game/$RUNTIME_EXE" ]; then
-        ( cd "$game" && nohup "./$RUNTIME_EXE" >/dev/null 2>&1 & )
-        log "started $game/$RUNTIME_EXE"
+        # mkw-recomp's AppImage (APPIMAGE, inherited from the game that started this script) runs a copy of mkw in
+        # the game's folder, with its libraries and setup/ in a mount that went when the game closed: that copy does
+        # not start by itself (seen on SteamOS: libvpx.so.6 not found). The AppImage is what starts the game there.
+        if [ -n "${APPIMAGE:-}" ] && [ -f "$APPIMAGE" ] && [ -x "$APPIMAGE" ]; then
+            ( cd "$game" && unset APPDIR ARGV0 OWD && nohup "$APPIMAGE" >/dev/null 2>&1 & )
+            log "started $APPIMAGE"
+        else
+            ( cd "$game" && nohup "./$RUNTIME_EXE" >/dev/null 2>&1 & )
+            log "started $game/$RUNTIME_EXE"
+        fi
     fi
     log "exit $1"
     exit "$1"
