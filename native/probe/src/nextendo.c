@@ -266,14 +266,30 @@ static uint64_t unix_ms(void) {
     return (uint64_t)t[0] * 1000u + (uint64_t)t[1] / 1000000u;
 }
 
+static NxSessionSource g_source;   // native mode: the mod's own account, in the process; NULL: the launcher
+
+void nextendo_set_source(NxSessionSource fn) { g_source = fn; }
+
 NxState nextendo_fetch(void) {
     static NxSession s;                    // too big for a guest thread's stack with the reply beside it
     static char buf[NX_TOKEN_MAX + 2048];
     static PlatLock fetch_lock = PLAT_LOCK_INIT;
     plat_lock(&fetch_lock);
     const char *body;
-    int status = launcher_request("GET", "/local/v1/nextendo/session", buf, sizeof buf, &body);
-    nextendo_session_parse(status > 0 ? status : 0, status > 0 ? body : NULL, &s);
+    int status;
+    if (g_source) {
+        // no launcher and no JSON in between: the session as the mod's own sign-in holds it (it checked every field)
+        g_source(&s);
+        status = s.state == NX_READY ? 200 : s.state == NX_REFUSED ? 409 : s.state == NX_UNAUTHORIZED ? 401 : 503;
+        if (s.state == NX_READY && (!token_ok(s.token) || !s.pid || !name_ok(s.username) || !host_ok(s.server_host) || !host_ok(s.nat_host))) {
+            memset(&s, 0, sizeof s);
+            s.state = NX_UNAVAILABLE;
+            snprintf(s.reason, sizeof s.reason, "incomplete");
+        }
+    } else {
+        status = launcher_request("GET", "/local/v1/nextendo/session", buf, sizeof buf, &body);
+        nextendo_session_parse(status > 0 ? status : 0, status > 0 ? body : NULL, &s);
+    }
     memset(buf, 0, sizeof buf);
     uint64_t now = unix_ms();
     if (s.state == NX_READY && s.expires_at && s.expires_at <= now) {
@@ -297,6 +313,10 @@ NxState nextendo_fetch(void) {
         long long left = s.expires_at ? (long long)((s.expires_at - now) / 60000) : -1;
         mkwmp_event("nextendo: session ready (token %u bytes, %lld min left, server %s, nat %s)",
                     (unsigned)strlen(s.token), left, s.server_host, s.nat_host);
+    } else if (g_source) {
+        mkwmp_event("nextendo: no session from the mod's own sign-in: %s%s%s%s%s%s", nextendo_state_name(state),
+                    s.reason[0] ? " (" : "", s.reason, s.message[0] ? ": " : "", s.message,
+                    s.reason[0] ? ")" : kept ? "; the one in hand stays" : "");
     } else if (status < 0) {
         mkwmp_event("nextendo: no session: mkwmp.toml names no launcher");
     } else {

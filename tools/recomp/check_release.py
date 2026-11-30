@@ -376,6 +376,10 @@ class Probe:
             self.plugin_version = int(m.group(1)) if m else 0
             m = re.search(r"typedef struct MkwPluginApi \{(.*?)\}\s*MkwPluginApi\s*;", hdr, flags=re.S)
             fields = [f for f in (m.group(1).split(";") if m else []) if f.strip()]
+            # `extension` (named extensions, mkw_ui.h) and what may follow it are in no API version: there when the
+            # table's size reaches them, so a version 6 runtime without them is whole
+            named = next((i for i, f in enumerate(fields) if re.search(r"\(\s*\*\s*extension\s*\)", f)), len(fields))
+            fields = fields[:named]
             if len(fields) > 2 and all("uint32_t" in f and "(" not in f for f in fields[:2]) \
                     and all("*" in f for f in fields[2:]):
                 self.plugin_members = len(fields) - 2

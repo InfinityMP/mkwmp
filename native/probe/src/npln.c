@@ -2185,7 +2185,7 @@ static GuestFn stock_handler(const char *name) { return g_rt.stock ? g_rt.stock(
 // game stays offline. No seat keepalive or voice: neither exists there. The friends fill starts (friends.c): the
 // launcher's roster holds the Nextendo friends it has an id for, none while Nextendo tells no ids.
 static int nextendo_online(void) {
-    if (!mkwmp_config()->launcher_port) {
+    if (!mkwmp_config_has_seat(mkwmp_config())) {   // the launcher, or in native mode the mod's own account (direct)
         mlog("online requested: Nextendo needs the MKWMP launcher (none in mkwmp.toml), staying offline");
         return 0;
     }

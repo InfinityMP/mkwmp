@@ -30,4 +30,22 @@ void ac_kart(uint64_t x0, int racing_pc);
 // offline race (Time Trials, Grand Prix) costs the game nothing more than the calls themselves.
 void ac_set_online(int on);
 
+// Native mode (no launcher; docs/native-ui/PHASE3-MOD-ONLINE.md section 4.7): each flag goes to sink, in the process,
+// instead of the launcher's POST /local/v1/race/flag, from the same worker thread (never the game's). The strings
+// are the worker's: copy what is kept. Set before the hooks go in; NULL: the launcher again.
+typedef struct AcFlagOut {
+    const char *uid, *name;      // the lobby member the race player is
+    const char *rule;            // "I3"
+    int high;                    // HIGH (else LOW)
+    int item;                    // item rules: the kind; 0 otherwise
+    const char *item_name;       // "Lightning"; "" otherwise
+    int count, limit, seconds;
+    double speed, bound;
+    unsigned frame;              // race frame
+    const char *detail;          // English
+    const char *race;            // the match key, or "local-N"
+} AcFlagOut;
+typedef void (*AcSink)(const AcFlagOut *flag);
+void ac_set_sink(AcSink sink);
+
 #endif

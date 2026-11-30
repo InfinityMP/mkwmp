@@ -89,7 +89,13 @@ typedef struct {
 size_t nextendo_jwt(const NxJwt *in, char *out, size_t cap);
 
 // ---- the running session ------------------------------------------------------------------------------------------
-// Ask the launcher. NX_READY: this is the session from now on. NX_REFUSED / NX_UNAUTHORIZED: the one in hand is
+// Native mode (no launcher; the runtime draws the mod's own pages, which hold the account): fn answers in the process
+// instead of GET /local/v1/nextendo/session. It fills a whole NxSession with the same rules as nextendo_session_parse
+// (state; for NX_READY the token, the pid, the username, the two hosts, the CA file's name; else reason and message).
+// Set once, before the game asks; NULL (the default) asks the launcher. Launcher and direct modes never set it.
+typedef void (*NxSessionSource)(NxSession *out);
+void nextendo_set_source(NxSessionSource fn);
+// Ask the launcher (or the source above). NX_READY: this is the session from now on. NX_REFUSED / NX_UNAUTHORIZED: the one in hand is
 // dropped. NX_UNAVAILABLE: the one in hand stays while its token has not expired.
 NxState nextendo_fetch(void);
 int nextendo_have(void);                             // a session is in hand

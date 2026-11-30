@@ -54,6 +54,13 @@ static void fake_toast(const char *title, const char *body) {
     ++g_toasts;
 }
 
+static unsigned g_reported;
+static int g_reports;
+static void fake_report(unsigned mask) {
+    g_reported = mask;
+    ++g_reports;
+}
+
 int main(void) {
     // ---- the runtime's cfg-bool
     CHECK(!hacks_cfg_bool(NULL) && !hacks_cfg_bool("") && !hacks_cfg_bool("0") && !hacks_cfg_bool("off") && !hacks_cfg_bool("False"));
@@ -140,6 +147,40 @@ int main(void) {
     const int calls = g_lock_calls;
     hacks_offline(); // released already: not asked again
     CHECK(g_lock_calls == calls);
+
+    // ---- the refusal's words: the launcher's way out, and native mode's (the runtime's own Settings > Hacks)
+    char text[400];
+    CHECK(hacks_refusal_text(0, 1, text, sizeof text) == 0 && !text[0]);
+    hacks_refusal_text(HACK_TURBO, 0, text, sizeof text);
+    CHECK(!strcmp(text, "Turbo is on: online play is off while mkw-recomp's hacks are on. Close the game and press PLAY in MKWMP: it turns it off."));
+    hacks_refusal_text(HACK_TURBO | HACK_FREEZE, 1, text, sizeof text);
+    CHECK(!strcmp(text, "Turbo, Freeze keys are on: online play is off while mkw-recomp's hacks are on. Turn them off in Settings > Hacks, then choose Online Play again."));
+    hacks_refusal_text(HACK_SEED, 1, text, sizeof text);   // applies when the game starts only
+    CHECK(!strcmp(text, "Same randomness every time is on: online play is off while mkw-recomp's hacks are on. Turn it off in Settings > Hacks, then start the game again."));
+    CHECK(hacks_refusal_text(HACK_TURBO, 1, text, 8) == 7 && strlen(text) == 7);
+
+    // ---- native mode: the toast says where to turn them off, and the Online tab's card is told what refuses and when
+    // nothing does any more
+    set("MKW_TURBO", "off");
+    g_lock_mask = HACK_LOGIC_HZ;
+    hacks_set_native(1, fake_report);
+    CHECK(hacks_going_online() == HACK_LOGIC_HZ && g_reports == 1 && g_reported == HACK_LOGIC_HZ);
+    CHECK(g_toasts == 4 && strstr(g_toast, "A logic rate other than 60 is on") && strstr(g_toast, "Turn it off in Settings > Hacks, then start the game again.") &&
+          !strstr(g_toast, "PLAY in MKWMP"));
+    CHECK(hacks_going_online() == HACK_LOGIC_HZ && g_reports == 1 && g_toasts == 4);   // the same refusal: told once
+    g_lock_mask = 0;
+    CHECK(hacks_going_online() == 0 && g_reports == 2 && g_reported == 0 && g_toasts == 4);   // allowed again: the card goes
+    CHECK(hacks_going_online() == 0 && g_reports == 2);
+    hacks_offline();
+    // what would refuse, before the player tries: with the lock only what applies at the game's start; without it all
+    set("MKW_TURBO", "4"), set("MKW_SEED", "7"), set("MKW_UNLOCK_ALL", "1");
+    const int locks = g_lock_calls;
+    CHECK(hacks_preview() == HACK_SEED && g_lock_calls == locks);   // nothing is locked to know it
+    hacks_set_runtime(NULL, fake_toast);
+    CHECK(hacks_preview() == (HACK_TURBO | HACK_SEED));
+    set("MKW_TURBO", "off"), set("MKW_SEED", "");
+    CHECK(hacks_preview() == 0);
+    hacks_set_native(0, NULL);
 
     printf("test_hacks: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

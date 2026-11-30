@@ -47,6 +47,11 @@ int mkwmp_config_path(char *out, size_t cap, const char *name);
 // (the probe engages), direct, and named name; the launcher's local API is answered by seatd.c. A mkwmp.toml with a
 // `launcher` key still wins (the MKWMP launcher runs: it holds the seat).
 void mkwmp_config_use_direct(const char *name);
+// The plugin build without a launcher, on Nextendo Network with the account the mod's own pages hold (native mode):
+// the config is then present, direct (the launcher's local API is answered in the process: the session by
+// nextendo.c's source, the friends by online/nx_friends.c), named name, and its backend is Nextendo whatever a
+// mkwmp.toml says, with no server, ticket or voice. A mkwmp.toml with a `launcher` key still wins.
+void mkwmp_config_use_nextendo(const char *name);
 // The mod, when the launcher a leftover mkwmp.toml names is not running: forget that launcher (and the file).
 void mkwmp_config_ignore_launcher(void);
 // The voice relay's port as the seat server announced it (direct mode; 0 = voice off).

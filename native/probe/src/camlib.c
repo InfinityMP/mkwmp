@@ -25,6 +25,9 @@ static uint64_t g_shown_at;        // camlib_show_devices' last call (0: never)
 static char g_devices[8192];
 static int g_have_devices, g_missing, g_thread;
 static int g_loaded;               // g_lib is complete (read without the lock: set once, after the pointers)
+static struct { uint64_t at; int mirror, width, height, fps; char device[256]; } g_preview;   // camlib_preview's last call
+static CamlibFns g_test;           // camlib_test_library
+static int g_use_test;
 
 static void lib_log(const char *line) { mkwmp_log("%s", line); }
 
@@ -35,7 +38,15 @@ static int load(void) {
     char path[1200], dir[sizeof g_dir];
     plat_lock_shared(&g_lock);
     memcpy(dir, g_dir, sizeof dir);
+    int use_test = g_use_test;
     plat_unlock_shared(&g_lock);
+    if (use_test) {
+        g_lib.init = g_test.init, g_lib.devices_json = g_test.devices_json, g_lib.start = g_test.start;
+        g_lib.set_mirror = g_test.set_mirror, g_lib.stop = g_test.stop, g_lib.frame = g_test.frame, g_lib.status = g_test.status;
+        if (g_lib.init) g_lib.init(lib_log);
+        plat_store(&g_loaded, 1);
+        return 1;
+    }
     if (dir[0]) {
         size_t n = strlen(dir);
         snprintf(path, sizeof path, "%s%s%s", dir, dir[n - 1] == '/' || dir[n - 1] == '\\' ? "" : "/", PLAT_CAMERA_LIB);
@@ -91,8 +102,12 @@ static void worker(void *unused) {
         char device[sizeof g_want.device];
         memcpy(device, g_want.device, sizeof device);
         uint64_t shown_at = g_shown_at;
-        plat_unlock_shared(&g_lock);
         uint64_t now = plat_ms();
+        if (!on && g_preview.at && now - g_preview.at < 1500) {   // the test page is on screen and the game wants nothing
+            on = 1, mirror = g_preview.mirror, w = g_preview.width, h = g_preview.height, fps = g_preview.fps;
+            memcpy(device, g_preview.device, sizeof device);
+        }
+        plat_unlock_shared(&g_lock);
         int shown = shown_at && now - shown_at < 3000;
         if (!on && !shown && !capturing) continue;   // nobody wants the camera: the library is not even loaded
         if (!load()) continue;
@@ -141,9 +156,33 @@ void camlib_want(int on, const char *device, int mirror, int width, int height, 
     plat_unlock(&g_lock);
 }
 
+void camlib_preview(const char *device, int mirror, int width, int height, int fps) {
+    plat_lock(&g_lock);
+    g_preview.at = plat_ms();
+    if (!g_preview.at) g_preview.at = 1;
+    g_preview.mirror = mirror != 0, g_preview.width = width, g_preview.height = height, g_preview.fps = fps;
+    snprintf(g_preview.device, sizeof g_preview.device, "%s", device ? device : "");
+    g_shown_at = g_preview.at;   // and its device list, as for any settings page
+    wake();
+    plat_unlock(&g_lock);
+}
+
+void camlib_test_library(const CamlibFns *fns) {
+    plat_lock(&g_lock);
+    g_use_test = fns != NULL;
+    if (fns) g_test = *fns;
+    plat_store(&g_loaded, 0);
+    g_missing = 0;
+    memset(&g_lib, 0, sizeof g_lib);
+    g_have_devices = 0;
+    g_preview.at = 0;
+    plat_unlock(&g_lock);
+}
+
 void camlib_stop_now(void) {
     plat_lock(&g_lock);
     g_want.on = 0;
+    g_preview.at = 0;
     g_shown_at = 0;
     plat_unlock(&g_lock);
     if (plat_load(&g_loaded) && g_lib.stop) g_lib.stop();   // the webcam closed now, not at the worker's next pass

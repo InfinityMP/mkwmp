@@ -91,6 +91,11 @@ static inline void plat_sleep_ms(uint32_t ms) {
 // ---- threads (plat_win.c / plat_posix.c)
 // Start a detached thread running fn(arg). 1 on success.
 int plat_thread_start(void (*fn)(void *arg), void *arg);
+// A thread that is waited for (the online core's worker, which must be gone when its host closes): NULL on failure.
+// plat_thread_join returns once fn returned (at once when the system already ended the thread) and frees t.
+typedef struct PlatThread PlatThread;
+PlatThread *plat_thread_new(void (*fn)(void *arg), void *arg);
+void plat_thread_join(PlatThread *t);
 
 // ---- events, as Win32 events: auto-reset (a wait consumes the signal) or manual-reset (stays set until reset)
 typedef struct PlatEvent PlatEvent;
@@ -165,5 +170,30 @@ void plat_allow_foreground(void);
 // Starts exe (a UTF-8 path) with the argument line args, detached, in exe's folder; 1 when it started. Windows only
 // (0 elsewhere).
 int plat_spawn(const char *exe, const char *args);
+
+// ---- what the mod's own sign-in needs (plat_secret_win.c / plat_secret_posix.c; the plugin build only)
+// n bytes nobody can guess, from the system's generator. 1 on success; 0 leaves out untouched (never weaker bytes).
+int plat_random(void *out, size_t n);
+// dir and its missing parents (UTF-8; private to the user where the system can say so). 1 when it is there.
+int plat_mkdirs(const char *dir);
+// The whole file, replaced in one step (a temporary beside it, then a rename): a reader sees the old bytes or the
+// new ones, never a part. Readable by this user only where the system can say so (mode 0600). 1 on success.
+int plat_write_private(const char *path, const void *data, size_t n);
+int plat_remove(const char *path);   // 1 when the file is gone (also when it was not there)
+// A secret kept in a file. Windows: protected for the current user with the data protection API, purpose (a fixed
+// string, may be NULL) mixed in: another user of the PC, or the file on another PC, reads nothing from it. Elsewhere:
+// a file of mode 0600, plain inside (no keyring is asked for). set replaces as plat_write_private; get returns the
+// bytes (at most cap), -1 when there is none or it is not this user's; clear deletes it.
+int plat_secret_set(const char *path, const char *purpose, const void *data, size_t n);
+long plat_secret_get(const char *path, const char *purpose, void *out, size_t cap);
+void plat_secret_clear(const char *path);
+// Opens an https:// or http:// address in the user's browser. 1 when the system took it (which does not say a window
+// came up: Steam's Game Mode shows none), 0 when nothing can open it here.
+int plat_open_url(const char *url);
+// Puts text (UTF-8) on the clipboard. 0 where the mod cannot reach one (everywhere but Windows).
+int plat_clipboard_set(const char *text);
+// <this user's folder for application data>/<app>/ (with the trailing separator; not created): %LOCALAPPDATA% on
+// Windows, $XDG_DATA_HOME or ~/.local/share elsewhere. 1 on success.
+int plat_user_data_dir(char *out, size_t cap, const char *app);
 
 #endif

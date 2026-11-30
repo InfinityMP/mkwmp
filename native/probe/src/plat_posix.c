@@ -33,6 +33,28 @@ int plat_thread_start(void (*fn)(void *arg), void *arg) {
     return 1;
 }
 
+struct PlatThread { pthread_t t; void (*fn)(void *); void *arg; };
+
+static void *joined_main(void *p) {
+    PlatThread *t = p;
+    t->fn(t->arg);
+    return NULL;
+}
+
+PlatThread *plat_thread_new(void (*fn)(void *arg), void *arg) {
+    PlatThread *t = malloc(sizeof *t);
+    if (!t) return NULL;
+    t->fn = fn, t->arg = arg;
+    if (pthread_create(&t->t, NULL, joined_main, t)) { free(t); return NULL; }
+    return t;
+}
+
+void plat_thread_join(PlatThread *t) {
+    if (!t) return;
+    pthread_join(t->t, NULL);
+    free(t);
+}
+
 struct PlatEvent {
     pthread_mutex_t mu;
     pthread_cond_t cv;   // on CLOCK_MONOTONIC

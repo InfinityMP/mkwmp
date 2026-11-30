@@ -28,7 +28,14 @@
 //
 // Types: the probe's Cpu (recomp.h) starts with MkwCpu's guaranteed prefix (x0..x31, sp, pc), and both are passed by
 // pointer, so a GuestFn is handed to the runtime as an MkwGuestFn as it is. Nothing here reads past that prefix.
-#include "mkw_plugin.h"
+//
+// Modes (docs/native-ui/PHASE3-MOD-ONLINE.md section 6.1; ui/ui.h), chosen once per process: "launcher" (a running
+// MKWMP launcher: everything above, untouched), "direct" (no launcher, a runtime without the "ui" extension: the mod's
+// own sign-in above, untouched) and "native" (no launcher, a runtime with the extension, mkw_ui.h): as direct, plus
+// the online core (online/core.h) and the mod's pages, tab and home items, drawn by the runtime from descriptors. The
+// start screen is a process of its own that loads this library for its second export, mkw_ui_init, with no
+// MkwPluginApi: nothing of the game is touched there.
+#include "mkw_ui.h"   // brings mkw_plugin.h
 #include "winepad.h"   // the controller under Wine / Proton: XInput asked at load (winepad.h)
 
 #include "breadcrumbs.h"
@@ -44,6 +51,9 @@
 #include "log.h"
 #include "nextendo.h"
 #include "nnssl.h"
+#include "online/friendsvc.h"    // native mode: the friends list the game's own friend list reads
+#include "online/nx_friends.h"   // native mode on the other network: the mod's own account (brings nextendo_auth.h)
+#include "online/update.h"       // native mode: a required update holds online play; the updater's quit
 #include "overlay.h"
 #include "plat.h"
 #include "probe.h"
@@ -53,6 +63,9 @@
 #include "seat.h"
 #include "seatd.h"
 #include "swkbdhook.h"
+#include "ui/page_lobby.h"       // native mode: the lobby and the cheat flags kept by the mod (brings achook.h, rosterhook.h)
+#include "ui/page_online.h"
+#include "ui/ui.h"
 #include "voice.h"
 
 #include <stdarg.h>
@@ -67,6 +80,10 @@
 // from this string: every entry is taken by the size of its table (overlay.c, ingame.h, camera.c).
 #define MKWMP_RECOMP_VERSION "0.1.20"
 #define MKWMP_RECOMP_FORK "-mkwmp"
+
+#ifndef MKWMP_VERSION
+#define MKWMP_VERSION "dev"
+#endif
 
 static int recomp_supported(const char *version) {
     size_t n = strlen(MKWMP_RECOMP_VERSION), m = strlen(MKWMP_RECOMP_FORK);
@@ -83,6 +100,8 @@ static const MkwPluginApi *g_api;
 static int g_active;                     // probe_register registered overrides (mkwmp.toml or MKWMP_ENABLE)
 static int g_needs_setup;                // enabled, but no account set up by the launcher: said at game load
 static int g_seat_early;                 // take the seat when the game loads (seat mode "start")
+static MkwmpMode g_mode;                 // launcher, native or direct: chosen once (mkw_plugin_init, or mkw_ui_init in
+                                         // the start screen)
 
 // The SDK names whose stock handlers the fs overrides chain to: npln.c's kRegs entries for ov_fs_open_file ...
 // (the COFF backend takes the same handlers from mkw.exe's ov_open_file ... symbols).
@@ -130,7 +149,9 @@ static void on_game_loaded(void *user) {
     uint64_t main = g_api->module_base ? g_api->module_base("main") : 0;
     mkwmp_event("plugin: game %s loaded (build id %s, main at %#llx)", g_api->game_version ? g_api->game_version : "?",
               g_api->game_id ? g_api->game_id : "?", (unsigned long long)main);
-    if (g_seat_early && g_active) seat_take_early();   // connecting... / in line / connected, in the menus already
+    // connecting... / in line / connected, in the menus already. Native mode has no seat mode "start": the seat is taken
+    // when the game asks for the network (Online Play), and the queue shows as a toast and in the Online tab.
+    if (g_seat_early && g_active && g_mode != MKWMP_MODE_NATIVE) seat_take_early();
     if (g_needs_setup)
         mkwmp_log("plugin: online play is not set up: sign in with the MKWMP launcher (it writes the mod's settings)");
     if (main && main != GUEST_MAIN(0))
@@ -153,7 +174,8 @@ static void game_exiting(void *user) {
     camlib_stop_now();
     voice_shutdown();
     seatd_stop();
-    overlay_menu_redirect(g_api, 0);   // the plugin goes: the runtime's menu keys are its own again
+    // the plugin goes: the runtime's menu keys are its own again (native mode never took them)
+    if (g_mode != MKWMP_MODE_NATIVE) overlay_menu_redirect(g_api, 0);
     hacks_offline();
 }
 
@@ -180,7 +202,31 @@ static void use_settings(const MkwPluginApi *api) {
                   mkwmp_config()->launcher_port);
         mkwmp_config_ignore_launcher();
     }
-    int lang_pt = api->language && (!strcmp(api->language, "pt-BR") || !strcmp(api->language, "pt"));
+    // Native mode on Nextendo Network (work package M8): no launcher, a runtime with the "ui" extension (the mod's own
+    // pages hold the account; the entry is only looked at here, asking is the mode's job below), and the player's
+    // settings say PLAY goes there. With a linked account the mod's own sign-in answers what the launcher did (the
+    // session, the friends the game can know); without one the game stays offline and no MKWMP server is contacted,
+    // whatever `server` holds (NEXTENDO_API.md section 2). A runtime without the extension never gets here.
+    if (!mkwmp_config()->launcher_port && api->size >= offsetof(MkwPluginApi, extension) + sizeof api->extension && api->extension) {
+        char play_on[16] = "", nx_pid[24] = "", nx_name[64] = "";
+        api->setting_get("play_on", play_on, sizeof play_on);
+        api->setting_get("nx_pid", nx_pid, sizeof nx_pid);
+        api->setting_get("nx_username", nx_name, sizeof nx_name);
+        if (nextendo_mode_of(play_on, nx_pid, server, pin)) {
+            mkwmp_config_use_nextendo(nx_name);
+            launcher_set_direct(nx_local_request);
+            nextendo_set_source(nextendo_auth_session);
+            mkwmp_log("plugin: online play goes to Nextendo Network with the account linked in the mod's pages: no MKWMP "
+                      "server is contacted, no seat is taken");   // never who: logs go into reports
+            return;
+        }
+        if (nextendo_play_on(play_on, server, pin) == NX_PLAY_NEXTENDO) {
+            mkwmp_log("plugin: online play is set to Nextendo Network and no account is linked: the game stays offline "
+                      "(sign in from Mods > MKWMP > Options > Profile)");
+            return;
+        }
+    }
+    int lang_pt =api->language && (!strcmp(api->language, "pt-BR") || !strcmp(api->language, "pt"));
     if (strcmp(consent, "1") || !seatapi_name_ok(name) || !seatapi_pin_ok(pin)) {
         g_needs_setup = !mkwmp_config()->present;   // a mkwmp.toml (the launcher's) still works without them
         mkwmp_log("plugin: no MKWMP account in the mod's settings (consent %s, %s; the MKWMP launcher writes them): %s",
@@ -200,7 +246,9 @@ static void use_settings(const MkwPluginApi *api) {
     c.voice = voice_on;
     c.setting_get = api->setting_get;
     c.setting_set = api->setting_set;
-    c.watch_friends = 1;   // presence and the friends list (their changes are logged, not shown in the game)
+    // presence and the friends list (their changes are logged, not shown in the game): started once the mode is known
+    // (seatd_watch_friends below), because in native mode the mod's own friends service holds both
+    c.watch_friends = 0;
     c.lang_pt = lang_pt;
     seatd_start(&c);
     launcher_set_direct(seatd_request);
@@ -256,7 +304,17 @@ static void use_camera(const MkwPluginApi *api, uint32_t api_version) {
 // ---- entry
 // hacks.h: a refused online session is told where the launcher's toasts are drawn in the game (mkwmp.log has it anyway)
 static void hacks_toast(const char *title, const char *body) {
+    if (g_mode == MKWMP_MODE_NATIVE) {   // the runtime's own toasts (the registry's), not the launcher's card
+        if (!ui_toast(MKW_UI_TONE_WARN, "hacks", title, body)) mkwmp_log("hacks: the mod's pages are closed: the refusal is in this log only");
+        return;
+    }
     if (!ingame_toast("warning", title, body)) mkwmp_log("hacks: no in-game toasts on this runtime now: the refusal is in this log only");
+}
+
+// Native mode: what keeps the game offline, on the Online tab's Status entry (hacks.h's report; 0: nothing does).
+static void hacks_card(unsigned mask) {
+    char text[400];
+    mkwmp_online_hacks(hacks_refusal_text(mask, 1, text, sizeof text) ? text : NULL);
 }
 
 static int refuse(const char **message, const char *reason) {
@@ -347,11 +405,40 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
     int n = probe_register();
     if (n < 0) return refuse(message, "MKWMP does not fit this mkw-recomp (see mods/<mod>/mkwmp.log); online play is off");
     g_active = n > 0;
-    // Guide / Select+Start / Select held bring the launcher over the game (overlay.h); the launcher's toasts and, on
-    // plugin API 5, its overlay page are drawn in the game's own frames (ingame.h)
-    overlay_install(api);
+    // The mode: after the last refusal (none above leaves a UI to take back), before what depends on it. A launcher is
+    // in charge when mkwmp.toml still names one here: use_settings forgot one that does not answer (on plugin API 1 it
+    // cannot tell, and such a runtime has no extension either).
+    const MkwUiApi *ui = NULL;
+    g_mode = mkwmp_mode_game(mkwmp_config()->launcher_port != 0, api, &ui);
+    if (g_mode == MKWMP_MODE_NATIVE && !mkwmp_ui_start(ui, MKWMP_VERSION)) {
+        mkwmp_log("plugin: the runtime's \"ui\" extension did not take the mod's pages: direct mode");
+        g_mode = MKWMP_MODE_DIRECT;
+    }
+    mkwmp_log("plugin: mode %s%s", mkwmp_mode_name(g_mode),
+              g_mode == MKWMP_MODE_NATIVE ? " (the runtime draws the mod's pages: \"ui\" extension)"
+              : g_mode == MKWMP_MODE_LAUNCHER ? " (the MKWMP launcher is in charge)" : " (no launcher, no \"ui\" extension)");
+    if (g_mode == MKWMP_MODE_NATIVE) {
+        // The runtime's own overlay is the in-game menu and shows the mod's tab and toasts: no launcher window over the
+        // game, no overlay host, none of the mod's own drawing, and mkw-recomp's menu keys stay its own (no
+        // menu_redirect). The seat and the friends list are the mod's pages' to show.
+        mkwmp_log("overlay: off in native mode: the runtime's overlay shows the mod's Online tab and its toasts");
+        seatd_on_seat(mkwmp_online_seat);
+        seatd_on_join(update_online_gate);   // a required update holds online play only (online/update.h, decision D6)
+        if (api->size >= offsetof(MkwPluginApi, quit) + sizeof api->quit && api->quit)
+            update_set_quit(api->quit);   // "Update and restart": the game ends itself, then the updater swaps
+        if (!mkwmp_config_nextendo()) friends_set_source(friendsvc_local_request);   // the service's list, not a second sign-in
+        // the lobby's members and the cheat checks' flags stay in the process: Current Lobby, Previous Races (ui/page_lobby.h)
+        roster_set_sink(mkwmp_lobby_roster);
+        ac_set_sink(mkwmp_lobby_flag);
+    } else {
+        seatd_watch_friends();   // direct mode: seatd's own watcher (nothing unless seatd was started)
+        // Guide / Select+Start / Select held bring the launcher over the game (overlay.h); the launcher's toasts and, on
+        // plugin API 5, its overlay page are drawn in the game's own frames (ingame.h)
+        overlay_install(api);
+    }
     swkbd_install();   // the game's codes (Room ID) on the overlay's keyboard: letters for Nextendo's (swkbdhook.h)
-    overlay_menu_redirect(api, 1);   // plugin API 6: mkw-recomp's in-game menu never opens; its keys open the overlay
+    // plugin API 6: mkw-recomp's in-game menu never opens; its keys open the overlay
+    if (g_mode != MKWMP_MODE_NATIVE) overlay_menu_redirect(api, 1);
     // no online play with mkw-recomp's cheating hacks: its settings on every runtime, its hacks_lock on plugin API 6 (by the
     // table's size)
     {
@@ -359,6 +446,10 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
         hacks_set_runtime(has_lock ? api->hacks_lock : NULL, hacks_toast);
         mkwmp_log("hacks: online play is refused while Turbo, Freeze keys, a seed, an input script or another logic rate is on%s",
                   has_lock ? " (plugin API 6: the runtime neutralises the live ones while online)" : "");
+        if (g_mode == MKWMP_MODE_NATIVE) {   // said before the player tries: the card, and where to turn them off
+            hacks_set_native(1, hacks_card);
+            hacks_card(hacks_preview());
+        }
     }
     if (g_active && mkwmp_config_nextendo()) {
         // Nextendo Network has no MKWMP relay: no friend room, no camera, no voice (NEXTENDO_API.md section 5)
@@ -371,4 +462,35 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
         camera_set_off_reason("online play is not set up (sign in with the MKWMP launcher)");
     }
     return 0;
+}
+
+// ---- the second export (mkw_ui.h): the runtime's "ui" extension, in both processes
+// The start screen (ui->host MKW_UI_HOST_LAUNCHER) loads the library for this alone: mkw_plugin_init is not called,
+// there is no MkwPluginApi and no game, so nothing here reaches g_api, g_rt or a hook, and the session log stays the
+// game's (the start screen's process outlives it on Windows): what happens is in the runtime's launcher.log. In the
+// game it is called after mkw_plugin_init returned 0, with the table extension("ui", 1) gave: the mode is chosen by
+// then, and in native mode the UI already runs on that table.
+// Returns 0 also when the mod registers nothing (launcher mode): declining would tell the player something is wrong.
+MKW_PLUGIN_EXPORT int mkw_ui_init(const MkwUiApi *ui, uint32_t ui_version, const char **message) {
+    static const char too_old[] = "MKWMP needs a newer mkw-recomp for its pages (\"ui\" extension version 1)";
+    static const char no_start[] = "MKWMP could not start its pages (see the log)";
+    if (!ui || ui_version < MKW_UI_VERSION || !mkwmp_ui_table_ok(ui)) {
+        if (message) *message = too_old;
+        return 1;
+    }
+    if (ui->host == MKW_UI_HOST_GAME) {
+        if (g_mode != MKWMP_MODE_NATIVE || mkwmp_ui_running()) return 0;   // not ours to show, or shown already
+        if (mkwmp_ui_start(ui, MKWMP_VERSION)) return 0;                   // closed since (never today): again
+        if (message) *message = no_start;
+        return 1;
+    }
+    if (g_mode == MKWMP_MODE_NONE) {   // once per start screen; a mod turned off and on again keeps its mode
+        plat_set_home(ui->mod_dir);    // mkwmp.toml: the mod's folder, else the game's (config.c)
+        g_mode = mkwmp_mode_start_screen(mkwmp_config()->launcher_port && launcher_alive(), ui);
+        ui->log(ui->ctx, "start screen: mode %s%s", mkwmp_mode_name(g_mode),
+                g_mode == MKWMP_MODE_LAUNCHER ? " (the MKWMP launcher runs: it shows online play, the mod registers nothing)" : "");
+    }
+    if (g_mode != MKWMP_MODE_NATIVE || mkwmp_ui_start(ui, MKWMP_VERSION)) return 0;
+    if (message) *message = no_start;
+    return 1;
 }

@@ -25,6 +25,30 @@ int plat_thread_start(void (*fn)(void *arg), void *arg) {
     return 1;
 }
 
+struct PlatThread { HANDLE h; void (*fn)(void *); void *arg; };
+
+static DWORD WINAPI joined_main(LPVOID p) {
+    PlatThread *t = p;
+    t->fn(t->arg);
+    return 0;
+}
+
+PlatThread *plat_thread_new(void (*fn)(void *arg), void *arg) {
+    PlatThread *t = malloc(sizeof *t);
+    if (!t) return NULL;
+    t->fn = fn, t->arg = arg;
+    t->h = CreateThread(NULL, 0, joined_main, t, 0, NULL);
+    if (!t->h) { free(t); return NULL; }
+    return t;
+}
+
+void plat_thread_join(PlatThread *t) {
+    if (!t) return;
+    WaitForSingleObject(t->h, INFINITE);   // signalled also when the process's end took the thread first
+    CloseHandle(t->h);
+    free(t);
+}
+
 // A PlatEvent is the Win32 event handle itself.
 PlatEvent *plat_event_new(int manual_reset) { return (PlatEvent *)CreateEventW(NULL, manual_reset ? TRUE : FALSE, FALSE, NULL); }
 void plat_event_set(PlatEvent *e) { SetEvent((HANDLE)e); }

@@ -377,6 +377,16 @@ static void run(uint64_t target, uint64_t x0, uint64_t want) {
 static void update(void) { run(g_vtable[38], host(g_ctrl), 0x7777); }
 static void update_later(void) { plat_sleep_ms(230); update(); }   // past the hook's pause between two reads
 
+// native mode's sink: what the last roster was
+static volatile int32_t g_sunk;
+static int g_sunk_event, g_sunk_count;
+static char g_sunk_key[ROSTER_KEY_CAP];
+static void sink(int event, const char *key, const Roster *roster) {
+    g_sunk_event = event, g_sunk_count = roster ? roster->count : -1;
+    snprintf(g_sunk_key, sizeof g_sunk_key, "%s", key);
+    plat_inc(&g_sunk);
+}
+
 static int bodies(int want, uint32_t ms) {   // waits for `want` bodies; returns how many there are
     for (uint64_t until = plat_ms() + ms; plat_load(&g_body_count) < want && plat_ms() < until;) plat_sleep_ms(5);
     return plat_load(&g_body_count);
@@ -548,15 +558,30 @@ static void test_hook(void) {
     update_later();
     assert(bodies(13, 2000) == 13 && strstr(g_bodies[12], "\"members\":[]}"));
 
-    // a launcher without Previous races: three 404s, and nothing more is asked
+    // native mode (roster_set_sink): the roster stays in the process, at the same pace, and no launcher is asked
     w32(g_sessions + 0x12d0, 1);
+    roster_set_sink(sink);
+    set_members(3);
+    update_later();
+    for (int i = 0; i < 2000 && plat_load(&g_sunk) < 1; i++) plat_sleep_ms(1);
+    assert(plat_load(&g_sunk) == 1 && g_sunk_event == ROSTER_EV_CHANGE && g_sunk_count == 3 && !g_sunk_key[0]);
+    roster_left();
+    for (int i = 0; i < 2000 && plat_load(&g_sunk) < 2; i++) plat_sleep_ms(1);
+    assert(plat_load(&g_sunk) == 2 && g_sunk_event == ROSTER_EV_LEFT && g_sunk_count == 0);
+    assert(bodies(14, 300) == 13 && logged("roster: the mod keeps this session's lobbies itself"));
+    roster_set_sink(NULL);
+    roster_online();
+    update_later();
+    assert(bodies(14, 2000) == 14 && strstr(g_bodies[13], "\"event\":\"change\""));   // the launcher again
+
+    // a launcher without Previous races: three 404s, and nothing more is asked
     plat_store(&g_status, 404);
     for (int i = 0; i < 4; i++) {
         set_members(1 + (i & 1));
         update_later();
         plat_sleep_ms(1100);
     }
-    assert(bodies(17, 300) == 16 && logged("roster: this launcher has no Previous races"));
+    assert(bodies(18, 300) == 17 && logged("roster: this launcher has no Previous races"));
 
     // the log: counts, never an id, a name, a station or a key
     assert(logged("roster: the lobby has 2 member(s), 1 on this console"));

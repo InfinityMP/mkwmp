@@ -16,7 +16,7 @@ enum {
     QUEUE = 4,
     MISSING_MAX = 3,     // this many 404s: a launcher without Previous races, nothing more is sent
 };
-enum { EV_CHANGE, EV_MATCH, EV_LEFT };
+enum { EV_CHANGE = ROSTER_EV_CHANGE, EV_MATCH = ROSTER_EV_MATCH, EV_LEFT = ROSTER_EV_LEFT };
 
 static const struct game_addrs *g_a;
 static uint64_t g_orig_update, g_orig_match[2];
@@ -56,6 +56,9 @@ static int g_head, g_count;
 static PlatLock g_lock = PLAT_LOCK_INIT;
 static PlatEvent *g_wake;
 static volatile int32_t g_off;   // nobody to tell: the game's thread stops copying
+static RosterSink g_sink;        // native mode: the mod's own lobby and race store, not a launcher
+
+void roster_set_sink(RosterSink sink) { g_sink = sink; }
 
 static void copy_roster(Roster *to, const Roster *from) {
     to->count = from ? from->count : 0;
@@ -101,6 +104,15 @@ static void sender(void *arg) {
         plat_unlock(&g_lock);
         if (!have) { plat_event_wait(g_wake, wait); continue; }
         if (plat_load(&g_off)) continue;
+        RosterSink sink = g_sink;
+        if (sink) {   // native mode: kept by the mod itself (online/lobby.c, online/races.c)
+            static int said;
+            if (!said) said = 1, mkwmp_log("roster: the mod keeps this session's lobbies itself (Current Lobby, Previous races)");
+            it.r.count = it.event == EV_LEFT ? 0 : it.r.count;
+            sink(it.event, it.event == EV_MATCH ? it.key : "", &it.r);
+            if (it.event == EV_CHANGE) change_at = plat_ms() + CHANGE_MS;
+            continue;
+        }
         if (mkwmp_config()->direct) {   // the mod alone: its own seat client answers /local/v1, and keeps no races
             plat_store(&g_off, 1);
             mkwmp_log("roster: no MKWMP launcher runs this game: its lobbies are not kept (Previous races)");
@@ -285,7 +297,7 @@ void roster_left(void) {
     plat_inc(&g_left);
     if (!plat_xchg(&g_open, 0)) return;
     push(EV_LEFT, NULL, NULL);
-    mkwmp_event("roster: left online: the launcher closes this session's lobbies");
+    mkwmp_event("roster: left online: this session's lobbies are closed");
 }
 
 int roster_install(const struct game_addrs *a) {

@@ -92,6 +92,29 @@ std::atomic<bool> g_mix_reference{true}; // false only in tests that loop a talk
 
 // §15: the player's levels and chosen devices; they outlive an engine session (set by voice.cpp every 50 ms anyway).
 std::atomic<float> g_mic_gain{1.0f};
+// The device tests (voice_audio.h MicPeak, PlayChime): the loudest sample of the voice that would leave the PC since the
+// meter last asked, and a chime that is added to what the output plays.
+std::atomic<float> g_mic_peak{0.0f};
+std::atomic<int64_t> g_chime_pos{-1};    // output frames played of the chime; -1: none
+std::atomic<float> g_chime_gain{1.0f};
+constexpr int64_t kChimeFrames = 24000;  // half a second at 48 kHz
+
+// A two-note chime (A5, then D6), each note a decaying sine, added to `stereo` (frames interleaved L, R).
+void AddChime(float *stereo, size_t frames) {
+    int64_t pos = g_chime_pos.load();
+    if (pos < 0) return;
+    const float gain = 0.35f * g_chime_gain.load(std::memory_order_relaxed);
+    for (size_t i = 0; i < frames; i++, pos++) {
+        if (pos >= kChimeFrames) { pos = -1; break; }
+        const bool second = pos >= 8000;
+        const double t = static_cast<double>(second ? pos - 8000 : pos) / kRate;
+        const double hz = second ? 1174.66 : 880.0;
+        const float s = gain * static_cast<float>(std::sin(2.0 * 3.14159265358979 * hz * t) * std::exp(-t * (second ? 7.0 : 14.0)));
+        stereo[2 * i] = std::clamp(stereo[2 * i] + s, -1.0f, 1.0f);
+        stereo[2 * i + 1] = std::clamp(stereo[2 * i + 1] + s, -1.0f, 1.0f);
+    }
+    g_chime_pos.store(pos);
+}
 struct SeatGains {
     std::atomic<float> gain[kSeats];
     SeatGains() { for (auto &g : gain) g.store(1.0f); }
@@ -208,6 +231,10 @@ private:
         // the raw capture, earlier still), and before RNNoise and the encoder: the voice that leaves the PC is this level.
         if (const float mic = g_mic_gain.load(std::memory_order_relaxed); mic != 1.0f)
             for (int i = 0; i < kSub; i++) sub_[i] *= mic;
+        float peak = 0.0f;
+        for (int i = 0; i < kSub; i++) peak = std::max(peak, std::fabs(sub_[i]));
+        peak = std::min(peak / 32768.0f, 1.0f);
+        for (float held = g_mic_peak.load(); peak > held && !g_mic_peak.compare_exchange_weak(held, peak);) {}
         float clean[kSub];
         prev_voice_ = rnnoise_process_frame(ns_, clean, sub_);
         if (prev_voice_ >= kVoiceThreshold) since_voice_ = 0;
@@ -687,6 +714,7 @@ bool PullFromMixer(const Worker &w, float *stereo, size_t frames) {
     std::lock_guard lock(w.s->mix_lock);
     if (!Live(w)) return false;
     w.s->mixer->Pull(stereo, frames);
+    AddChime(stereo, frames);
     return true;
 }
 
@@ -1007,6 +1035,13 @@ void SetSpatialParams(const spatial::Params &params) {
 
 bool Sending() { return g_running.load() && g_allowed.load() && NowMs() < g_sending_until.load(); }
 
+float MicPeak() { return g_mic_peak.exchange(0.0f); }
+void PlayChime(float gain) {
+    g_chime_gain.store(SafeGain(gain), std::memory_order_relaxed);
+    g_chime_pos.store(0);
+}
+bool ChimePlaying() { return g_chime_pos.load() >= 0; }
+
 namespace testing {
 
 bool StartHeadless(SendFn send) {
@@ -1041,7 +1076,9 @@ size_t PullMixStereo(float *interleaved, size_t frames) {
     FlushDenormals();
     try {
         std::lock_guard pull(g_session->mix_lock);
-        return g_session->mixer->Pull(interleaved, frames);
+        const size_t got = g_session->mixer->Pull(interleaved, frames);
+        AddChime(interleaved, frames);
+        return got;
     } catch (...) {
         Fail("mixing failed");
         return 0;

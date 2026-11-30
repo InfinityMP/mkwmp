@@ -122,6 +122,8 @@ static int g_in_exe_dir;   // mkwmp.toml came from the executable's folder, not 
 static int g_direct, g_direct_voice_port;   // mkwmp_config_use_direct; the voice port is 0 until the server says
 static char g_direct_name[64];
 static int g_ignore_launcher;   // mkwmp_config_ignore_launcher: a leftover mkwmp.toml names a launcher that is not running
+static int g_own_nextendo;      // mkwmp_config_use_nextendo: native mode, the mod's own account on Nextendo Network
+static char g_own_nextendo_name[64];
 
 int mkwmp_config_path(char *out, size_t cap, const char *name) {
     mkwmp_config();
@@ -152,6 +154,12 @@ const MkwmpConfig *mkwmp_config(void) {
         alone = 1;
     }
     if (g_direct && !cfg.launcher_port) alone = 1;
+    // native mode on Nextendo Network: the mod's own account stands in for the launcher (mkwmp_config_use_nextendo)
+    int own_nextendo = g_own_nextendo && !cfg.launcher_port;
+    if (own_nextendo) {
+        alone = 0;
+        g_backend = cfg.backend = BACKEND_NEXTENDO;
+    }
     if (alone) g_backend = cfg.backend = BACKEND_MKWMP;
     if (g_backend < 0) g_backend = cfg.backend;
     else if (cfg.backend != g_backend) {
@@ -166,7 +174,20 @@ const MkwmpConfig *mkwmp_config(void) {
         cfg.voice_port = g_direct_voice_port;
         g_in_exe_dir = 0;   // the lobby CA seatd.c saves: home
     }
+    if (own_nextendo) {
+        cfg.present = 1;
+        cfg.direct = 1;   // /local/v1/... is answered in the process (launcher_set_direct)
+        snprintf(cfg.name, sizeof cfg.name, "%s", g_own_nextendo_name);
+        nextendo_only(&cfg);
+        g_in_exe_dir = 0;   // the network's certificate: written into home (the mod's folder)
+    }
     return &cfg;   // nothing found: present=0, stock launch
+}
+
+void mkwmp_config_use_nextendo(const char *name) {
+    snprintf(g_own_nextendo_name, sizeof g_own_nextendo_name, "%s", name ? name : "");
+    g_own_nextendo = 1;
+    loaded = 0;
 }
 
 void mkwmp_config_use_direct(const char *name) {

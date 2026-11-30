@@ -93,4 +93,11 @@ void SetSpatialParams(const spatial::Params &params);
 // This player's voice is leaving the PC now.
 bool Sending();
 
+// The device tests (mkwmp_voice.h's test API). The loudest sample of the voice that would leave the PC (after the mic
+// level), 0..1, since the last call (the call resets it). Any thread; one reader.
+float MicPeak();
+// A short two-note chime added to the output the engine plays (it must be running), at `gain` 0..1. Any thread.
+void PlayChime(float gain);
+bool ChimePlaying();
+
 } // namespace fi::audio
