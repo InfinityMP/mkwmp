@@ -54,7 +54,7 @@ to Steam as a non-Steam game.
 
 ## 3. Install the MKWMP mod
 
-1. Download **`mkwmp-mod-<version>.zip`** from **[MKWMP's releases](https://github.com/anarqz/mkwmp/releases/latest)**.
+1. Download **`mkwmp-mod-<version>.zip`** from the newest of **[MKWMP's releases](https://github.com/anarqz/mkwmp/releases)** that has one (from 1.6.5-rc.1 on; a test version is marked *Pre-release*).
 2. Extract it into the **`mods`** folder of your mkw-recomp game folder (create `mods` if it is not there). You should
    end up with:
 

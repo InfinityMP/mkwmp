@@ -12,8 +12,11 @@ public static class Retirement
     /// <summary>mkw-recomp's latest release: the runtime to install instead of this launcher.</summary>
     public const string RecompReleases = "https://github.com/adriadam10/mkw-recomp/releases/latest";
 
-    /// <summary>MKWMP's latest release, whose mkwmp-mod-&lt;version&gt;.zip goes into mkw-recomp's mods folder.</summary>
-    public const string ModReleases = "https://github.com/anarqz/mkwmp/releases/latest";
+    /// <summary>
+    /// MKWMP's releases, newest first, whose mkwmp-mod-&lt;version&gt;.zip goes into mkw-recomp's mods folder. The list,
+    /// not /latest: a test version (alpha, never "Latest") carries the mod while the latest stable may not yet.
+    /// </summary>
+    public const string ModReleases = "https://github.com/anarqz/mkwmp/releases";
 
     /// <summary>The guide: mkw-recomp, the mod in its mods folder, the profile's PIN, the new interface.</summary>
     public const string Guide = "https://github.com/anarqz/mkwmp/blob/main/docs/MKW-RECOMP.md";

@@ -34,7 +34,7 @@ plays offline right away, and takes you online with friends, voice chat and mods
 </div>
 
 > [!IMPORTANT]
-> **MKWMP now lives inside mkw-recomp.** The launcher's interface was merged into [mkw-recomp](https://github.com/adriadam10/mkw-recomp) 0.1.21, so the MKWMP launcher is no longer needed: from 1.6.5 it no longer starts the game. Install mkw-recomp, then put the MKWMP mod (`mkwmp-mod-<version>.zip` from [Releases](https://github.com/anarqz/mkwmp/releases/latest)) in its `mods` folder. **Step by step: [Play MKWMP on mkw-recomp](docs/MKW-RECOMP.md).**
+> **MKWMP now lives inside mkw-recomp.** The launcher's interface was merged into [mkw-recomp](https://github.com/adriadam10/mkw-recomp) 0.1.21, so the MKWMP launcher is no longer needed: from 1.6.5 it no longer starts the game. Install mkw-recomp, then put the MKWMP mod (`mkwmp-mod-<version>.zip` from the newest of the [Releases](https://github.com/anarqz/mkwmp/releases) that has one) in its `mods` folder. **Step by step: [Play MKWMP on mkw-recomp](docs/MKW-RECOMP.md).**
 
 > [!NOTE]
 > MKWMP is an independent, open-source community project, **not affiliated with or endorsed by the game's publisher**, and it doesn't use the official servers. You need your **own copy of MKW** for the handheld console. MKWMP ships none of the game's code or assets and never downloads the game. All trademarks belong to their owners. See [Interoperability and legal notes](docs/LEGAL.md).
