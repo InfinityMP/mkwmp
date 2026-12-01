@@ -168,7 +168,7 @@ int main(int argc, char **argv) {
     assert(ui_init);
 
     MkwPluginApi api = {
-        .size = sizeof api, .version = MKW_PLUGIN_API_VERSION, .port_version = "0.1.20", .game_version = "1.8.0",
+        .size = sizeof api, .version = MKW_PLUGIN_API_VERSION, .port_version = "0.1.21", .game_version = "1.8.0",
         .game_id = "00", .mod_dir = dir, .mod_name = "mkwmp",
         .log = fake_log, .cfg_get = fake_cfg_get, .guest_modules = fake_guest_modules,
         .guest_symbol = fake_guest_symbol, .module_base = fake_module_base,
@@ -192,8 +192,15 @@ int main(int argc, char **argv) {
     older.port_version = "0.1.19";
     message = NULL;
     unsetenv("MKWMP_DEV_RECOMP");
-    assert(init(&older, MKW_PLUGIN_API_VERSION, &message) != 0 && message && strstr(message, "0.1.20") && g_n_overrides == 0);
+    assert(init(&older, MKW_PLUGIN_API_VERSION, &message) != 0 && message && strstr(message, "0.1.21") && g_n_overrides == 0);
     printf("older mkw-recomp declined: %s\n", message);
+    // a release after the ones the mod knows, and look-alikes of a known one: declined too
+    const char *unknown[] = {"0.1.22", "0.1.210", "0.1.21-other", "0.1.2"};
+    for (size_t i = 0; i < sizeof unknown / sizeof *unknown; i++) {
+        older.port_version = unknown[i];
+        message = NULL;
+        assert(init(&older, MKW_PLUGIN_API_VERSION, &message) != 0 && message && g_n_overrides == 0);
+    }
     older.port_version = NULL;
     message = NULL;
     assert(init(&older, MKW_PLUGIN_API_VERSION, &message) != 0 && message && g_n_overrides == 0);

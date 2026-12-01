@@ -75,11 +75,13 @@
 #include <stdio.h>
 #include <string.h>
 
-// The one mkw-recomp the mod runs on (launcher/src/Mkwmp.Core/Targets/MkwRecomp/Recomp.cs, Supported): its plugin API's
-// port_version, exactly; or MKWMP's own build of that release (the fork's tags: "0.1.20-mkwmp", "0.1.20-mkwmp.1", as
-// 0.1.15-mkwmp and 0.1.16-mkwmp.1 were), which adds plugin API 5 and 6 to it. What the runtime can do is never read
-// from this string: every entry is taken by the size of its table (overlay.c, ingame.h, camera.c).
-#define MKWMP_RECOMP_VERSION "0.1.20"
+// The mkw-recomp releases the mod runs on: their plugin API's port_version, exactly; or MKWMP's own build of one (the
+// fork's tags: "0.1.20-mkwmp", "0.1.20-mkwmp.1", as 0.1.15-mkwmp and 0.1.16-mkwmp.1 were). 0.1.21 is the first
+// official release with plugin API 6 and the "ui" extension (the native interface, merged from MKWMP's fork): from it
+// on the mod runs on mkw-recomp itself, without the MKWMP launcher (docs/MKW-RECOMP.md). 0.1.20 stays for the
+// installs the MKWMP launcher made. What the runtime can do is never read from this string: every entry is taken by
+// the size of its table (overlay.c, ingame.h, camera.c).
+static const char *const kRecompVersions[] = {"0.1.21", "0.1.20"};
 #define MKWMP_RECOMP_FORK "-mkwmp"
 
 #ifndef MKWMP_VERSION
@@ -87,12 +89,17 @@
 #endif
 
 static int recomp_supported(const char *version) {
-    size_t n = strlen(MKWMP_RECOMP_VERSION), m = strlen(MKWMP_RECOMP_FORK);
-    if (!version || strncmp(version, MKWMP_RECOMP_VERSION, n) != 0) return 0;
-    const char *rest = version + n;
-    if (!*rest) return 1;                                   // the official release
-    if (strncmp(rest, MKWMP_RECOMP_FORK, m) != 0) return 0; // "0.1.200", "0.1.20-other"
-    return !rest[m] || rest[m] == '.';                      // "-mkwmp", "-mkwmp.1"
+    if (!version) return 0;
+    size_t m = strlen(MKWMP_RECOMP_FORK);
+    for (size_t i = 0; i < sizeof kRecompVersions / sizeof *kRecompVersions; i++) {
+        size_t n = strlen(kRecompVersions[i]);
+        if (strncmp(version, kRecompVersions[i], n) != 0) continue;
+        const char *rest = version + n;
+        if (!*rest) return 1;                                     // the official release
+        if (strncmp(rest, MKWMP_RECOMP_FORK, m) != 0) continue;   // "0.1.200", "0.1.20-other"
+        if (!rest[m] || rest[m] == '.') return 1;                 // "-mkwmp", "-mkwmp.1"
+    }
+    return 0;
 }
 
 RtApi g_rt;
@@ -341,18 +348,17 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
               api->port_version ? api->port_version : "?", (unsigned)api_version, (unsigned)api->size,
               api->game_version ? api->game_version : "?", api->mod_name ? api->mod_name : "?",
               api->mod_dir ? api->mod_dir : "(none)");
-    // MKWMP runs on one mkw-recomp only (the launcher's pin, Recomp.Supported): an earlier release is refused, so a
-    // player who starts the game outside the launcher is never online on it. A developer's build the launcher accepts
-    // ([dev] recomp_exe_sha256) may report another version: the launcher sets MKWMP_DEV_RECOMP=1 for it.
+    // MKWMP runs on the mkw-recomp releases above only: another release is refused, so the mod is never online on a
+    // runtime it was not checked on. A developer's build may report another version: MKWMP_DEV_RECOMP=1 accepts it.
     if (!recomp_supported(api->port_version)) {
         char dev[8];
         if (plat_getenv("MKWMP_DEV_RECOMP", dev, sizeof dev) && !strcmp(dev, "1")) {
             mkwmp_log("plugin: mkw-recomp %s is not %s: accepted as a development build (MKWMP_DEV_RECOMP=1)",
-                      api->port_version ? api->port_version : "?", MKWMP_RECOMP_VERSION);
+                      api->port_version ? api->port_version : "?", kRecompVersions[0]);
         } else {
             char reason[160];
-            snprintf(reason, sizeof reason, "MKWMP needs mkw-recomp %s (this is %s): update it with the MKWMP launcher",
-                     MKWMP_RECOMP_VERSION, api->port_version ? api->port_version : "unknown");
+            snprintf(reason, sizeof reason, "MKWMP needs mkw-recomp %s (this is %s): update mkw-recomp",
+                     kRecompVersions[0], api->port_version ? api->port_version : "unknown");
             return refuse(message, reason);
         }
     }
