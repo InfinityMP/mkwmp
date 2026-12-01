@@ -1,3 +1,10 @@
+**mkwmp 1.6.5**: MKWMP now lives inside mkw-recomp. Play with mkw-recomp 0.1.21 and the MKWMP mod; the launcher is no longer needed.
+
+- **The launcher's interface was merged into [mkw-recomp](https://github.com/adriadam10/mkw-recomp)** (0.1.21: the new start screen and in-game menu). From this version the MKWMP launcher no longer starts the game: it shows how to move over, and your gamertag and PIN to bring along.
+- **The mod is its own download: `mkwmp-mod-1.6.5.zip`** below. Extract it into mkw-recomp's `mods` folder, turn on the new interface (Settings › General › Interface › New), and sign in with your gamertag and PIN.
+- **Step by step: [Play MKWMP on mkw-recomp](https://github.com/anarqz/mkwmp/blob/main/docs/MKW-RECOMP.md).**
+
+---
 **mkwmp 1.6.5-rc.1** (Alpha test version): MKWMP now lives inside mkw-recomp. Play with mkw-recomp 0.1.21 and the MKWMP mod; the launcher is no longer needed.
 
 This is a test version for the Alpha channel (Settings › Updates › Update Channel). To go back, choose Stable: the launcher offers "Return to Stable".

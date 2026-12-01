@@ -2,6 +2,12 @@
 
 What changed in each MKWMP release, newest first. The launcher shows this file on its What's New page.
 
+## 1.6.5 — 2026-12-01
+
+- **MKWMP now lives inside mkw-recomp.** The launcher's interface was merged into mkw-recomp itself (0.1.21: the new controller-first start screen and in-game menu), so the MKWMP launcher is no longer needed. From this version it no longer starts the game: it opens on a card that explains the move, links the guide, mkw-recomp's download and the mod's download, and shows your gamertag and PIN (with the game folder it set up) so you can bring them along. It also stops starting with Windows.
+- **The MKWMP mod is its own download.** Each release now has `mkwmp-mod-<version>.zip`: extract it into mkw-recomp's `mods` folder (or use Mods › Installed › Import zip), turn on the new interface (Settings › General › Interface › New), and sign in with your gamertag and PIN. Step by step: [docs/MKW-RECOMP.md](https://github.com/anarqz/mkwmp/blob/main/docs/MKW-RECOMP.md).
+- **The mod runs on mkw-recomp 0.1.21**, the official release, as well as on 0.1.20.
+
 ## 1.6.5-rc.1 — 2026-12-01
 
 - **Test version, Alpha channel only.**
