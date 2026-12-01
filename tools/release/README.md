@@ -11,8 +11,8 @@ Manual, from two machines; nothing is released by CI. The detail is in the heade
 2. Mac: `tools/release/release.sh draft` (the servers, the draft).
 3. Windows: `tools/release/windows.ps1 -Zig <zig.exe>` (the launcher, the helper, the game's files; one working file
    uploaded to the draft).
-4. Mac: `tools/release/release.sh publish --dry-run`, then `tools/release/release.sh publish` (the two zips, the
-   signed `SHA256SUMS`, publish).
+4. Mac: `tools/release/release.sh publish --dry-run`, then `tools/release/release.sh publish` (the three zips: the
+   launcher, the server and, from 1.6.5, the mod alone, `mkwmp-mod-<version>.zip`; the signed `SHA256SUMS`, publish).
 
 ## Stable release: `X.Y.Z`
 
@@ -27,8 +27,8 @@ The same four steps with a version like `1.5.1-rc.1`. The scripts then, by thems
   GitHub's "Latest" is the test version afterwards;
 - refuse any other suffix (`-beta.1`, `-rc1`, `-rc.01`): only `-rc.N` is a test version.
 
-Everything else is the same: the same four assets (`mkwmp-<version>-windows-x64.zip`, `mkwmp-server-<version>.zip`,
-`SHA256SUMS`, `SHA256SUMS.sig`), `# mkwmp <version>` in the signed list, the same release key. The launcher verifies
+Everything else is the same: the same five assets (`mkwmp-<version>-windows-x64.zip`, `mkwmp-server-<version>.zip`,
+`mkwmp-mod-<version>.zip`, `SHA256SUMS`, `SHA256SUMS.sig`), `# mkwmp <version>` in the signed list, the same release key. The launcher verifies
 a test version exactly as it verifies a stable one.
 
 Who gets it: launchers whose Settings › Updates › Update channel is **Alpha** (`update_channel = "alpha"` in

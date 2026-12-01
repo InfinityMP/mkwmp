@@ -1,4 +1,4 @@
-"""Assemble the release's two zips (run by release.sh publish).
+"""Assemble the release's three zips (run by release.sh publish).
 
     python tools/release/make_zips.py <version> <release key file> <dir>
 
@@ -24,7 +24,13 @@ game's three files) and the two servers release.sh draft built, `server`
     server.exe                          Windows x86-64
     LICENSE, NOTICE.md, licenses/, README.txt
 
-With SHA256SUMS and SHA256SUMS.sig (sign_sums.py over these two zips) they are
+  mkwmp-mod-<version>.zip               the MKWMP mod alone, byte for byte the
+                                        launcher zip's game/mkwmp-mod.zip (mkwmp/ inside:
+                                        extracted into mkw-recomp's mods/ folder). From
+                                        1.6.5 it is how players get MKWMP (docs/MKW-RECOMP.md),
+                                        and what the mod's own updater downloads.
+
+With SHA256SUMS and SHA256SUMS.sig (sign_sums.py over these three zips) they are
 the whole release: nothing loose. The launcher zip is at once the download of a
 new player, what install-mkwmp.sh installs under Proton, and the package the
 launcher's update helper installs (launcher/docs/UPDATES.md). The launcher
@@ -146,12 +152,27 @@ def server_zip(version, folder):
     return out
 
 
+def mod_zip(version, folder):
+    """The mod as its own asset: the working file's game/mkwmp-mod.zip, unchanged, checked to be the mod's layout."""
+    data = launcher_files(folder / WORK)["game/mkwmp-mod.zip"]
+    with zipfile.ZipFile(io.BytesIO(data)) as zf:
+        names = zf.namelist()
+        if "mkwmp/mod.json" not in names or any(not n.startswith("mkwmp/") for n in names):
+            sys.exit("game/mkwmp-mod.zip is not the mod's package (mkwmp/mod.json, everything under mkwmp/)")
+        if not any(n.startswith("mkwmp/plugin/") for n in names):
+            sys.exit("game/mkwmp-mod.zip has no mkwmp/plugin/: no plugin library was packaged")
+    out = folder / f"mkwmp-mod-{version}.zip"
+    out.write_bytes(data)
+    return out
+
+
 def main():
     if len(sys.argv) != 4:
         sys.exit(__doc__)
     version, key, folder = sys.argv[1], pathlib.Path(sys.argv[2]).resolve(), pathlib.Path(sys.argv[3]).resolve()
     print(launcher_zip(version, key, folder).name)
     print(server_zip(version, folder).name)
+    print(mod_zip(version, folder).name)
 
 
 if __name__ == "__main__":

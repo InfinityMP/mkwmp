@@ -7,9 +7,12 @@ SHA256SUMS.sig (Ed25519, base64url without padding, over SHA256SUMS) in the
 current directory. The key file holds the base64url seed (`mkwmp keygen`);
 keep it off the repo. Needs the `cryptography` package.
 
-From 1.4.0 release.sh lists exactly the release's two zips
-(mkwmp-<version>-windows-x64.zip, mkwmp-server-<version>.zip); make_zips.py
-also uses it for the launcher zip's inner game/SHA256SUMS.
+release.sh lists exactly the release's zips: from 1.6.5 three
+(mkwmp-<version>-windows-x64.zip, mkwmp-server-<version>.zip,
+mkwmp-mod-<version>.zip), from 1.4.0 the first two; make_zips.py also uses it
+for the launcher zip's inner game/SHA256SUMS. Every reader (the launcher, the
+mod's updater, deploy-mkwmp-server.sh) looks up its own name and ignores the
+other lines, so a list that grows breaks none of them.
 """
 
 import base64

@@ -7,18 +7,20 @@
 #   mkw-recomp mod, and uploads them to the draft as one working file (tools/release/windows.ps1 has the detail):
 #      tools/release/windows.ps1 -Zig <zig.exe>
 #   -> mkwmp-launcher-files-windows.zip)
-#   tools/release/release.sh publish  download the working file, build the two zips (make_zips.py), write and
+#   tools/release/release.sh publish  download the working file, build the three zips (make_zips.py), write and
 #                                     sign SHA256SUMS over them, upload, delete the working file, check that the
-#                                     release holds exactly its four assets, publish (a test version, -rc.N, as a
+#                                     release holds exactly its five assets, publish (a test version, -rc.N, as a
 #                                     GitHub PRERELEASE that is never "Latest": see "Test versions" below)
 #   tools/release/release.sh publish --dry-run
 #                                     the same up to the upload, nothing uploaded, deleted or published: lists the
 #                                     assets the release would have
 #
-# The release, from 1.4.0, is exactly four assets:
+# The release, from 1.6.5, is exactly five assets (from 1.4.0 to 1.6.4 four: no mod zip of its own):
 #   mkwmp-<version>-windows-x64.zip   the launcher (mkwmp.exe, updater.exe, ...) with game/ (the mod, the game patch)
 #   mkwmp-server-<version>.zip        the server: server (Linux, static), server.exe (Windows)
-#   SHA256SUMS, SHA256SUMS.sig        the two zips' hashes, "# mkwmp <version>", signed with the release key
+#   mkwmp-mod-<version>.zip           the mod for mkw-recomp's mods/ folder (the launcher zip's game/mkwmp-mod.zip): how
+#                                     players get MKWMP from 1.6.5 (docs/MKW-RECOMP.md), and what the mod's updater takes
+#   SHA256SUMS, SHA256SUMS.sig        the three zips' hashes, "# mkwmp <version>", signed with the release key
 # Nothing loose: install-mkwmp.sh and artwork.json are read from the repository at the tag v<version>.
 #
 # <version> is the launcher's (launcher/Directory.Build.props); the tag is v<version>. rust/Cargo.toml's version is
@@ -44,7 +46,7 @@ else
   echo "version $version: a release is X.Y.Z, a test version X.Y.Z-rc.N (launcher/Directory.Build.props)" >&2; exit 1
 fi
 out="rust/target/release-assets/$tag"
-zips="mkwmp-$version-windows-x64.zip mkwmp-server-$version.zip"
+zips="mkwmp-$version-windows-x64.zip mkwmp-server-$version.zip mkwmp-mod-$version.zip"
 # Everything the published release holds, sorted as `sort` sorts it.
 want="$(printf '%s\n' $zips SHA256SUMS SHA256SUMS.sig | sort)"
 # Uploaded by Windows for make_zips.py only: deleted before publishing, so never an asset nor in SHA256SUMS.
@@ -90,10 +92,10 @@ publish)
     exit 0
   fi
   (cd "$out/dl" && gh release upload "$tag" --clobber $zips SHA256SUMS SHA256SUMS.sig)
-  # Exactly the four assets besides the working file, or not published (an asset an older draft left).
+  # Exactly the five assets besides the working file, or not published (an asset an older draft left).
   have="$(gh api "repos/{owner}/{repo}/releases/$rel/assets" --jq '.[].name' | grep -vx "$work" | sort)"
   if [ "$have" != "$want" ]; then
-    printf 'the draft %s holds:\n%s\nnot the four assets:\n%s\ndelete the others, then run publish again\n' "$tag" "$have" "$want" >&2
+    printf 'the draft %s holds:\n%s\nnot the five assets:\n%s\ndelete the others, then run publish again\n' "$tag" "$have" "$want" >&2
     exit 1
   fi
   gh api -X DELETE "repos/{owner}/{repo}/releases/assets/$id"
