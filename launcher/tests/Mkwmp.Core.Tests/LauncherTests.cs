@@ -439,6 +439,7 @@ public class LauncherTests
             }.Save(path);
             var options = LauncherOptions.Parse(["--headless", path]) with
             {
+                Retired = false,
                 Version = "1.4.0",
                 Targets = [new MkwRecompTarget("1.4.0") { RunningOverride = () => false }],
                 Tick = TimeSpan.FromMilliseconds(40),
@@ -466,5 +467,12 @@ public class LauncherTests
         (root, game, options) = Setup(pin: "000000");
         Assert.Equal(1, await Headless.RunHeadlessAsync(options, CancellationToken.None, Path.Combine(root, "home"), new FakeSeatServer { Mood = SeatMood.Refused }));
         Assert.False(File.Exists(Path.Combine(game, "started")));
+        // Retired (1.6.5, what a real run parses): nothing is registered and no game is started.
+        (root, game, options) = Setup(pin: "");
+        var retired = new FakeSeatServer();
+        Assert.Equal(1, await Headless.RunHeadlessAsync(options with { Retired = true }, CancellationToken.None, Path.Combine(root, "home"), retired));
+        Assert.False(File.Exists(Path.Combine(game, "started")));
+        Assert.Equal("", ClientConfig.Load(options.ConfigPath!).Settings.Pin);
+        Assert.DoesNotContain("POST /seat/v1/profiles", retired.Requests);
     }
 }

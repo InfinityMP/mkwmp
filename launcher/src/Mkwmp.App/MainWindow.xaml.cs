@@ -136,6 +136,7 @@ public partial class MainWindow : Window
         {
             shell.Navigate(page);
         }
+        shell.StartRetired(); // 1.6.5: the card that leads to mkw-recomp and the MKWMP mod (ShellViewModel.Retired.cs)
         Loaded += (_, _) =>
         {
             _gamepad.Start();

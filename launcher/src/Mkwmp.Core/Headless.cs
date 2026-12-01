@@ -91,6 +91,13 @@ public static class Headless
             {
                 return 0;
             }
+            // Retired (from 1.6.5): the update above still ran; nothing is registered and no game is started.
+            if (options.Retired)
+            {
+                Console.Error.WriteLine(Retirement.ConsoleMessage);
+                launcher.Log.Note("PLAY refused: the launcher is retired (mkw-recomp and the MKWMP mod instead)");
+                return 1;
+            }
             // No PIN yet: register the name if it's free (the PIN is printed once).
             var s = launcher.Settings;
             // (With no server in client.toml the launcher is offline: nothing is registered, and PLAY starts the game alone.

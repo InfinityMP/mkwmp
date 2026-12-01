@@ -223,6 +223,10 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
                 Raise(nameof(IsModalOpen));
                 Raise(nameof(ShowGameWorkIndicator));
                 RefreshHints();
+                if (value is null)
+                {
+                    RetiredAfterModalClosed(); // a retired launcher's card is back (ShellViewModel.Retired.cs)
+                }
             }
         }
     }

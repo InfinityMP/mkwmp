@@ -49,7 +49,8 @@ public sealed record Release(string Tag, bool Draft, string? Notes, IReadOnlyLis
 
 /// <summary>
 /// Self-update from GitHub Releases. Every release carries <c>SHA256SUMS</c> and <c>SHA256SUMS.sig</c>;
-/// from 1.4.0 the list names the release's two zips (tools/release/sign_sums.py):
+/// the list names the release's zips (tools/release/sign_sums.py; from 1.6.5 also mkwmp-mod-&lt;version&gt;.zip,
+/// a line this reader ignores, as any other name than its own zip's):
 /// <code>
 /// # mkwmp 1.4.0
 /// &lt;sha256 hex&gt;  mkwmp-1.4.0-windows-x64.zip

@@ -285,6 +285,16 @@ public partial class MainWindow
             case "confirm":
                 _ = _vm.ConfirmAsync(_vm.S["quit.title"], _vm.S["quit.body"], _vm.S["quit.yes"]);
                 break;
+            // 1.6.5: the retired launcher's card, as a real run opens on it (retired-pin: its gamertag and PIN over it)
+            case "retired":
+            case "retired-pin":
+                _vm.Retired = true;
+                _vm.ShowRetiredNotice();
+                if (App.Option(args, "--modal") == "retired-pin")
+                {
+                    _vm.Modal?.Actions.FirstOrDefault(a => a.Label == _vm.S["retired.pin"])?.Command.Execute(null);
+                }
+                break;
             // "Quit Game" over a game (with --overlay): the question, the wait, the game that does not end, and
             // "Quit MKWMP" while a game runs
             case "quitgame":

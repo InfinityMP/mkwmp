@@ -42,6 +42,13 @@ public sealed record LauncherOptions
     public bool RequireUpdates { get; init; }
 
     /// <summary>
+    /// The launcher no longer starts the game (<see cref="Retirement"/>, from 1.6.5): the window shows the way to
+    /// mkw-recomp and its MKWMP mod instead of PLAY, and <c>--headless</c> says so and exits. What <see cref="Parse"/>
+    /// gives a real run, unless <c>MKWMP_DEV_PLAY=1</c> (development rigs that still drive a game through it).
+    /// </summary>
+    public bool Retired { get; init; }
+
+    /// <summary>
     /// Started by the mod of a running game as its overlay host (<c>--overlay-host</c>, see
     /// <see cref="Overlay.OverlayHostArgs"/>; not a flag <see cref="Parse"/> reads: the window sets
     /// it). Nothing is done for a game that already runs: no update check, no sync of the game's
@@ -135,7 +142,12 @@ public sealed record LauncherOptions
     {
         ArgumentNullException.ThrowIfNull(args);
         var all = args.ToArray();
-        var o = new LauncherOptions { Arguments = all, RequireUpdates = true };
+        var o = new LauncherOptions
+        {
+            Arguments = all,
+            RequireUpdates = true,
+            Retired = Environment.GetEnvironmentVariable("MKWMP_DEV_PLAY") != "1",
+        };
         foreach (var arg in all)
         {
             o = arg switch

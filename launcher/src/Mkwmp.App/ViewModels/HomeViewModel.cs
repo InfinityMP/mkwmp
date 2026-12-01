@@ -554,6 +554,12 @@ public sealed class HomeViewModel : PageViewModel
         {
             return Launcher.StopAsync();
         }
+        if (Shell.Retired)
+        {
+            // retired (1.6.5): no game from here, only the way to mkw-recomp and its MKWMP mod (ShellViewModel.Retired.cs)
+            Shell.ShowRetiredNotice();
+            return Task.CompletedTask;
+        }
         if (Launcher.PlayProblem is not null && Shell.NeedsRuntimeUpdate)
         {
             // MKWMP runs on one mkw-recomp: the update's card, which puts it in place (it was offered at start; here it is again)
