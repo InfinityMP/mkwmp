@@ -15,6 +15,96 @@ static void write_raw(const char *s, size_t n) {
     plat_file_write(g_fh, s, n);
 }
 
+// The file is written by a thread of its own, never by the thread that logs. A write can hold its thread for most of
+// a second (2026-12-02, the built-in target: the log's drive is the one the game streams from; on a PC an antivirus
+// scan, a synced folder or an SD card does the same), and many lines are logged on game threads (the socket calls
+// online, a new player's first packet): that held the game's frame, freezes of 0.3 to 1 s each time. Here a game
+// thread only copies its line into the queue. The queue keeps 256 KiB: past that, lines are counted and dropped (said
+// once the queue has room again), never waited for. Until the writer runs, or if it cannot start, lines are written in
+// place as before.
+enum { LOGQ_CAP = 256 * 1024 };
+static char g_q[LOGQ_CAP];
+static size_t g_qn, g_qdropped;
+static PlatEvent *g_qwake;
+static volatile int32_t g_qstate;     // 0 not started, 1 the writer runs, 2 no writer: write in place
+static PlatLock g_wlock = PLAT_LOCK_INIT;   // one writer of the file at a time, so lines stay in order
+
+// Takes what the queue holds and writes it. Holding g_wlock.
+static void write_queued(char *chunk) {
+    plat_lock(&g_cs);
+    size_t n = g_qn, dropped = g_qdropped;
+    memcpy(chunk, g_q, n);
+    g_qn = g_qdropped = 0;
+    plat_unlock(&g_cs);
+    if (n) write_raw(chunk, n);
+    if (dropped) {
+        char note[96];
+        int k = snprintf(note, sizeof note, "[log] %zu bytes of lines dropped: the drive was slower than the log\r\n", dropped);
+        if (k > 0) write_raw(note, (size_t)k);
+    }
+}
+
+static void log_writer(void *arg) {
+    (void)arg;
+    static char chunk[LOGQ_CAP];
+    for (;;) {
+        plat_event_wait(g_qwake, 1000);
+        plat_lock(&g_wlock);
+        write_queued(chunk);
+        plat_unlock(&g_wlock);
+    }
+}
+
+#ifndef _WIN32
+#include <pthread.h>
+// A forked child (the tests fork; a game never does) has no writer thread: its first line starts one of its own. The
+// locks are taken around the fork so the child never gets one that a thread it does not have was holding, and the
+// queue's lines are the parent's to write.
+static void fork_prepare(void) { plat_lock(&g_wlock); plat_lock(&g_cs); }
+static void fork_parent(void) { plat_unlock(&g_cs); plat_unlock(&g_wlock); }
+static void fork_child(void) {
+    g_qstate = 0, g_qn = g_qdropped = 0;
+    g_qwake = NULL;   // the parent's writer may have been inside it: the child's writer gets a new one
+    // fresh locks rather than unlocked ones: glibc's rwlock knows its writer by thread id, and the child's differs
+    static const PlatLock fresh = PLAT_LOCK_INIT;
+    memcpy(&g_cs, &fresh, sizeof fresh);
+    memcpy(&g_wlock, &fresh, sizeof fresh);
+}
+#endif
+
+// Under g_cs: 1 when the line went to the queue (the writer runs), 0 to write it in place.
+static int queue_line(const char *s, size_t n) {
+    if (g_qstate == 0) {
+#ifndef _WIN32
+        static int at_fork;
+        if (!at_fork) at_fork = 1, pthread_atfork(fork_prepare, fork_parent, fork_child);
+#endif
+        if (!g_qwake) g_qwake = plat_event_new(0);
+        g_qstate = g_qwake && plat_thread_start(log_writer, NULL) ? 1 : 2;
+    }
+    if (g_qstate != 1) return 0;
+    if (g_qn + n <= LOGQ_CAP) memcpy(g_q + g_qn, s, n), g_qn += n;
+    else g_qdropped += n;
+    plat_event_set(g_qwake);
+    return 1;
+}
+
+void log_flush(void) {
+    static char chunk[LOGQ_CAP];
+    plat_lock(&g_wlock);
+    write_queued(chunk);
+    plat_unlock(&g_wlock);
+}
+
+// A crash record follows the session's last lines: written by the crashing thread under g_cs alone (the writer's lock
+// could be held by a thread that will never run again).
+static void drain_queue(void) {
+    plat_lock(&g_cs);
+    if (g_qn) write_raw(g_q, g_qn);
+    g_qn = 0;
+    plat_unlock(&g_cs);
+}
+
 void log_init(void) {
     if (g_ready) return;
     g_start_ms = plat_ms();
@@ -30,9 +120,9 @@ void log_init(void) {
     mkwmp_log("=== mkwmp session log ===");
 }
 
-// All output funnels here: "[   1234ms] <line>\r\n", one write per line (nothing of a line is held back in this
-// process: the file has no buffer of ours, so a line is the system's the moment this returns and survives the game
-// dying right after), under the lock so lines from any thread/fiber stay in order. No FlushFileBuffers per line:
+// All output funnels here: "[   1234ms] <line>\r\n", queued under the lock so lines from any thread/fiber stay in
+// order, and written within milliseconds by the log's writer (log_flush and the crash record write what is left). No
+// FlushFileBuffers per line:
 // that fsync on the game threads cost the Steam Deck (Proton, SD card) a large share of its frame rate online
 // (2026-11-15); the crash record's writer (crash.c) flushes the file once, after its "CRASH <id>" line.
 static void emit(const char *line, size_t len) {
@@ -45,7 +135,7 @@ static void emit(const char *line, size_t len) {
     at += len;
     out[at++] = '\r', out[at++] = '\n';
     plat_lock(&g_cs);
-    write_raw(out, at);
+    if (!queue_line(out, at)) write_raw(out, at);
     plat_unlock(&g_cs);
 }
 
@@ -76,6 +166,7 @@ void mkwmp_event(const char *fmt, ...) {
 }
 
 PlatFile *log_crash_file(uint64_t *start_ms) {
+    drain_queue();
     *start_ms = g_start_ms;
     return g_fh;
 }

@@ -2377,7 +2377,18 @@ static void gate_call(int i, Cpu *c) {
         }
         if (!g_active) { g_stock[i](c); return; }
     }
+    if (!g_active) { g_ours[i](c); return; }
+    // Online: a call that holds the game's thread 50 ms or more is logged (the first 200 of the run): the game's frame
+    // waits on some of these threads, so a slow one shows here as a stall of the game.
+    uint64_t lr = c->x[30], t0 = plat_ms();
     g_ours[i](c);
+    uint64_t took = plat_ms() - t0;
+    if (took >= 50) {
+        static volatile int32_t slow;
+        if (plat_inc(&slow) <= 200)
+            mlog("slow call: %s took %llu ms (caller main+%#llx, thread %lu)", g_gate_name[i], (unsigned long long)took,
+                 (unsigned long long)(lr - GUEST_MAIN(0)), plat_thread_id());
+    }
 }
 #define GATE1(i) static void gate_##i(Cpu *c) { gate_call(i, c); }
 #define GATE8(a, b, c_, d, e, f, g, h) GATE1(a) GATE1(b) GATE1(c_) GATE1(d) GATE1(e) GATE1(f) GATE1(g) GATE1(h)

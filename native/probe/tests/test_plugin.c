@@ -36,6 +36,25 @@
 #include <time.h>
 #include <unistd.h>
 
+// The mod's log is written by a thread of its own (log.c), within milliseconds: read it once it has stopped growing for
+// 100 ms (3 s at most). 0 when there is no file.
+static size_t read_settled_log(const char *path, char *out, size_t cap) {
+    long last = -1;
+    for (int stable = 0, waited = 0; stable < 10 && waited < 300; waited++) {
+        struct stat st;
+        long now = stat(path, &st) ? -1 : (long)st.st_size;
+        stable = now == last ? stable + 1 : 0;
+        last = now;
+        usleep(10000);
+    }
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    size_t n = fread(out, 1, cap - 1, f);
+    out[n] = 0;
+    fclose(f);
+    return n ? n : 1;
+}
+
 enum { MAX_NAMES = 256 };
 static char *g_overrides[MAX_NAMES], *g_stocks[MAX_NAMES], *g_expected[MAX_NAMES];
 static int g_n_overrides, g_n_stocks, g_n_expected, g_logs, g_n_address;
@@ -236,11 +255,8 @@ int main(int argc, char **argv) {
     const char *v = getenv("MKWMP_TEST_FROM_ENV_FILE");
     assert(v && !strcmp(v, "yes"));
     snprintf(path, sizeof path, "%s/mkwmp.log", dir);
-    FILE *log = fopen(path, "rb");
-    assert(log);
     static char text[1 << 16];
-    text[fread(text, 1, sizeof text - 1, log)] = 0;
-    fclose(log);
+    assert(read_settled_log(path, text, sizeof text));
     assert(strstr(text, "=== mkwmp session log ==="));
     assert(strstr(text, "runtime resolved from the plugin API"));
     assert(strstr(text, "overrides registered"));
@@ -278,11 +294,8 @@ int main(int argc, char **argv) {
             if (ui_init(fake_ui_api(), MKW_UI_VERSION, &m) || fake_ui_count(MKW_UI_ANY) != 27) _exit(34);
             char lp[700];
             snprintf(lp, sizeof lp, "%s/mkwmp.log", dir);
-            FILE *lf = fopen(lp, "rb");
-            if (!lf) _exit(35);
             static char t3[1 << 16];
-            t3[fread(t3, 1, sizeof t3 - 1, lf)] = 0;
-            fclose(lf);
+            if (!read_settled_log(lp, t3, sizeof t3)) _exit(35);
             if (!strstr(t3, "plugin: mode native")) { fputs(t3, stderr); _exit(36); }
             if (g_tabs != 0) _exit(37);                    // still no tab in mkw-recomp's settings
             // the game ends: on_close leaves nothing registered and no thread of the core
@@ -322,11 +335,8 @@ int main(int argc, char **argv) {
             if (init(&v2, MKW_PLUGIN_API_VERSION, &m)) _exit(10);
             char lp[700];   // the session log stays the one the parent opened (the probe opens it once)
             snprintf(lp, sizeof lp, "%s/mkwmp.log", dir);
-            FILE *lf = fopen(lp, "rb");
-            if (!lf) _exit(11);
             static char t2[1 << 16];
-            t2[fread(t2, 1, sizeof t2 - 1, lf)] = 0;
-            fclose(lf);
+            if (!read_settled_log(lp, t2, sizeof t2)) _exit(11);
             if (!strstr(t2, "the plugin signs in to") || !strstr(t2, "as Luz itself")) { fputs(t2, stderr); _exit(12); }
             if (!strstr(t2, "overrides registered")) _exit(13);
             if (!g_exit_cb) _exit(14);   // the seat is given back at the game's end

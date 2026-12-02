@@ -215,6 +215,7 @@ static void frames(int n) { for (int i = 0; i < n; i++) frame(); }
 static char g_log[1 << 20];
 static const char *read_log(void) {
     char path[512];
+    log_flush();   // the log's own thread writes the file (log.c)
     assert(plat_home_path(path, sizeof path, "mkwmp.log"));
     FILE *f = fopen(path, "rb");
     if (!f) return "";

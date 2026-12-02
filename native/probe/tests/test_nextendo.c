@@ -474,6 +474,7 @@ static void test_running(void) {
 
     // mkwmp.log: the session is named, the token and the account are not
     char path[600];
+    log_flush();   // the log's own thread writes the file (log.c)
     snprintf(path, sizeof path, "%s\\mkwmp.log", dir);
     FILE *f = fopen(path, "rb");
     assert(f);

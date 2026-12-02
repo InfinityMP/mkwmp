@@ -394,6 +394,7 @@ static int bodies(int want, uint32_t ms) {   // waits for `want` bodies; returns
 
 static int logged(const char *text) {
     char path[512];
+    log_flush();   // the log's own thread writes the file (log.c)
     assert(plat_home_path(path, sizeof path, "mkwmp.log"));
     FILE *f = fopen(path, "rb");
     if (!f) return 0;

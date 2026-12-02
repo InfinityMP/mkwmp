@@ -24,6 +24,7 @@ static void *lib_sym(void *lib, const char *name) { return (void *)(uintptr_t)Ge
 static void env_set(const char *k, const char *v) { SetEnvironmentVariableA(k, v); _putenv_s(k, v ? v : ""); }
 #else
 #include <dlfcn.h>
+#include <time.h>
 static void *lib_open(const char *path) { return dlopen(path, RTLD_NOW | RTLD_LOCAL); }
 static void *lib_sym(void *lib, const char *name) { return dlsym(lib, name); }
 static void env_set(const char *k, const char *v) { if (v) setenv(k, v, 1); else unsetenv(k); }
@@ -125,6 +126,12 @@ int main(int argc, char **argv) {
     char path[1200];
     snprintf(path, sizeof path, "%s/mkwmp.log", argv[2]);
     static char text[1 << 16];
+    // the mod's log is written by a thread of its own (log.c) within milliseconds of each line
+#ifdef _WIN32
+    Sleep(300);
+#else
+    nanosleep(&(struct timespec){0, 300 * 1000000L}, NULL);
+#endif
     FILE *f = fopen(path, "rb");
     CHECK(f != NULL);
     if (f) {

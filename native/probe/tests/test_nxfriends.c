@@ -122,6 +122,7 @@ static int fake_host_fn_at(uint64_t addr, GuestFn fn) { (void)addr; g_hook = fn;
 
 static int logged(const char *text) {
     char path[512];
+    log_flush();   // the log's own thread writes the file (log.c)
     assert(plat_home_path(path, sizeof path, "mkwmp.log"));
     FILE *f = fopen(path, "rb");
     if (!f) return 0;

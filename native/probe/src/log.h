@@ -1,5 +1,6 @@
 // Session logger: writes <game dir>\mkwmp.log, fresh each session, every line
-// timestamped and flushed (kernel32 only, thread-safe). This is the file players
+// timestamped (thread-safe). A line is queued and written by the log's own thread, so
+// the thread that logs never waits for the drive. This is the file players
 // attach to bug reports, so everything mkwmp does should go through mkwmp_log.
 #ifndef MKWMP_LOG_H
 #define MKWMP_LOG_H
@@ -13,6 +14,8 @@ void log_line(const char *s);
 void log_line2(const char *a, const char *b);        // "a b"
 void log_kv(const char *k, uint64_t v);              // "k 0x..."
 void log_hex(const char *tag, const void *buf, size_t len);  // tag + hexdump (capped)
+// Writes what the queue holds now and returns once it is in the file (the game ending; a test about to read the log).
+void log_flush(void);
 
 // A line that is also an event of the session (join / leave, seat, lobby, peers, friend room, voice): logged as
 // mkwmp_log does, and handed to the event sink, which keeps the last ones for the crash record (breadcrumbs.h's

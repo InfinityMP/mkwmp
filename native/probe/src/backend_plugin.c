@@ -192,6 +192,7 @@ static void game_exiting(void *user) {
     // the plugin goes: the runtime's menu keys are its own again (native mode never took them)
     if (g_mode != MKWMP_MODE_NATIVE) overlay_menu_redirect(g_api, 0);
     hacks_offline();
+    log_flush();   // the session's last lines in mkwmp.log before the process ends (the writer thread ends with it)
 }
 
 // The network the mod's settings name, set up as the start of the game does it: 1 when one is (Nextendo Network with a
