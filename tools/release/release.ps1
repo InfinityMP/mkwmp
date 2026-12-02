@@ -53,7 +53,7 @@ $rel = gh api "repos/{owner}/{repo}/releases" --jq ".[] | select(.tag_name == `"
 if (-not $rel) {
     if ($DryRun) { Write-Host "dry run: no draft $tag yet (a real run creates it)" }
     else {
-        $flags = if ($alpha) { @('--prerelease', '--latest=false') } else { @('--latest') }
+        $flags = @(if ($alpha) { '--prerelease', '--latest=false' } else { '--latest' })   # @(): one flag stays an array (a string would splat as characters)
         Invoke-Native 'gh release create' { gh release create $tag --draft @flags --target (git rev-parse HEAD) --title "mkwmp $version" --notes-file $notes }
         $rel = gh api "repos/{owner}/{repo}/releases" --jq ".[] | select(.tag_name == `"$tag`") | .id" | Select-Object -First 1
     }
@@ -95,7 +95,7 @@ if (($have -join "`n") -ne ($want -join "`n")) {
 }
 
 # 7. publish
-$flags = if ($alpha) { @('--prerelease', '--latest=false') } else { @('--latest') }
+$flags = @(if ($alpha) { '--prerelease', '--latest=false' } else { '--latest' })   # @(): one flag stays an array (a string would splat as characters)
 Invoke-Native 'gh release edit' { gh release edit $tag --draft=false @flags }
 if ($alpha) {
     $latest = gh api "repos/{owner}/{repo}/releases/latest" --jq .tag_name 2>$null
