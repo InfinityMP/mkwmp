@@ -25,10 +25,23 @@ int plat_dns_ipv4(const char *host, uint8_t ip[4]) {
 
 void plat_sock_close(PlatSock s) { close(s); }
 
+#if defined(MKWMP_BUILTIN) && defined(__FreeBSD__)
+#include <sys/ioctl.h>
+// The built-in target's host: fcntl(F_SETFL) on a socket fails there with EACCES (13), which left every non-blocking
+// connect (the HTTPS calls, the sign-in's token) failing. FIONBIO is the socket's own switch; SO_NBIO (0x1200) the system's.
+int plat_sock_nonblock(PlatSock s) {
+    int one = 1;
+    if (!ioctl(s, FIONBIO, &one)) return 0;
+    if (!setsockopt(s, SOL_SOCKET, 0x1200, &one, sizeof one)) return 0;
+    int fl = fcntl(s, F_GETFL);
+    return fl < 0 || fcntl(s, F_SETFL, fl | O_NONBLOCK) < 0;
+}
+#else
 int plat_sock_nonblock(PlatSock s) {
     int fl = fcntl(s, F_GETFL);
     return fl < 0 || fcntl(s, F_SETFL, fl | O_NONBLOCK) < 0;
 }
+#endif
 
 void plat_sock_timeouts(PlatSock s, uint32_t ms) {
     struct timeval tv = {(time_t)(ms / 1000u), (suseconds_t)(ms % 1000u) * 1000};

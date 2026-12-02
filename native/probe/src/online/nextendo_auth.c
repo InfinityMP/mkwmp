@@ -15,6 +15,7 @@
 #include "nx_friends.h"
 #include "nx_json.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -919,6 +920,15 @@ static int cancelled(void) {
 
 enum { CB_WAIT_CODE, CB_WAIT_DENIED, CB_WAIT_TIMEOUT, CB_WAIT_CANCELLED };
 
+// The socket error number, for the log (what each step of the browser's answer met: never the request itself)
+static int sock_errno(void) {
+#ifdef _WIN32
+    return WSAGetLastError();
+#else
+    return errno;
+#endif
+}
+
 // Waits for the browser's answer to this sign-in on the listener. Each connection on its own: a browser that opens
 // one and says nothing on it does not hold up the answer.
 static int wait_callback(PlatSock listener, const char *state, char *code, size_t cap) {
@@ -926,7 +936,7 @@ static int wait_callback(PlatSock listener, const char *state, char *code, size_
     if (!clients) return CB_WAIT_TIMEOUT;
     for (int i = 0; i < CLIENTS; i++) clients[i].sock = PLAT_NO_SOCK;
     uint64_t until = plat_ms() + LINK_PATIENCE_MS;
-    int result = CB_WAIT_TIMEOUT;
+    int result = CB_WAIT_TIMEOUT, poll_said = 0;
     for (int done = 0; !done;) {
         if (cancelled()) {
             result = CB_WAIT_CANCELLED;
@@ -940,24 +950,36 @@ static int wait_callback(PlatSock listener, const char *state, char *code, size_
         for (int i = 0; i < CLIENTS; i++) {
             if (clients[i].sock == PLAT_NO_SOCK) continue;
             if (now >= clients[i].until) {   // said nothing for five seconds
+                online_core_log("nextendo: a browser connection said nothing for %d ms (%d bytes): closed", CLIENT_IDLE_MS,
+                                clients[i].have);
                 client_close(&clients[i]);
                 continue;
             }
             fds[n].fd = clients[i].sock, fds[n].events = PLAT_POLLIN, fds[n].revents = 0, map[n++] = i;
         }
-        if (plat_poll(fds, n, 100) <= 0) continue;
+        int ready = plat_poll(fds, n, 100);
+        if (ready < 0 && poll_said++ < 3) online_core_log("nextendo: waiting for the browser: poll failed (error %d)", sock_errno());
+        if (ready <= 0) continue;
         for (int f = 0; f < n && !done; f++) {
             if (!fds[f].revents) continue;
             if (map[f] < 0) {
                 PlatSock s = accept(listener, NULL, NULL);
-                if (s == PLAT_NO_SOCK) continue;
+                if (s == PLAT_NO_SOCK) {
+                    online_core_log("nextendo: the browser's connection could not be taken (error %d, events 0x%x)", sock_errno(),
+                                    (unsigned)fds[f].revents);
+                    continue;
+                }
                 int slot = -1;
                 for (int i = 0; i < CLIENTS && slot < 0; i++)
                     if (clients[i].sock == PLAT_NO_SOCK) slot = i;
-                if (slot < 0 || plat_sock_nonblock(s)) {   // four wait already: this one tries again
+                if (slot < 0) {   // four wait already: this one tries again
+                    online_core_log("nextendo: a browser connection turned away: %d already wait", CLIENTS);
                     plat_sock_close(s);
                     continue;
                 }
+                // poll says when it has bytes, so a socket left blocking is read only when it will not wait
+                if (plat_sock_nonblock(s)) online_core_log("nextendo: a browser connection stays blocking (error %d)", sock_errno());
+                online_core_log("nextendo: the browser connected (slot %d)", slot);
                 clients[slot].sock = s, clients[slot].have = 0, clients[slot].until = now + CLIENT_IDLE_MS;
                 continue;
             }
@@ -965,6 +987,8 @@ static int wait_callback(PlatSock listener, const char *state, char *code, size_
             int k = (int)recv(c->sock, c->head + c->have, HEAD_MAX - 1 - c->have, 0);
             if (k <= 0) {
                 if (k < 0 && plat_net_error() == PLAT_NET_WOULDBLOCK) continue;
+                online_core_log("nextendo: a browser connection ended before its request was whole (%s, error %d, %d bytes, events 0x%x)",
+                                k ? "read failed" : "closed", k ? sock_errno() : 0, c->have, (unsigned)fds[f].revents);
                 client_close(c);
                 continue;
             }
@@ -975,6 +999,9 @@ static int wait_callback(PlatSock listener, const char *state, char *code, size_
                 continue;
             }
             NxCallback kind = serve(c, state, code, cap);
+            online_core_log("nextendo: the browser's request answered (%s)", kind == NX_CB_CODE ? "the sign-in's answer"
+                                                                             : kind == NX_CB_DENIED ? "the sign-in refused"
+                                                                                                    : "not the sign-in's answer");
             client_close(c);
             if (kind == NX_CB_CODE) result = CB_WAIT_CODE, done = 1;
             else if (kind == NX_CB_DENIED) result = CB_WAIT_DENIED, done = 1;
@@ -1062,6 +1089,7 @@ static void do_sign_in(void) {
     VIEW(v->linking = 1, v->browser_opened = 0, v->lan = lan[0] != 0, memcpy(v->link_url, url, sizeof url), v->note[0] = 0,
          v->note_error = 0);
     if (lan[0]) online_core_log("nextendo: the sign-in's answer on the network, port %d (this device's browser or a phone)", port);
+    else online_core_log("nextendo: the sign-in's answer on 127.0.0.1, port %d", port);
     int opened = g_browser ? g_browser(url) : plat_open_url(url);
     VIEW(v->browser_opened = opened);
     if (!opened) online_core_log("nextendo: no browser could be opened here: the address is shown to open by hand");
@@ -1072,6 +1100,8 @@ static void do_sign_in(void) {
     int error = 1, linked = 0;
     int got = s && code ? wait_callback(listener, state, code, HEAD_MAX) : CB_WAIT_TIMEOUT;
     plat_sock_close(listener);
+    online_core_log("nextendo: the wait for the browser ended: %s", got == CB_WAIT_CODE ? "the answer came" : got == CB_WAIT_DENIED ? "refused"
+                                                                   : got == CB_WAIT_CANCELLED ? "cancelled" : "nothing in time");
     char buf[200];
     if (got == CB_WAIT_TIMEOUT) text = TR("nx_auth.nothing_came_back_from_the_browser", "Nothing came back from the browser in time. Try again.");
     else if (got == CB_WAIT_CANCELLED) text = TR("nx_auth.sign_in_cancelled", "Linking cancelled."), error = 0;
