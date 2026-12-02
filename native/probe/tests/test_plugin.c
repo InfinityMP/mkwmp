@@ -61,7 +61,7 @@ static int g_n_overrides, g_n_stocks, g_n_expected, g_logs, g_n_address;
 static void (*g_loaded_fn)(void *);
 
 static void fake_host(MkwCpu *c) { (void)c; }
-static void fake_log(const char *fmt, ...) { (void)fmt; g_logs++; }
+static void fake_log(const char *fmt, ...) { (void)fmt; __atomic_fetch_add(&g_logs, 1, __ATOMIC_RELAXED); }
 static const char *fake_cfg_get(const char *key) { return getenv(key); }
 static int fake_override(const char *name, MkwGuestFn fn) {
     assert(fn && g_n_overrides < MAX_NAMES);
@@ -246,7 +246,8 @@ int main(int argc, char **argv) {
             fs_asked += !has(g_stocks, i, g_stocks[i]);
         }
     assert(fs_asked == 5);
-    assert(g_logs > 0);   // the probe's mlog lines reach the runtime's log
+    for (int i = 0; i < 300 && !__atomic_load_n(&g_logs, __ATOMIC_RELAXED); i++) usleep(10000);
+    assert(g_logs > 0);   // the probe's mlog lines reach the runtime's log (from the log's writer thread)
     assert(g_loaded_fn);
     g_loaded_fn(NULL);    // on_game_loaded, main not mapped: no game build, so no address override
     assert(g_n_address == 0);

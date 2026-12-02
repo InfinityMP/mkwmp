@@ -51,9 +51,9 @@ static void mlog(const char *fmt, ...) {
     int n = vsnprintf(buf, sizeof buf, fmt, ap);
     va_end(ap);
     if (n < 0) return;
-    mkwmp_log("%s", buf);
     crumb_text(buf);
-    if (g_rt.log) g_rt.log("mkwmp: %s", buf);
+    if (g_rt.log) log_set_mirror(g_rt.log);
+    log_line_mirrored(buf, g_rt.log != NULL);   // the runtime's copy too, from the log's writer thread (log.c)
 }
 
 // The connection a game object names: its first 8 bytes are the id nnsslConnectionCreate wrote there.

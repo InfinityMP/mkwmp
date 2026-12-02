@@ -28,13 +28,20 @@ static size_t g_qn, g_qdropped;
 static PlatEvent *g_qwake;
 static volatile int32_t g_qstate;     // 0 not started, 1 the writer runs, 2 no writer: write in place
 static PlatLock g_wlock = PLAT_LOCK_INIT;   // one writer of the file at a time, so lines stay in order
+// The runtime's copy of the lines that ask for one (log_line_mirrored): their text, each ending in a NUL, handed to the
+// runtime's log function by the writer too (on the built-in target that function took a game thread 0.3 to 1.8 s).
+enum { MIRRORQ_CAP = 64 * 1024 };
+static char g_m[MIRRORQ_CAP];
+static size_t g_mn;
+static void (*volatile g_mirror)(const char *fmt, ...);
 
-// Takes what the queue holds and writes it. Holding g_wlock.
-static void write_queued(char *chunk) {
+// Takes what the queues hold and writes it. Holding g_wlock.
+static void write_queued(char *chunk, char *mchunk) {
     plat_lock(&g_cs);
-    size_t n = g_qn, dropped = g_qdropped;
+    size_t n = g_qn, dropped = g_qdropped, mn = g_mn;
     memcpy(chunk, g_q, n);
-    g_qn = g_qdropped = 0;
+    memcpy(mchunk, g_m, mn);
+    g_qn = g_qdropped = g_mn = 0;
     plat_unlock(&g_cs);
     if (n) write_raw(chunk, n);
     if (dropped) {
@@ -42,15 +49,17 @@ static void write_queued(char *chunk) {
         int k = snprintf(note, sizeof note, "[log] %zu bytes of lines dropped: the drive was slower than the log\r\n", dropped);
         if (k > 0) write_raw(note, (size_t)k);
     }
+    void (*mirror)(const char *fmt, ...) = g_mirror;
+    for (size_t at = 0; mirror && at < mn; at += strlen(mchunk + at) + 1) mirror("mkwmp: %s", mchunk + at);
 }
 
 static void log_writer(void *arg) {
     (void)arg;
-    static char chunk[LOGQ_CAP];
+    static char chunk[LOGQ_CAP], mchunk[MIRRORQ_CAP];
     for (;;) {
         plat_event_wait(g_qwake, 1000);
         plat_lock(&g_wlock);
-        write_queued(chunk);
+        write_queued(chunk, mchunk);
         plat_unlock(&g_wlock);
     }
 }
@@ -63,7 +72,7 @@ static void log_writer(void *arg) {
 static void fork_prepare(void) { plat_lock(&g_wlock); plat_lock(&g_cs); }
 static void fork_parent(void) { plat_unlock(&g_cs); plat_unlock(&g_wlock); }
 static void fork_child(void) {
-    g_qstate = 0, g_qn = g_qdropped = 0;
+    g_qstate = 0, g_qn = g_qdropped = g_mn = 0;
     g_qwake = NULL;   // the parent's writer may have been inside it: the child's writer gets a new one
     // fresh locks rather than unlocked ones: glibc's rwlock knows its writer by thread id, and the child's differs
     static const PlatLock fresh = PLAT_LOCK_INIT;
@@ -90,11 +99,13 @@ static int queue_line(const char *s, size_t n) {
 }
 
 void log_flush(void) {
-    static char chunk[LOGQ_CAP];
+    static char chunk[LOGQ_CAP], mchunk[MIRRORQ_CAP];
     plat_lock(&g_wlock);
-    write_queued(chunk);
+    write_queued(chunk, mchunk);
     plat_unlock(&g_wlock);
 }
+
+void log_set_mirror(void (*fn)(const char *fmt, ...)) { g_mirror = fn; }
 
 // A crash record follows the session's last lines: written by the crashing thread under g_cs alone (the writer's lock
 // could be held by a thread that will never run again).
@@ -125,8 +136,13 @@ void log_init(void) {
 // FlushFileBuffers per line:
 // that fsync on the game threads cost the Steam Deck (Proton, SD card) a large share of its frame rate online
 // (2026-11-15); the crash record's writer (crash.c) flushes the file once, after its "CRASH <id>" line.
-static void emit(const char *line, size_t len) {
-    if (!g_ready) return;
+// mirror: the runtime's log gets the line too (log_line_mirrored), from the writer when it runs.
+static void emit_to(const char *line, size_t len, int mirror) {
+    void (*fn)(const char *fmt, ...) = mirror ? g_mirror : NULL;
+    if (!g_ready) {
+        if (fn) fn("mkwmp: %.*s", (int)len, line);
+        return;
+    }
     char out[4096 + 32];
     int sn = snprintf(out, 24, "[%8llums] ", (unsigned long long)(plat_ms() - g_start_ms));
     size_t at = sn < 0 ? 0 : sn < 24 ? (size_t)sn : 23;
@@ -135,9 +151,16 @@ static void emit(const char *line, size_t len) {
     at += len;
     out[at++] = '\r', out[at++] = '\n';
     plat_lock(&g_cs);
-    if (!queue_line(out, at)) write_raw(out, at);
+    int queued = queue_line(out, at);
+    if (!queued) write_raw(out, at);
+    else if (fn && g_mn + len + 1 <= MIRRORQ_CAP) memcpy(g_m + g_mn, line, len), g_m[g_mn + len] = 0, g_mn += len + 1, fn = NULL;
+    else if (fn) fn = NULL;   // the runtime's copy is a backstop: when its queue is full, the line is in mkwmp.log anyway
     plat_unlock(&g_cs);
+    if (fn) fn("mkwmp: %.*s", (int)len, line);   // no writer: in place, as before
 }
+static void emit(const char *line, size_t len) { emit_to(line, len, 0); }
+
+void log_line_mirrored(const char *s, int mirror) { emit_to(s, strlen(s), mirror); }
 
 void mkwmp_log(const char *fmt, ...) {
     char buf[4096];

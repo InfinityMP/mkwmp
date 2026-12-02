@@ -40,15 +40,21 @@
 // ---- logging ---------------------------------------------------------------
 // One sink for everything: our own mkwmp.log (the file players attach to
 // reports) plus a mirror into the game log via rt_log as a backstop. Format
-// once, emit twice. Safe to call from any override/thread.
+// once, emit twice. Safe to call from any override/thread. Both go through the log's writer thread (log.c): the
+// thread that logs, often the game's, only copies the line.
+static _Thread_local uint64_t tl_log_ms;   // this thread's time spent logging, for the slow-call line (gate_call)
 static void vlog_to(int trace, const char *fmt, va_list ap) {
+    uint64_t t0 = plat_ms();
     char buf[4096];
     int n = vsnprintf(buf, sizeof buf, fmt, ap);
     if (n < 0) return;
-    mkwmp_log("%s", buf);
-    if (trace) return;
-    crumb_text(buf);   // every line here is an event of the session: the crash record keeps the last ones
-    if (g_rt.log) g_rt.log("mkwmp: %s", buf);
+    if (!trace) {
+        static volatile int32_t mirror_set;
+        if (g_rt.log && !plat_xchg(&mirror_set, 1)) log_set_mirror(g_rt.log);
+        crumb_text(buf);   // every line here is an event of the session: the crash record keeps the last ones
+    }
+    log_line_mirrored(buf, !trace && g_rt.log);
+    tl_log_ms += plat_ms() - t0;
 }
 static void mlog(const char *fmt, ...) {
     va_list ap;
@@ -2402,14 +2408,15 @@ static void gate_call(int i, Cpu *c) {
     if (!g_active) { g_ours[i](c); return; }
     // Online: a call that holds the game's thread 50 ms or more is logged (the first 200 of the run): the game's frame
     // waits on some of these threads, so a slow one shows here as a stall of the game.
-    uint64_t lr = c->x[30], t0 = plat_ms();
+    uint64_t lr = c->x[30], t0 = plat_ms(), logged0 = tl_log_ms;
     g_ours[i](c);
-    uint64_t took = plat_ms() - t0;
+    uint64_t took = plat_ms() - t0, logging = tl_log_ms - logged0;
     if (took >= 50) {
         static volatile int32_t slow;
         if (plat_inc(&slow) <= 200)
-            mlog("slow call: %s took %llu ms (caller main+%#llx, thread %lu)", g_gate_name[i], (unsigned long long)took,
-                 (unsigned long long)(lr - GUEST_MAIN(0)), plat_thread_id());
+            mlog("slow call: %s took %llu ms, %llu of them logging (caller main+%#llx, thread %lu)", g_gate_name[i],
+                 (unsigned long long)took, (unsigned long long)logging, (unsigned long long)(lr - GUEST_MAIN(0)),
+                 plat_thread_id());
     }
 }
 #define GATE1(i) static void gate_##i(Cpu *c) { gate_call(i, c); }
