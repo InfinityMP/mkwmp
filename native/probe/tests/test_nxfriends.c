@@ -173,6 +173,12 @@ static void test_hook(void) {
 
     const uint64_t owner[2] = {1, 2};
     static GFriend page[10];
+    // ---- offline (the game not online yet): the game's update alone, nothing asked or read
+    g_mgr.client = (uint64_t)(uintptr_t)g_client, g_mgr.op = (uint64_t)(uintptr_t)g_op;
+    tick();
+    assert(ticks == 1 && done_calls == 0 && copies == 0);
+    g_mgr.client = 0, g_mgr.op = 0, ticks = 0;
+    probe_set_online();
     // ---- a sign-in whose first answer names two accounts
     // signed out; then the friend client exists and its start is on its way: asked, nothing read
     tick();

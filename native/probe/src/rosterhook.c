@@ -246,7 +246,7 @@ static void hook_update(Cpu *c) {
     const struct game_addrs *a = g_a;
     uint64_t controller = c->x[0];
     guesthook_original(c, g_orig_update);
-    if (!a) return;
+    if (!a || !probe_online()) return;   // offline: the game's update alone, no lobby to read
     static int said;
     if (!said) {
         said = 1;
@@ -283,7 +283,7 @@ static void hook_match(Cpu *c, int which) {
     const struct game_addrs *a = g_a;
     uint64_t node = c->x[0];
     guesthook_original(c, g_orig_match[which]);
-    if (a && !plat_load(&g_off)) match_sent(a, node);
+    if (a && !plat_load(&g_off) && probe_online()) match_sent(a, node);   // offline: the game's call alone
 }
 static void hook_match_0(Cpu *c) { hook_match(c, 0); }
 static void hook_match_1(Cpu *c) { hook_match(c, 1); }

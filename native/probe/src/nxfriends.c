@@ -215,6 +215,10 @@ static void after_update(Cpu *c, const struct game_addrs *a, uint64_t mgr) {
 static void hook_friend_update(Cpu *c) {
     const struct game_addrs *a = g_a;
     uint64_t mgr = c->x[0], saved[19];
+    if (!probe_online()) {   // offline: the game's update alone (Nextendo's friend service is an online one)
+        guesthook_original(c, g_original);
+        return;
+    }
     if (a) {
         memcpy(saved, c->x, sizeof saved);   // x0..x18: what a call may change
         before_update(c, a, mgr);

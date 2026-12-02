@@ -382,6 +382,17 @@ static void online_click(int active) {
     mkwmp_online_play_clicked(active, name, nextendo);
 }
 
+// npln.c: the game went online for the first time in this run (the game's thread, at the Online Play that took). The
+// install writes (it flushes mkwmp.log, trims mkwmp-crash.log): a thread of its own, never the game's.
+static void crash_on(void *arg) {
+    (void)arg;
+    crash_install(NULL, 0);   // the runtime's fault handler comes after it: it only remembers what that one may repair
+    mkwmp_log("plugin: online: crash records on (mkwmp-crash.log); offline play had none of the mod's handlers");
+}
+static void on_online(void) {
+    if (!plat_thread_start(crash_on, NULL)) mkwmp_log("plugin: online: no thread for the crash records: they stay off");
+}
+
 static int refuse(const char **message, const char *reason) {
     static char kept[256];   // the runtime reads it after we return
     snprintf(kept, sizeof kept, "%s", reason);
@@ -416,9 +427,10 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
             return refuse(message, reason);
         }
     }
-    // Crash records (crash.h): <game folder>\mkwmp-crash.log and a minidump, for the launcher to offer as a report.
-    // The runtime is up already, so its fault handler comes after ours: ours only remembers what that one may repair.
-    crash_install(NULL, 0);
+    // Crash records (crash.h): <game folder>\mkwmp-crash.log and a minidump, for a report. Installed when the game first
+    // goes online, not here: offline play has none of the mod's handlers in the way of the game's faults (the runtime's
+    // own reporter, logs/mkw.log, covers it). The breadcrumbs below are kept from the start for that record.
+    npln_on_active(on_online);
     crumb_state("loader", "mod");
     crumb_state("recomp", "%s (plugin API %u)", api->port_version ? api->port_version : "?", (unsigned)api_version);
     crumb_state("game", "%s", api->game_version ? api->game_version : "?");

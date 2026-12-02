@@ -38,6 +38,10 @@ const char *game_build_name(int build) {
     return build == GAME_100 ? "1.0.0" : build == GAME_180 ? "1.8.0" : build == GAME_UNKNOWN ? "not loaded" : "unknown";
 }
 
+static volatile int32_t g_probe_online;
+int probe_online(void) { return plat_load(&g_probe_online) != 0; }
+void probe_set_online(void) { plat_store(&g_probe_online, 1); }
+
 int guesthook_init(void) {
     static volatile int32_t said;
     if (g_rt.host_fn_at || g_rt.override_address) return 1;

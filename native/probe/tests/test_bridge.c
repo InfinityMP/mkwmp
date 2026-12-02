@@ -320,6 +320,12 @@ int main(void) {
     uint32_t error_info[6] = {0x606314c9};
     Cpu pd = {0};
     pd.pc = r100->errsvc_post; pd.x[1] = (uintptr_t)error_info;
+    A = *r100;
+    profile_dispatch(&pd);
+    assert(dispatched == 1);                       // offline: the game's own function, even where the row would drop it
+    dispatched = 0;
+    memset(&A, 0, sizeof A);
+    probe_set_online();                            // the game online from here (npln.c's going active)
     profile_dispatch(&pd);
     assert(dispatched == 1);                       // no row installed: nothing matches, the call goes through
     A = *r100;

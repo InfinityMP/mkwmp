@@ -477,7 +477,14 @@ static int local_picture(void) {
 static void hook_camera_check(Cpu *c) {
     const struct game_addrs *a = g_setup;
     uint64_t node = c->x[0], input = peek64(node + a->cam_check_online);
-    int online = input && peek8(input) == 1, before = (int)(peek32(node + a->cam_check_result) >> 30);
+    int online = input && peek8(input) == 1;
+    // Not the Online Play path (offline modes): the game's check alone. It runs as the player picks Online Play, before
+    // the mod is online, so its own flag decides, not probe_online.
+    if (!online && !tr(T_SETUP)) {
+        guesthook_original(c, g_setup_original);
+        return;
+    }
+    int before = (int)(peek32(node + a->cam_check_result) >> 30);
     plat_lock_shared(&g_lock);
     int want = g_settings.consent && g_settings.camera;
     plat_unlock_shared(&g_lock);

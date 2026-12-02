@@ -2,6 +2,7 @@
 #include "swkbdhook.h"
 
 #include "config.h"
+#include "guesthook.h"
 #include "ingame.h"
 #include "log.h"
 #include "plat.h"
@@ -87,6 +88,10 @@ int swkbd_digits_only(const SwkbdCode *r, int nextendo, int force) {
 
 // Result ShowKeyboard(String *out, const ShowKeyboardArg &arg); String = {pointer, byte size}
 static void ov_show_keyboard(Cpu *c) {
+    if (!probe_online()) {   // offline: the game's own keyboard (Room IDs are typed online)
+        g_stock(c);
+        return;
+    }
     uint64_t *str = (uint64_t *)(uintptr_t)c->x[0];
     const uint8_t *arg = (const uint8_t *)(uintptr_t)c->x[1];
     SwkbdCode req;
@@ -145,6 +150,10 @@ static void read_answer(const uint64_t *str, int utf8, char *out, size_t cap) {
 // wants_keypad: the download-code bit). For a code on Nextendo, whose Room IDs have letters, the bit is cleared for
 // this one call so the kit opens its keyboard with letters; the answer is then made a code (A-Z 0-9, upper case).
 static void ov_relay_keyboard(Cpu *c) {
+    if (!probe_online()) {   // offline: the game's own keyboard (Room IDs are typed online)
+        g_stock(c);
+        return;
+    }
     uint64_t *str = (uint64_t *)(uintptr_t)c->x[0];
     uint8_t *arg = (uint8_t *)(uintptr_t)c->x[1];
     SwkbdCode req;

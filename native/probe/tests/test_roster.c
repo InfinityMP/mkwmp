@@ -452,13 +452,15 @@ static void test_hook(void) {
     roster_left();
     update_later();
     assert(g_updates == 3 && bodies(1, 300) == 0);
-    assert(logged("roster: the online race controller's update runs") && !strstr(g_log, "not the game's global"));
+    assert(!logged("roster: the online race controller's update runs"));   // the game's update alone: nothing read
 
-    // a lobby: the game's update fills the tree, and the read after it sees the two members
+    // a lobby (the game online now): the game's update fills the tree, and the read after it sees the two members
+    probe_set_online();
     roster_online();
     g_join_in_update = 2;
     update_later();
     assert(bodies(1, 2000) == 1);
+    assert(logged("roster: the online race controller's update runs") && !strstr(g_log, "not the game's global"));
     assert(!strcmp(g_bodies[0], "{\"event\":\"change\",\"match\":null,\"members\":["
                    "{\"ussid\":5,\"uid\":\"uid-me-0001\",\"name\":\"Me\",\"local\":true,\"lid\":0,"
                    "\"sid\":\"5151515151510001\"},"

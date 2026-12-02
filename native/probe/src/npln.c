@@ -1936,6 +1936,12 @@ static void profile_dispatch(Cpu *c) {
         g_trace_kart = e && e[0] == '1';
         g_no_idle_kick = k && k[0] == '1';
     }
+    // Offline (not online yet): the game's own function at once. Each kart's update comes here every frame, and none
+    // of what follows is for offline play (the traces below are opt-in diagnostics).
+    if (!probe_online() && !g_trace_kart && !g_no_idle_kick && !g_trace_edges) {
+        original_dispatch(c);
+        return;
+    }
     // The kart controller's update: the race-progress trace and the cheat checks' per-kart sampling (achook.h), both
     // after the original
     if (A.kart_dispatch && (g_trace_kart || ac_active()) && (at(c->pc, A.kart_dispatch) || at(c->pc, A.kart_racing))) {
@@ -2294,6 +2300,21 @@ void npln_engage_unconfigured(int (*decide)(void)) { g_decide = decide; }
 static void (*g_on_online_click)(int active);
 void npln_on_online_click(void (*fn)(int active)) { g_on_online_click = fn; }
 
+// The game went online for the first time in this run: every hook of the mod is live from now on (guesthook.h
+// probe_online), and the plugin's own start-of-online work runs (the crash records). Once.
+static void (*g_on_active)(void);
+static volatile int32_t g_went_active;
+static void went_active(void) {
+    if (plat_xchg(&g_went_active, 1)) return;
+    probe_set_online();
+    void (*fn)(void) = g_on_active;
+    if (fn) fn();
+}
+void npln_on_active(void (*fn)(void)) {
+    g_on_active = fn;
+    if (plat_load(&g_went_active) && fn) fn();   // MKWMP_EAGER: online from the start, before this was set
+}
+
 // Online Play was opened: get a seat (if a launcher is configured) and go active.
 static void try_activate(void) {
     static PlatLock lock = PLAT_LOCK_INIT;
@@ -2343,6 +2364,7 @@ static void try_activate(void) {
         if (g_active) hacks_online();
         else hacks_offline();
     }
+    if (g_active) went_active();
     plat_unlock(&lock);
 }
 
@@ -2419,10 +2441,18 @@ static void gate_call(int i, Cpu *c) {
     // and whether its table row fits it.
     static volatile int32_t checked;
     if (!checked && game_build() != GAME_UNKNOWN && !plat_xchg(&checked, 1)) game_addrs_selfcheck();
+    static volatile int32_t seen[NREG];
+    // Offline (not online yet): the runtime's own handler and nothing else, as if the mod were not there. Some of these
+    // run every frame (timed waits): no lookup, and no write to memory every thread shares once the call was logged.
+    if (!g_active && g_stock[i] && !g_trigger[i]) {
+        if (!plat_load(&seen[i]) && !plat_xchg(&seen[i], 1))
+            mlog("dormant call: %s caller=main+%#llx", g_gate_name[i], (unsigned long long)(c->x[30] - GUEST_MAIN(0)));
+        g_stock[i](c);
+        return;
+    }
     if (g_stock[i] && stock_only_caller(c->x[30])) { g_stock[i](c); return; }
     if (g_trigger[i] && g_active && g_on_online_click) g_on_online_click(1);   // Online Play again, online already
     if (!g_active && g_stock[i]) {
-        static volatile int32_t seen[NREG];
         if (!plat_xchg(&seen[i], 1) || g_trigger[i])
             mlog("dormant call: %s caller=main+%#llx", g_gate_name[i],
                  (unsigned long long)(c->x[30] - GUEST_MAIN(0)));
@@ -2601,7 +2631,12 @@ int npln_register(void) {
     if (g_rt.guest_modules() != 0) { log_line("npln_register: TOO LATE"); return -1; }
     int n = N_REGS;
     const char *eager = getenv("MKWMP_EAGER");
-    if (eager && !strcmp(eager, "1")) { g_active = 1; g_eager = 1; log_line("MKWMP_EAGER=1: active from start"); }
+    if (eager && !strcmp(eager, "1")) {
+        g_active = 1;
+        g_eager = 1;
+        log_line("MKWMP_EAGER=1: active from start");
+        went_active();
+    }
     int gated = 0;
     int stock_free = stock_handler(kStockFreeAddrInfo) != NULL;
     for (int i = 0; i < n; i++) {

@@ -17,6 +17,7 @@ static int failures;
 RtApi g_rt;
 void mkwmp_log(const char *fmt, ...) { (void)fmt; }
 int mkwmp_config_nextendo(void) { return 0; }
+int probe_online(void) { return 1; }   // guesthook.c's: the hooks are not called here
 int plat_getenv(const char *name, char *buf, size_t cap) { (void)name; (void)buf; (void)cap; return 0; }
 int ingame_tier(void) { return INGAME_NONE; }
 int ingame_text_entry(const char *t, int a, int b, int d, char *o, size_t c) { (void)t; (void)a; (void)b; (void)d; (void)o; (void)c; return -1; }

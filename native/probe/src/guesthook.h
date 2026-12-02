@@ -22,6 +22,13 @@ enum { GAME_OTHER = -1, GAME_UNKNOWN = 0, GAME_100 = 100, GAME_180 = 180 };   //
 int game_build(void);
 const char *game_build_name(int build);
 
+// Online in this run: 1 once the player's Online Play took the game online (npln.c's going active; MKWMP_EAGER: from
+// the start), and from then on. The runtime takes hooks only while the game loads, so they are all in place from the
+// start: until this says 1, each one only passes the call on to the game, as if it were not there (offline play
+// runs the game's own code, nothing of the mod's).
+int probe_online(void);
+void probe_set_online(void);   // npln.c, once
+
 // Returns 1 if hooks can be installed (the runtime routes indirect calls to host functions: g_rt.host_fn_at).
 int guesthook_init(void);
 // Point slot `slot` of the guest vtable at guest address `vtable` to `fn`. *original receives the slot's old target.

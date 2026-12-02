@@ -29,4 +29,7 @@ void npln_engage_unconfigured(int (*decide)(void));
 // thread, after the probe tried to go online: active 1 when the game is online now (or was already). It must not
 // wait. NULL: none. Set before the game runs.
 void npln_on_online_click(void (*fn)(int active));
+// fn() once, when the game first goes online in this run (the game's thread, at the Online Play that took; called at
+// once if that already happened): what the mod only sets up for online play (the crash records). NULL: none.
+void npln_on_active(void (*fn)(void));
 #endif
