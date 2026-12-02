@@ -1,3 +1,12 @@
+**mkwmp 1.7.0**: the mod alone. Nextendo Room IDs with letters, updates with nothing to close, Paste, and Nextendo Network by default.
+
+- **Releases are now the mod and the server only.** Install `mkwmp-mod-1.7.0.zip` below into mkw-recomp's `mods` folder (mkw-recomp 0.1.21 or newer). Step by step: [Play MKWMP on mkw-recomp](https://github.com/anarqz/mkwmp/blob/main/docs/MKW-RECOMP.md).
+- **Room IDs on Nextendo Network have letters, and now you can type them**: the game's Room ID entry opens the keyboard with letters instead of the number pad. On MKWMP servers it stays the number pad.
+- **Updating from mkw-recomp's start screen needs nothing closed** (Windows): Options › About › Update downloads, checks and installs the new version at once, and your next Play runs it. Updating from the game still restarts it by itself.
+- **Paste** (Windows): a Paste button under the friend code, server address and PIN fields.
+- **Nextendo Network is the default network** for new players. If you already signed in on an MKWMP server with your PIN, you stay there; switch any time in Options › Servers.
+
+---
 **mkwmp 1.6.5**: MKWMP now lives inside mkw-recomp. Play with mkw-recomp 0.1.21 and the MKWMP mod; the launcher is no longer needed.
 
 - **The launcher's interface was merged into [mkw-recomp](https://github.com/adriadam10/mkw-recomp)** (0.1.21: the new start screen and in-game menu). From this version the MKWMP launcher no longer starts the game: it shows how to move over, and your gamertag and PIN to bring along.

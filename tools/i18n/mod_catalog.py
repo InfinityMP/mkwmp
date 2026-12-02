@@ -9,7 +9,7 @@ and writes one catalog per language:
 
   en.json          the English wording of every key, from the sources
   <lang>.json      for each language of the launcher, every key, from two places:
-                     - the launcher's own catalog (launcher/src/Mkwmp.App/i18n/<lang>.json), where
+                     - the launcher's own catalog (tools/i18n/launcher/<lang>.json: the retired launcher's), where
                        native/probe/i18n/map.json names the launcher key with the same meaning;
                      - native/probe/i18n/src/<lang>.json, the texts written for the mod ("ours"): every key the
                        launcher has no text for, and the ones whose launcher text cannot be used as it is in that
@@ -43,7 +43,7 @@ import sys
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 PROBE = os.path.join(ROOT, "native", "probe")
-CATALOGS = os.path.join(ROOT, "launcher", "src", "Mkwmp.App", "i18n")
+CATALOGS = os.path.join(ROOT, "tools", "i18n", "launcher")   # the retired launcher's catalogs, kept as data
 I18N = os.path.join(PROBE, "i18n")
 OURS = os.path.join(I18N, "src")
 MAP_FILE = os.path.join(I18N, "map.json")

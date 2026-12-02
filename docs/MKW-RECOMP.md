@@ -54,7 +54,7 @@ to Steam as a non-Steam game.
 
 ## 3. Install the MKWMP mod
 
-1. Download **`mkwmp-mod-<version>.zip`** from the newest of **[MKWMP's releases](https://github.com/anarqz/mkwmp/releases)** that has one (from 1.6.5-rc.1 on; a test version is marked *Pre-release*).
+1. Download **`mkwmp-mod-<version>.zip`** from **[MKWMP's latest release](https://github.com/anarqz/mkwmp/releases/latest)** (test versions are on the [release list](https://github.com/anarqz/mkwmp/releases), marked *Pre-release*).
 2. Extract it into the **`mods`** folder of your mkw-recomp game folder (create `mods` if it is not there). You should
    end up with:
 
@@ -86,10 +86,13 @@ The mod's pages live in mkw-recomp's **new** interface, which is off by default 
 2. Open **Mods** and make sure **MKWMP** is on. mkw-recomp marks it as a mod with a native plugin (a program of its
    own): it is MKWMP's, the same code the launcher shipped. Restart the game if mkw-recomp asks.
 3. The mod's welcome takes you through the rest, once:
+   - **Network**: **Nextendo Network** is the default: link your Nextendo account and you are done. To play on an
+     MKWMP server instead (the launcher's players: your gamertag and PIN), choose **MKWMP**, then:
    - **Profile**: choose **I already have a PIN for this gamertag** and enter the gamertag and PIN you wrote down
-     (new players register a gamertag and get their PIN here);
-   - **Privacy**: confirm you are 18 or older and accept the privacy policy, as in the launcher;
-   - **Servers**: MKWMP's server is the default; Nextendo Network is the other provider (link your account there).
+     (or **Paste** them, on Windows; new players register a gamertag and get their PIN here);
+   - **Privacy**: confirm you are 18 or older and accept the privacy policy, as in the launcher.
+
+   A mod that already keeps an MKWMP PIN stays on MKWMP; you can switch at any time in **Options › Servers**.
 
 Everything is under **Mods › MKWMP › Options** afterwards: Profile, Servers, Privacy, Voice & Camera, Notifications,
 Anti-cheat, About. Friends are on the home screen (the dock, and **Y**).
@@ -102,8 +105,10 @@ together on a controller, as set in **Settings › Controls › Menu shortcut**)
 
 ## Updates
 
-- **The mod** updates itself: **Mods › MKWMP › Options › About** shows a new version and installs it (the game
-  restarts). New versions are also on [MKWMP's releases](https://github.com/anarqz/mkwmp/releases).
+- **The mod** updates itself: **Mods › MKWMP › Options › About** shows a new version and installs it. From
+  mkw-recomp's start screen (Windows) there is nothing to close: the next **Play** runs the new version; from the game
+  it restarts the game. **Update channel** there picks **Stable** (finished versions) or **Alpha** (test versions too).
+  New versions are also on [MKWMP's releases](https://github.com/anarqz/mkwmp/releases).
 - **mkw-recomp** offers its own updates on its start screen (**Update to vX**). Each MKWMP release names the
   mkw-recomp releases it runs on: before you update mkw-recomp, check that the mod's latest release supports it, or
   the mod stays off until it does.

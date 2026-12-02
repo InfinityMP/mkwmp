@@ -4,7 +4,7 @@
 #   cp .env.example .env      # set MKWMP_PUBLIC_IP
 #   docker compose up -d --build
 #
-# Players then set the launcher's SERVER to http://<MKWMP_PUBLIC_IP>:7000.
+# Players then add http://<MKWMP_PUBLIC_IP>:7000 in the MKWMP mod (Options › Servers).
 # Needs a Linux host (host networking: the lobby must see players' real
 # addresses). On a Windows or macOS PC, run the release's mkwmp-server
 # binary instead. Ports and HTTPS: docs/HOSTING.md.

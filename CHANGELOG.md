@@ -1,6 +1,14 @@
 # MKWMP changelog
 
-What changed in each MKWMP release, newest first. The launcher shows this file on its What's New page.
+What changed in each MKWMP release, newest first.
+
+## 1.7.0 — 2026-12-01
+
+- **The mod and the server only.** The MKWMP launcher, retired in 1.6.5, is no longer built or released: a release is `mkwmp-mod-<version>.zip` (for mkw-recomp's `mods` folder) and `mkwmp-server-<version>.zip`, with the signed `SHA256SUMS`. The project's website is gone too; the guides are in the repository ([docs/MKW-RECOMP.md](https://github.com/anarqz/mkwmp/blob/main/docs/MKW-RECOMP.md), [docs/HOSTING.md](https://github.com/anarqz/mkwmp/blob/main/docs/HOSTING.md)). The server's one-line setup moved: `curl -fsSL https://raw.githubusercontent.com/anarqz/mkwmp/main/deploy/deploy-mkwmp-server.sh | sudo bash`.
+- **Room IDs with letters on Nextendo Network.** mkw-recomp's new interface opened every Room ID as its number pad, which cannot type Nextendo's IDs ("Y5H0Q1"). On Nextendo the mod now opens its keyboard with letters, and sends the ID in capitals. MKWMP servers keep the number pad.
+- **Updates with nothing to close.** Update in Options › About, pressed on mkw-recomp's start screen, waited for you to close the whole app. On Windows it now downloads, verifies and installs the new version at once, says so ("MKWMP 1.7.0 is installed"), and your next Play runs it. From the game it still closes and restarts the game by itself.
+- **Paste.** mkw-recomp's keyboard has no paste: on Windows the friend code, server address and PIN fields have a Paste button.
+- **Nextendo Network is the default network.** A player who has not chosen one plays on Nextendo Network (link your account in Options › Profile). A mod that already keeps an MKWMP PIN stays on MKWMP; Options › Servers switches at any time.
 
 ## 1.6.5 — 2026-12-01
 

@@ -1,12 +1,12 @@
 name: Bug report
-description: Something broke while playing with MKWMP
+description: Something broke while playing with the MKWMP mod
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
         Thanks for reporting. The logs are what lets us trace the problem, so please attach them (below).
-        **Never paste your PIN, a ticket or a launcher token** into this issue. The saved logs hide them for you.
+        **Never paste your PIN, a ticket or a Nextendo token** into this issue.
   - type: textarea
     id: what
     attributes:
@@ -19,7 +19,7 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. Open the launcher and press PLAY
+        1. Open mkw-recomp and press Play
         2. Go to Online Play
         3. ...
     validations:
@@ -44,18 +44,19 @@ body:
   - type: input
     id: version
     attributes:
-      label: Launcher version
-      description: Run `mkwmp.exe --version` (MKWMP 1.3: `mkwmp-launcher --version`), or see the first lines of the launcher log.
-      placeholder: "0.0.1"
+      label: Versions
+      description: The MKWMP mod's version (Mods › MKWMP › Options › About) and mkw-recomp's (its start screen's Settings › About).
+      placeholder: "MKWMP 1.7.0, mkw-recomp 0.1.21"
     validations:
       required: true
   - type: dropdown
     id: server
     attributes:
-      label: Server
+      label: Network
       options:
-        - Official (mkw.anarqz.dev)
-        - Self-hosted
+        - Nextendo Network
+        - Official MKWMP server (mkw.anarqz.dev)
+        - Self-hosted MKWMP server
     validations:
       required: true
   - type: dropdown
@@ -67,7 +68,7 @@ body:
         - Battle
         - Friend room
         - Voice chat
-        - Launcher only (before the game)
+        - The mod's pages (before the game)
         - Other
     validations:
       required: true
@@ -82,16 +83,10 @@ body:
     attributes:
       label: Logs (required)
       description: |
-        In the launcher open **SETTINGS** and press **SAVE LOGS FOR A BUG REPORT**. It saves a zip in the `logs` folder next to the launcher and opens it. Drag that zip into this box.
-        (Without the window: `mkwmp.exe --save-logs`; MKWMP 1.3: `mkwmp-launcher --save-logs`.)
-
-        If you cannot, attach these instead:
-        - `logs/launcher-*.log` (next to the launcher)
-        - `mkwmp.log` (in the game folder)
-        - `logs/mkw.log` (in the game folder)
-
-        Do this soon after the problem: only the last 10 launcher sessions are kept.
-      placeholder: Drag the zip here.
+        Attach these from mkw-recomp's folder, soon after the problem (older runs are overwritten):
+        - `mods/mkwmp/mkwmp.log` (the mod's log)
+        - `logs/mkw.log` (mkw-recomp's log)
+      placeholder: Drag the files here.
     validations:
       required: true
   - type: checkboxes

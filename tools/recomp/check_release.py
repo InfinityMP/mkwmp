@@ -6,7 +6,7 @@ everything the proxy winmm.dll ("probe", native/probe/src) takes from mkw.exe by
 Nothing from the releases is executed: the files are only read and parsed (PE headers, COFF symbol table, sections).
 
 What it prints, for OLD and NEW side by side:
-   1. mkw.exe SHA-256 (and whether rust/client/src/recomp.rs KNOWN / SUPPORTED lists it), version strings
+   1. mkw.exe SHA-256 (and whether the mod's kRecompVersions, backend_plugin.c, lists it), version strings
    2. PE facts: timestamp, linker, sections, COFF symbol count, imported DLLs (toolchain changes show here)
    3. every COFF name of native/probe/src/coff.c kNames (parsed from that file): count, RVA, section, first bytes
    4. PE exports (mkwgame.dll imports rt_dispatch from mkw.exe: npln.c install_profile_dispatch_trace)
@@ -361,7 +361,7 @@ class Probe:
             self.sdl_names.update(re.findall(r'"(SDL_[A-Za-z0-9_]+)"', strip_comments(t)))
             self.mkw_keys.update(re.findall(r'"(MKW_[A-Z0-9_]+)"', strip_comments(t)))
         tools = sorted(p for p in (repo / "resources/tools").glob("*") if p.suffix in (".ps1", ".sh", ".py"))
-        for extra in [*sorted((repo / "rust/client/src").glob("*.rs")), repo / "site/install.sh", *tools]:
+        for extra in tools:
             if extra.is_file():
                 self.mkw_keys.update(re.findall(r"\b(MKW_[A-Z0-9_]{3,})\b", extra.read_text("utf-8", "replace")))
         self.sdl_names = {n for n in self.sdl_names if not n.isupper()}  # hints (SDL_HINT_...) are not exports
@@ -518,15 +518,16 @@ def main() -> int:
         out(f"  {tag}  version strings in the exe (rt_port_version among them): {' '.join(port_versions(pe)[:12]) or 'none'}")
     if old.sha == new.sha:
         warn("old and new are the same file")
-    v = probe.known.get(new.sha)
-    if not v:
-        warn("the launcher does not know NEW's hash: add it to KNOWN (and SUPPORTED) in rust/client/src/recomp.rs"
-             " and to Known (and Supported) in launcher/src/Mkwmp.Core/Targets/MkwRecomp/Recomp.cs, the list the WPF launcher uses")
-    elif v not in probe.supported:
-        warn(f"the launcher knows NEW as {v} but refuses it: SUPPORTED in rust/client/src/recomp.rs"
-             " and Supported in launcher/src/Mkwmp.Core/Targets/MkwRecomp/Recomp.cs")
+    # the mod (the launcher is retired, 1.6.5) runs on the mkw-recomp versions of kRecompVersions (backend_plugin.c)
+    plugin = Path(__file__).resolve().parents[2] / "native/probe/src/backend_plugin.c"
+    m = re.search(r"kRecompVersions\[\]\s*=\s*\{([^}]*)\}", plugin.read_text("utf-8", "replace")) if plugin.is_file() else None
+    accepted = re.findall(r'"([^"]+)"', m.group(1)) if m else []
+    shown = [v for v in port_versions(n) if v in accepted]
+    if shown:
+        ok(f"the mod accepts NEW ({shown[0]}: kRecompVersions in native/probe/src/backend_plugin.c)")
     else:
-        ok(f"the launcher accepts NEW ({v})")
+        warn("the mod does not accept NEW: add its version to kRecompVersions in native/probe/src/backend_plugin.c "
+             f"(now {', '.join(accepted) or 'none found'}) once it runs on it")
 
     # 2 ---------------------------------------------------------------------------------------------------------
     out("\n[2] PE facts")

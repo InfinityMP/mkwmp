@@ -17,7 +17,7 @@ there are 24 seats, and the mix has a per-talker leveler and a limiter (`voice_l
 `native/probe/src/ingame/` (the launcher's toasts and its overlay page drawn in the game's own frames) is ported
 from Infinity's overlay (`overlay/src/v4/`: `toasts_v4.cpp`, `overlay_v4.cpp`, `kit_v4.*`, `toast_model.h`,
 `overlay_model.h`), by the same author, GPL-3.0. The changes are: it draws through mkw-recomp's plugin API instead of a
-DXGI hook, talks to the MKWMP launcher with the mod's own HTTP, and its page has MKWMP's panes (Game, Current Lobby).
+DXGI hook, talks to the (now retired) MKWMP launcher with the mod's own HTTP, and its page has MKWMP's panes (Game, Current Lobby).
 
 ## Third-party components
 
@@ -29,8 +29,7 @@ DXGI hook, talks to the MKWMP launcher with the mod's own HTTP, and its page has
 | Abseil 20240722.0 (headers only) | compiled into `mkwmp-voice.dll` / `libmkwmp-voice.so` | Apache-2.0 |
 | Dear ImGui 1.91.8 (Omar Cornut and contributors) | compiled into `mkwmp.dll` / `mkwmp.so` (`native/probe/third_party/imgui`, unmodified) | MIT (`native/probe/third_party/imgui/LICENSE.txt`) |
 | Nunito font (The Nunito Project Authors) | embedded in `mkwmp.dll` / `mkwmp.so` (`native/probe/third_party/fonts`, unmodified) | SIL Open Font License 1.1 (`native/probe/third_party/fonts/Nunito-LICENSE.txt`) |
-| Press Start 2P font (The Press Start 2P Project Authors) | embedded in the launcher | SIL Open Font License 1.1 (`rust/client/assets/PressStart2P-OFL.txt`) |
-| Rust crates (eframe/egui, tokio, axum, reqwest, rustls, ed25519-dalek, serde and others) | the launcher and the server | MIT and/or Apache-2.0 (each crate's own license; `cargo about` / `Cargo.lock` lists them) |
+| Rust crates (tokio, axum, reqwest, rustls, ed25519-dalek, serde and others) | the server | MIT and/or Apache-2.0 (each crate's own license; `cargo about` / `Cargo.lock` lists them) |
 
 The third-party sources are fetched by `native/voice/fetch.ps1` (or `fetch.py`) from their official release
 tarballs, pinned by SHA-256. Each tarball's own `COPYING`/`LICENSE` carries the full license text.
@@ -40,14 +39,11 @@ The release zip includes those texts under `licenses/`.
 
 Built on mkw-recomp by Adrià (github.com/adriadam10/mkw-recomp), MIT.
 
-The MKWMP launcher downloads and installs mkw-recomp 0.1.15-mkwmp
-(https://github.com/anarqz/mkw-recomp, tag v0.1.15-mkwmp), MKWMP's fork of mkw-recomp by Adrià
-(https://github.com/adriadam10/mkw-recomp), and runs its game setup. mkw-recomp is under the MIT
-License; its notice is below, is installed as `licenses/mkw-recomp-LICENSE` with the notices of
-the libraries it ships, and is shown in the launcher under About > Licenses. The fork adds entries
-to the plugin API and changes nothing else of the game's behaviour. mkw-recomp contains no game
-code or assets: it builds the game on the player's device from the player's own copy. MKWMP is not
-affiliated with or endorsed by mkw-recomp's author or by the game's publisher.
+The MKWMP mod is a plugin that mkw-recomp loads from its `mods` folder; MKWMP does not ship
+mkw-recomp, which players install themselves. mkw-recomp is under the MIT License; its notice is
+below. mkw-recomp contains no game code or assets: it builds the game on the player's device from
+the player's own copy. MKWMP is not affiliated with or endorsed by mkw-recomp's author or by the
+game's publisher.
 
 ```
 MIT License

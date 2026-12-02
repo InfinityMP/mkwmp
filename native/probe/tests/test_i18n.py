@@ -3,7 +3,7 @@ catalogs (native/probe/i18n/<lang>.json, which mkw-recomp reads from mods/mkwmp/
 
   python -I native/probe/tests/test_i18n.py
 
-The launcher's catalogs (launcher/src/Mkwmp.App/i18n/*.json): one file per language of the selector, English has no
+The launcher's catalogs (tools/i18n/launcher/*.json, kept from the retired launcher): one file per language of the selector, English has no
 empty text, every catalog has exactly the keys of English with the same placeholders and nothing empty, the names that
 are never translated (MKWMP, mkw-recomp, MKW) stay in the texts that have them.
 

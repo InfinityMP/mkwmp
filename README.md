@@ -1,16 +1,16 @@
 <div align="center">
 
-<a href="https://anarqz.github.io/mkwmp/"><img src="site/assets/art/hero-wide.webp" alt="" width="100%"></a>
+<img src="assets/site/art/hero-wide.webp" alt="" width="100%">
 
 <br>
 
-<a href="https://anarqz.github.io/mkwmp/"><img src="site/assets/art/logo.png" alt="MKWMP" width="420"></a>
+<img src="assets/site/art/logo.png" alt="MKWMP" width="420">
 
 ### Race online. On your terms.
 
-**MKW online on your PC.** Community online servers for [mkw-recomp](https://github.com/adriadam10/mkw-recomp),<br>
-with a launcher to match: it sets the game up from your own copy of the handheld console game,<br>
-plays offline right away, and takes you online with friends, voice chat and mods.
+**MKW online on your PC.** MKWMP is a mod for [mkw-recomp](https://github.com/adriadam10/mkw-recomp)<br>
+that takes the game online, on Nextendo Network or on community MKWMP servers,<br>
+with friends, voice chat and camera.
 
 <br>
 
@@ -19,39 +19,26 @@ plays offline right away, and takes you online with friends, voice chat and mods
 [![License: GPL-3.0](https://img.shields.io/github/license/anarqz/mkwmp?style=for-the-badge&color=7B61FF)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/anarqz/mkwmp?style=for-the-badge&color=F5A623)](https://github.com/anarqz/mkwmp/stargazers)
 
-[![Website](https://img.shields.io/badge/website-anarqz.github.io%2Fmkwmp-1553FA?style=flat-square&logo=googlechrome&logoColor=white)](https://anarqz.github.io/mkwmp/)
 ![Windows](https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square&logo=windows&logoColor=white)
-![Steam Deck](https://img.shields.io/badge/Steam%20Deck-Proton-1A9FFF?style=flat-square&logo=steamdeck&logoColor=white)
+![Linux](https://img.shields.io/badge/Linux%20%26%20Steam%20Deck-x64-1A9FFF?style=flat-square&logo=linux&logoColor=white)
+![mkw-recomp](https://img.shields.io/badge/mkw--recomp-0.1.21%2B-E4002B?style=flat-square)
 ![Rust](https://img.shields.io/badge/server-Rust-B7410E?style=flat-square&logo=rust&logoColor=white)
-![.NET](https://img.shields.io/badge/launcher-.NET%2010-512BD4?style=flat-square&logo=dotnet&logoColor=white)
 
-**[Download](https://github.com/anarqz/mkwmp/releases/latest)** ·
-**[Website](https://anarqz.github.io/mkwmp/)** ·
-**[Host a server](https://anarqz.github.io/mkwmp/host.html)** ·
+**[Download the mod](https://github.com/anarqz/mkwmp/releases/latest)** ·
+**[Install guide](docs/MKW-RECOMP.md)** ·
+**[Host a server](docs/HOSTING.md)** ·
 **[What's new](CHANGELOG.md)** ·
 **[Report a bug](https://github.com/anarqz/mkwmp/issues/new/choose)**
 
 </div>
 
-> [!IMPORTANT]
-> **MKWMP now lives inside mkw-recomp.** The launcher's interface was merged into [mkw-recomp](https://github.com/adriadam10/mkw-recomp) 0.1.21, so the MKWMP launcher is no longer needed: from 1.6.5 it no longer starts the game. Install mkw-recomp, then put the MKWMP mod (`mkwmp-mod-<version>.zip` from the newest of the [Releases](https://github.com/anarqz/mkwmp/releases) that has one) in its `mods` folder. **Step by step: [Play MKWMP on mkw-recomp](docs/MKW-RECOMP.md).**
-
 > [!NOTE]
 > MKWMP is an independent, open-source community project, **not affiliated with or endorsed by the game's publisher**, and it doesn't use the official servers. You need your **own copy of MKW** for the handheld console. MKWMP ships none of the game's code or assets and never downloads the game. All trademarks belong to their owners. See [Interoperability and legal notes](docs/LEGAL.md).
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="site/assets/launcher/home-dark.webp">
-    <source media="(prefers-color-scheme: light)" srcset="site/assets/launcher/home-light.webp">
-    <img src="site/assets/launcher/home-dark.webp" alt="The MKWMP launcher's Home: Play Online, Friends, Game and What's New tiles, with the dock below" width="90%">
-  </picture>
-</p>
 
 ## Contents
 
 - [Highlights](#highlights)
 - [Get started](#get-started)
-- [A tour of the launcher](#a-tour-of-the-launcher)
 - [Host your own server](#host-your-own-server)
 - [How it works](#how-it-works)
 - [Build it yourself](#build-it-yourself)
@@ -65,173 +52,73 @@ plays offline right away, and takes you online with friends, voice chat and mods
 <table>
 <tr>
 <td width="33%" valign="top">
-<img src="site/assets/art/step-game.webp" width="72" alt=""><br>
-<b>Set up in one go</b><br>
-Point it at your copy of MKW (.nup, .nx or a folder). The launcher downloads the official <a href="https://github.com/adriadam10/mkw-recomp">mkw-recomp</a>, builds the game from your copy and installs the MKWMP mod.
+<img src="assets/site/art/empty-mods.webp" width="72" alt=""><br>
+<b>Just a mod</b><br>
+Drop it into mkw-recomp's <code>mods</code> folder. Its pages live in mkw-recomp's own menus: Mods › MKWMP › Options, and an Online tab in the game.
 </td>
 <td width="33%" valign="top">
-<img src="site/assets/art/step-online.webp" width="72" alt=""><br>
-<b>Offline first, online when you want</b><br>
-Play right away with no account. To go online, pick a server, register a gamertag and keep your 6-digit PIN for other devices.
+<img src="assets/site/art/step-online.webp" width="72" alt=""><br>
+<b>Nextendo Network by default</b><br>
+Link your Nextendo account and play online. Or switch to a community MKWMP server, register a gamertag and keep your 6-digit PIN.
 </td>
 <td width="33%" valign="top">
-<img src="site/assets/art/step-server.webp" width="72" alt=""><br>
+<img src="assets/site/art/step-server.webp" width="72" alt=""><br>
 <b>Community servers</b><br>
-Anyone can host. Public servers list themselves in a live directory, and the launcher shows the nearest first.
+Anyone can host an MKWMP server. Public servers list themselves in a live directory, and the mod shows the nearest first.
 </td>
 </tr>
 <tr>
 <td valign="top">
-<img src="site/assets/art/empty-friends.webp" width="72" alt=""><br>
+<img src="assets/site/art/empty-friends.webp" width="72" alt=""><br>
 <b>Friends, voice and camera</b><br>
 Friend requests, who's online and who's racing. Voice chat and camera work only in private friend rooms, never with strangers in matchmaking.
 </td>
 <td valign="top">
-<img src="site/assets/art/empty-mods.webp" width="72" alt=""><br>
-<b>Mods, built in</b><br>
-Browse GameBanana from the launcher, install with one button, and switch mods on and off. Saves are backed up before a new set of mods.
-</td>
-<td valign="top">
-<img src="site/assets/art/step-done.webp" width="72" alt=""><br>
-<b>Made for the couch</b><br>
-A full-screen, console-style launcher for controller, keyboard or mouse, with an in-game overlay, light and dark themes, and 15 languages.
-</td>
-</tr>
-<tr>
-<td valign="top">
-<img src="site/assets/art/step-consent.webp" width="72" alt=""><br>
-<b>Private by design</b><br>
-18+ only. A server keeps your gamertag, a PIN hash, your friends and any reports you file. Voice and camera are relayed live and never recorded.
-</td>
-<td valign="top">
-<img src="site/assets/art/step-pin.webp" width="72" alt=""><br>
+<img src="assets/site/art/step-pin.webp" width="72" alt=""><br>
 <b>Signed updates</b><br>
-The launcher and the mod update themselves from GitHub releases. Each download is checked against a signed <code>SHA256SUMS</code>.
+The mod updates itself from GitHub releases, on the Stable or the Alpha channel (Options › About). Every download is checked against a signed <code>SHA256SUMS</code>.
 </td>
 <td valign="top">
-<img src="site/assets/art/empty-crash.webp" width="72" alt=""><br>
-<b>Crash reports that help</b><br>
-After a crash, the launcher saves the logs (no PIN or keys) and opens a prefilled GitHub issue. Nothing is sent without you.
+<img src="assets/site/art/step-consent.webp" width="72" alt=""><br>
+<b>Private by design</b><br>
+18+ only. An MKWMP server keeps your gamertag, a PIN hash, your friends and any reports you file. Voice and camera are relayed live and never recorded.
 </td>
 </tr>
 </table>
 
 ## Get started
 
-You need your own copy of **MKW** for the handheld console, **version 1.8.0**, as a `.nup`, an `.nx` or a folder.
+You need your own copy of **MKW** for the handheld console, **version 1.8.0**, and **[mkw-recomp](https://github.com/adriadam10/mkw-recomp/releases/latest) 0.1.21 or newer** set up with it.
 
-### Windows
+1. Download **`mkwmp-mod-<version>.zip`** from the [latest release](https://github.com/anarqz/mkwmp/releases/latest).
+2. Extract it into mkw-recomp's **`mods`** folder, so you get `mods/mkwmp/mod.json`. (Or use mkw-recomp's **Mods › Installed › Import zip**.)
+3. Start mkw-recomp, make sure **MKWMP** is on in Mods, and open **Mods › MKWMP › Options** to link your Nextendo account or pick an MKWMP server.
+4. Press **Play** and go to Online Play.
 
-1. Download **`mkwmp-<version>-windows-x64.zip`** from the [latest release](https://github.com/anarqz/mkwmp/releases/latest) and unzip it anywhere. It's portable: everything stays in that folder.
-2. Open **`mkwmp.exe`**. The welcome asks for your language, a name and your copy of the game. It then sets up mkw-recomp (the first build takes a few minutes) and installs the MKWMP mod.
-3. Press **Play**. Play offline, or choose **Go Online**, pick a server and register a gamertag.
+The step-by-step guide, including how to move over from the old MKWMP launcher with your gamertag and PIN: **[Play MKWMP on mkw-recomp](docs/MKW-RECOMP.md)**.
 
-### Steam Deck and SteamOS
-
-In Desktop Mode, **close Steam**, open Konsole and run:
-
-```sh
-curl -fsSL https://anarqz.github.io/mkwmp/install.sh | bash
-```
-
-It installs MKWMP to `~/Games/MKWMP` and adds an **MKWMP** shortcut to Steam that runs under Proton, with artwork and a controller layout. Options such as `--dir`, `--proton`, `--dry-run` and `--uninstall` go after `bash -s --`. Details: [docs/LINUX.md](docs/LINUX.md).
-
-<details>
-<summary><b>Coming from 1.3?</b></summary>
-
-1.4 is a new launcher (`mkwmp.exe`), and the 1.3 launcher can't update itself to it. Download 1.4 by hand once and unzip it over your 1.3 `mkwmp` folder. Your gamertag, PIN, server and game folder stay. Then delete the old `mkwmp-launcher.exe`. On a Steam Deck, run the install command above: it brings your 1.3 settings over and replaces the old shortcuts.
-</details>
-
-Step-by-step guides with pictures: **<https://anarqz.github.io/mkwmp/>**
-
-## A tour of the launcher
-
-<table>
-<tr>
-<td width="50%">
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="site/assets/launcher/welcome-play-online-light.webp">
-  <img src="site/assets/launcher/welcome-play-online-dark.webp" alt="The welcome asking whether to go online, with Play Offline and Go Online">
-</picture>
-<p align="center"><b>Offline first.</b> Going online is one choice away.</p>
-</td>
-<td width="50%">
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="site/assets/launcher/settings-online-light.webp">
-  <img src="site/assets/launcher/settings-online-dark.webp" alt="Settings, Online: the chosen server and the server list">
-</picture>
-<p align="center"><b>Servers.</b> A live list with region, players and latency.</p>
-</td>
-</tr>
-<tr>
-<td>
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="site/assets/launcher/home-friends-light.webp">
-  <img src="site/assets/launcher/home-friends-dark.webp" alt="Home with the friends panel open: requests and friends with their status">
-</picture>
-<p align="center"><b>Friends.</b> Requests, who's online and who's racing.</p>
-</td>
-<td>
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="site/assets/launcher/overlay-light.webp">
-  <img src="site/assets/launcher/overlay-dark.webp" alt="The in-game overlay: the paused game shrunk into Home's Play tile">
-</picture>
-<p align="center"><b>In-game overlay.</b> Guide or Select + Start pauses the game into Home.</p>
-</td>
-</tr>
-<tr>
-<td>
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="site/assets/launcher/mods-gamebanana-light.webp">
-  <img src="site/assets/launcher/mods-gamebanana-dark.webp" alt="Get Mods: a grid of GameBanana mods with search and sorting">
-</picture>
-<p align="center"><b>Mods.</b> Search GameBanana, or install from a link or a file.</p>
-</td>
-<td>
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="site/assets/launcher/settings-voice-light.webp">
-  <img src="site/assets/launcher/settings-voice-dark.webp" alt="Settings, Voice and Camera: microphone, speakers and camera with tests">
-</picture>
-<p align="center"><b>Voice and camera.</b> Pick and test your devices.</p>
-</td>
-</tr>
-<tr>
-<td>
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="site/assets/launcher/game-setup-progress-light.webp">
-  <img src="site/assets/launcher/game-setup-progress-dark.webp" alt="The game setup in progress: a progress bar, the current step and the time left">
-</picture>
-<p align="center"><b>Game setup.</b> Built from your own copy, once.</p>
-</td>
-<td>
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="site/assets/launcher/deck-home-light.webp">
-  <img src="site/assets/launcher/deck-home-dark.webp" alt="The launcher's Home on a Steam Deck at 1280 by 800">
-</picture>
-<p align="center"><b>Steam Deck.</b> The same launcher at 1280 × 800.</p>
-</td>
-</tr>
-</table>
+> [!TIP]
+> The MKWMP launcher is retired: its interface was merged into mkw-recomp 0.1.21. Releases from 1.7.0 ship only the mod and the server.
 
 ## Host your own server
 
-<p align="center"><img src="site/assets/art/banner-server-3x1.webp" alt="" width="90%"></p>
+<p align="center"><img src="assets/site/art/banner-server-3x1.webp" alt="" width="90%"></p>
 
 The whole server is one program, **`server`** (`server.exe` on Windows), in the release's `mkwmp-server-<version>.zip`. It runs gamertags, friends, seats and the game lobby, and it sets itself up on the first run.
 
 | Where | How | Good for |
 | --- | --- | --- |
-| **A cloud VM** (Vultr, Ubuntu 24.04, about US$5 a month) | `curl -fsSL https://anarqz.github.io/mkwmp/deploy-mkwmp-server.sh \| sudo bash` | a public server for dozens of players, listed in everyone's launcher; optional HTTPS with `--domain` |
+| **A cloud VM** (Vultr, Ubuntu 24.04, about US$5 a month) | `curl -fsSL https://raw.githubusercontent.com/anarqz/mkwmp/main/deploy/deploy-mkwmp-server.sh \| sudo bash` | a public server for dozens of players, listed in everyone's mod; optional HTTPS with `--domain` |
 | **Your own PC** (Windows or Linux) | unzip `mkwmp-server-<version>.zip`, run `server.exe` (or `./server`) | friends and LAN parties |
 | **Docker Compose** (any Linux host) | `cp .env.example .env` (set `MKWMP_PUBLIC_IP`), then `docker compose up -d --build` | your own VM or home server |
 
-The cloud script checks the download against the release's signed checksums, installs two systemd services (`mkwmp-seat` and `mkwmp-lobby`), opens the firewall, writes a privacy policy template for you to edit, and lists the server in the public directory (`--no-announce` keeps it out). Follow the **[step-by-step guide](https://anarqz.github.io/mkwmp/host.html)**.
+The cloud script checks the download against the release's signed checksums, installs two systemd services (`mkwmp-seat` and `mkwmp-lobby`), opens the firewall, writes a privacy policy template for you to edit, and lists the server in the public directory (`--no-announce` keeps it out).
 
 **Ports to open:**
 
 | Port | Protocol | Used by |
 | --- | --- | --- |
-| 7000 | TCP | the launcher: gamertags, friends, seats (80/443 instead with a domain) |
+| 7000 | TCP | the mod: gamertags, friends, seats (80/443 instead with a domain) |
 | 8905, 8906 | TCP | the game: sign-in, matchmaking, sessions, Gamesync |
 | 3478, 10025 | UDP | the game: TURN relay and NAT check |
 | 8907 | UDP | voice chat and camera relay (friend rooms) |
@@ -250,7 +137,7 @@ server admin bans            --config mkwmp-data/server.toml             # bans 
 ```
 
 - **Back up** `mkwmp-data` while the server is stopped, and keep it private: it holds your server's keys.
-- **Update** by replacing the program with the newer release and starting it again.
+- **Update** by replacing the program with the newer release and starting it again (or re-run the cloud script).
 - For an internet-facing server, put HTTPS in front of port 7000 (the script's `--domain`, the Docker `https` profile, or your own proxy): over plain `http://`, PINs cross the network unencrypted.
 </details>
 
@@ -261,11 +148,11 @@ Everything else, including running the two parts separately under systemd and tr
 ```
  player PC                                         MKWMP server (anyone can host one)
 ┌───────────────────────────────┐   seat API (HTTP/S)   ┌──────────────────────────────────────┐
-│ mkwmp.exe   the launcher      │ ────────────────────► │ server seat                          │
+│ mkw-recomp + the MKWMP mod    │ ────────────────────► │ server seat                          │
 │  gamertag + PIN, friends,     │ ◄── queue / ticket ── │  gamertags, PIN hashes, friends,     │
-│  server list, mods, updates   │                       │  seats + queue, signed tickets       │
+│  server list, updates         │                       │  seats + queue, signed tickets       │
 │                               │                       │  (SQLite registry)                   │
-│ mkw-recomp + the MKWMP mod    │                       │        ▲ roster (localhost)          │
+│                               │                       │        ▲ roster (localhost)          │
 │  game services ───────────────┼── gRPC over TLS ─────►│ server lobby                         │
 │  race traffic ◄───────────────┼── Pia UDP / TURN ────►│  matchmaking, sessions, referee,     │
 │  voice + camera ◄─────────────┼── relay (UDP) ───────►│  friend rooms, TURN, voice relay     │
@@ -275,22 +162,29 @@ Everything else, including running the two parts separately under systemd and tr
                                                   server directory (beholder): the live list
 ```
 
-- The **launcher** takes a seat on the server you picked (or waits in its queue) and hands the game a ticket signed with the server's Ed25519 key.
-- The **MKWMP mod**, loaded by mkw-recomp, points the game's online services at that server's lobby and trusts the lobby's own certificate. It doesn't modify the game's files.
+- The **MKWMP mod**, loaded by mkw-recomp through its plugin API, draws its pages in mkw-recomp's own interface. On an MKWMP server it takes a seat (or waits in the queue) and hands the game a ticket signed with the server's Ed25519 key, then points the game's online services at that server's lobby. On Nextendo Network it signs in with your linked Nextendo account. It doesn't modify the game's files.
 - The **lobby** is a from-scratch reimplementation of the online services MKW expects (MKWMP never connects to the official servers): sign-in, matchmaking across any number of lobbies, sessions, match results, friend rooms, and a TURN relay for players who can't reach each other directly.
-- **Beholder** is the server directory: public servers announce themselves, and the launcher and the website list them.
+- **Beholder** is the server directory: public servers announce themselves, and the mod lists them.
 
 The full picture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Build it yourself
 
-Everything builds from this repository. Releases are built by hand from the same sources and signed; no release is built by CI.
+Everything builds from this repository. Releases are built by hand from the same sources and signed; no release is built by CI ([tools/release/README.md](tools/release/README.md)).
 
 | Part | Needs |
 | --- | --- |
 | Server (`rust/`) | [Rust](https://rustup.rs) stable. The protobuf compiler is vendored. [cargo-zigbuild](https://github.com/rust-cross/cargo-zigbuild) for cross builds |
-| Launcher (`launcher/`) | Windows with the [.NET 10 SDK](https://dotnet.microsoft.com/download) (10.0.401+); Visual Studio's C++ x64 tools for the Native AOT update helper |
 | MKWMP mod (`native/`) | [Zig](https://ziglang.org) 0.15 and Python 3 |
+
+**MKWMP mod**
+
+```sh
+python native/voice/fetch.py                                   # once: the voice library's sources
+python native/probe/build_plugin.py --target all --package     # -> native/probe/build/plugin/mkwmp-mod.zip
+```
+
+`--zig PATH` picks the Zig binary. `native/voice` and `native/camera` build the voice and camera libraries the mod packs when they're present.
 
 **Server**
 
@@ -305,49 +199,30 @@ cargo zigbuild --release --manifest-path rust/Cargo.toml -p mkwmp --target x86_6
 docker compose build
 ```
 
-**Launcher** (PowerShell, on Windows)
-
-```powershell
-.\launcher\run.ps1 --demo                              # build and run with demo data
-.\launcher\publish.ps1 -Out C:\tmp\mkwmp -Dev          # the release layout, with an unsigned dev build of the mod
-.\launcher\publish.ps1 -Out C:\tmp\mkwmp -NoGame       # the launcher only (no Zig or Python needed)
-```
-
-A `-Dev` build is for testing only: the launcher accepts its unsigned `game\` folder and says so in Settings › Game.
-
-**MKWMP mod**
-
-```sh
-python native/probe/build_plugin.py --target all --package   # -> native/probe/build/plugin/mkwmp-mod.zip
-```
-
-`--zig PATH` picks the Zig binary. `native/voice` and `native/camera` build the voice and camera libraries the mod packs when they're present.
-
 **Tests**
 
 ```sh
-cargo test --manifest-path rust/Cargo.toml --workspace   # server: includes end-to-end runs of the real binary
-dotnet test launcher/tests/Mkwmp.Core.Tests              # launcher core
+python native/probe/build_plugin.py --test-ui                 # the mod's pages, online core and updater (Windows or Linux)
+python native/probe/build_plugin.py --test                    # the plugin against a fake mkw-recomp (Linux)
+cargo test --manifest-path rust/Cargo.toml --workspace         # server: includes end-to-end runs of the real binary
 ```
 
 ## Repository layout
 
 | Path | What's there |
 | --- | --- |
-| [`launcher/`](launcher) | the launcher (C#, WPF, .NET 10): `Mkwmp.App` (UI), `Mkwmp.Core`, `Mkwmp.Update` and `Mkwmp.Updater` (signed self-update) |
+| [`native/`](native) | the MKWMP mod for mkw-recomp (`probe`), and the voice and camera libraries |
 | [`rust/mkwmp`](rust/mkwmp) | the server binary `server`: `host`, `seat`, `lobby`, `beholder`, `keygen`, `admin` |
 | [`rust/seat`](rust/seat) | seat server: gamertags and PINs (SQLite), friends, presence, seats, queue, signed tickets, reports |
 | [`rust/lobby`](rust/lobby) | game-facing lobby logic: matchmaking, sessions, referee, friend rooms |
 | [`rust/gateway`](rust/gateway) | gRPC over HTTP/2 + TLS, TURN relay, NAT responder, voice and camera relay, rate limits |
 | [`rust/beholder`](rust/beholder) | the public server directory |
 | `rust/{config,contracts,ticket}` | server config, generated protocol types, ticket signing |
-| `rust/client` | the earlier Rust launcher (1.3 and before) |
-| [`native/`](native) | the MKWMP mod for mkw-recomp (`probe`), and the voice and camera libraries |
 | [`contracts/`](contracts) | the protocol definitions (`.proto`) MKWMP's server speaks |
-| [`config/`](config) | example `server.toml` and `client.toml` |
-| `compose.yaml`, [`deploy/`](deploy) | Docker Compose stack, Dockerfile, Caddy, systemd units |
-| [`site/`](site) | the website, published with GitHub Pages; built by `tools/site/build.py` |
-| [`tools/`](tools) | release scripts, the Steam Deck installer, mkw-recomp checks, site builder |
+| [`config/`](config) | example server configuration |
+| `compose.yaml`, [`deploy/`](deploy) | Docker Compose stack, Dockerfile, Caddy, systemd units, the cloud setup script |
+| [`assets/`](assets) | MKWMP's art: logos, banners, illustrations, icons, fonts and screenshots |
+| [`tools/`](tools) | release scripts, mkw-recomp checks, the mod's translations |
 | [`docs/`](docs) | guides and API contracts (below) |
 | `resources/` | the original Python reference lobby and older prototypes |
 
@@ -355,25 +230,24 @@ dotnet test launcher/tests/Mkwmp.Core.Tests              # launcher core
 
 | Guide | |
 | --- | --- |
+| [MKW-RECOMP.md](docs/MKW-RECOMP.md) | installing the mod in mkw-recomp, and moving over from the old launcher |
 | [HOSTING.md](docs/HOSTING.md) | every way to run a server: cloud VM, your PC, Docker, systemd by hand |
-| [LINUX.md](docs/LINUX.md) | SteamOS and Linux: the installer, Proton, launch options |
-| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | how the launcher, the mod, the seat server and the lobby fit together |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | how the mod, the seat server and the lobby fit together |
 | [LEGAL.md](docs/LEGAL.md) | interoperability notes: what MKWMP contains and doesn't do |
-| [contracts/](docs/contracts) | [seat API](docs/contracts/SEAT_API.md), [launcher API](docs/contracts/LAUNCHER_API.md), [voice](docs/contracts/VOICE_API.md), [video](docs/contracts/VIDEO_API.md), [beholder](docs/contracts/BEHOLDER_API.md) |
-| [launcher/docs/](launcher/docs) | launcher design, overlay, mods, updates, mkw-recomp integration |
-| [CHANGELOG.md](CHANGELOG.md) | what changed in each release (also the launcher's What's New page) |
+| [contracts/](docs/contracts) | [seat API](docs/contracts/SEAT_API.md), [Nextendo](docs/contracts/NEXTENDO_API.md), [voice](docs/contracts/VOICE_API.md), [video](docs/contracts/VIDEO_API.md), [beholder](docs/contracts/BEHOLDER_API.md) |
+| [CHANGELOG.md](CHANGELOG.md) | what changed in each release |
 
 ## Reporting a bug
 
-Open an [issue](https://github.com/anarqz/mkwmp/issues/new/choose) and fill in the form. After a crash, the launcher offers **Report**: it saves a zip of the details and logs on your Desktop (your PIN and keys are left out) and opens a prefilled issue. **Found a bug?** in the launcher does the same at any time. Drag the zip into the issue.
+Open an [issue](https://github.com/anarqz/mkwmp/issues/new/choose) and fill in the form. Attach the mod's log (`mods/mkwmp/mkwmp.log` in mkw-recomp's folder) and mkw-recomp's (`logs/mkw.log`); after a crash, also `mkwmp-crash.log` and its dump. Never paste your PIN or a token.
 
 Requests that help obtain or copy games, keys or firmware, unlock paid content or cheat against other players are out of scope ([LEGAL.md](docs/LEGAL.md#out-of-scope)).
 
 ## Credits and license
 
-- Built on **[mkw-recomp](https://github.com/adriadam10/mkw-recomp)**, a static recompilation of MKW by [Adrià](https://github.com/adriadam10), released under the MIT License. MKWMP installs its own build of it ([anarqz/mkw-recomp](https://github.com/anarqz/mkw-recomp), 0.1.20-mkwmp: the 0.1.20 release with the additions online play needs).
+- Built on **[mkw-recomp](https://github.com/adriadam10/mkw-recomp)**, a static recompilation of MKW by [Adrià](https://github.com/adriadam10), released under the MIT License. Its new interface (0.1.21) comes from MKWMP's launcher.
 - Third-party components and their licenses: [NOTICE.md](NOTICE.md). The art in this repository is MKWMP's own.
 
 MKWMP is free software under the **GNU General Public License, version 3 or later**. See [LICENSE](LICENSE).
 
-<p align="center"><a href="https://anarqz.github.io/mkwmp/"><img src="site/assets/art/glyph.png" alt="MKWMP" width="56"></a></p>
+<p align="center"><img src="assets/site/art/glyph.png" alt="MKWMP" width="56"></p>
