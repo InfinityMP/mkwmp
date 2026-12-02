@@ -1,3 +1,10 @@
+**mkwmp 1.7.1**: smoother online play. No more freezes when players join or a race starts, and fewer connection errors.
+
+- **No more freezes online.** The game could freeze for up to a second or two when a player joined, a match was being set up or a race started, and sometimes other players then dropped you. The mod was writing its log on the game's own threads, and a slow drive (or an antivirus scan, a synced folder, an SD card) held the game while it wrote. The log is now written in the background.
+- **Fewer connection errors.** A short network hiccup on your side made the game think its connection was broken, and it could end the session with a communication error. The mod now tells the game to try again instead.
+- **Better bug reports.** `mkwmp.log` now names any call that holds the game for 50 ms or more, and the exact network error when one happens.
+
+---
 **mkwmp 1.7.0**: the mod alone. Nextendo Room IDs with letters, updates with nothing to close, Paste, and Nextendo Network by default.
 
 - **Releases are now the mod and the server only.** Install `mkwmp-mod-1.7.0.zip` below into mkw-recomp's `mods` folder (mkw-recomp 0.1.21 or newer). Step by step: [Play MKWMP on mkw-recomp](https://github.com/anarqz/mkwmp/blob/main/docs/MKW-RECOMP.md).

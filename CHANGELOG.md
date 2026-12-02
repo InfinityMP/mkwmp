@@ -2,6 +2,11 @@
 
 What changed in each MKWMP release, newest first.
 
+## 1.7.1 — 2026-12-02
+
+- **No more freezes online.** The mod wrote `mkwmp.log`, and copied each line into mkw-recomp's log, on the thread that logged, and online many lines are logged on the game's own threads (a socket call, a new player's first packet). A write that waited on the drive held the game for 0.3 to 1.8 s: freezes when players joined, when a match was set up and at the start line, and sometimes a disconnect after them. Both are now written by a thread of the log's own; a game thread only copies its line.
+- **Fewer connection errors.** A failed send or receive on the game's UDP sockets reached the game as a broken socket for every error but "nothing to read", so a short network hiccup could end the session with a communication error. Only a wrong call (not a socket, a bad buffer) is reported as broken now; anything else is "try again". Socket data also goes through memory of the mod's own before the game's buffer.
+- **Better bug reports.** Online, `mkwmp.log` names every mod call that holds the game 50 ms or more (with how much of it was logging), every packet to and from Nextendo's matchmaking port, and each socket error with its own number.
 ## 1.7.0 — 2026-12-01
 
 - **The mod and the server only.** The MKWMP launcher, retired in 1.6.5, is no longer built or released: a release is `mkwmp-mod-<version>.zip` (for mkw-recomp's `mods` folder) and `mkwmp-server-<version>.zip`, with the signed `SHA256SUMS`. The project's website is gone too; the guides are in the repository ([docs/MKW-RECOMP.md](https://github.com/anarqz/mkwmp/blob/main/docs/MKW-RECOMP.md), [docs/HOSTING.md](https://github.com/anarqz/mkwmp/blob/main/docs/HOSTING.md)). The server's one-line setup moved: `curl -fsSL https://raw.githubusercontent.com/anarqz/mkwmp/main/deploy/deploy-mkwmp-server.sh | sudo bash`.
