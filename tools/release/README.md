@@ -17,7 +17,7 @@ The release key is `~/.mkwmp/release-ed25519.key` on this PC (or `MKWMP_RELEASE_
 printed. `windows.ps1` alone builds the mod package; `release.sh` is the former Mac flow, kept for reference.
 
 The release holds exactly four assets: `mkwmp-mod-<version>.zip`, `mkwmp-server-<version>.zip`, `SHA256SUMS` and
-`SHA256SUMS.sig` (`# mkwmp <version>` in the signed list, the release key on the Mac).
+`SHA256SUMS.sig` (`# mkwmp <version>` in the signed list, signed with the release key).
 
 ## Stable release: `X.Y.Z`
 

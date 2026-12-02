@@ -49,13 +49,13 @@ foreach ($line in Get-Content -LiteralPath "$repo/tools/release/notes.md" -Encod
 }
 if (-not ($top -join "`n").Contains("mkwmp $version")) { throw "tools/release/notes.md: the top section is not mkwmp $version" }
 [IO.File]::WriteAllText($notes, ($top -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
-$rel = gh api "repos/{owner}/{repo}/releases" --jq ".[] | select(.tag_name == \`"$tag\`") | .id" | Select-Object -First 1
+$rel = gh api "repos/{owner}/{repo}/releases" --jq ".[] | select(.tag_name == `"$tag`") | .id" | Select-Object -First 1
 if (-not $rel) {
     if ($DryRun) { Write-Host "dry run: no draft $tag yet (a real run creates it)" }
     else {
         $flags = if ($alpha) { @('--prerelease', '--latest=false') } else { @('--latest') }
         Invoke-Native 'gh release create' { gh release create $tag --draft @flags --target (git rev-parse HEAD) --title "mkwmp $version" --notes-file $notes }
-        $rel = gh api "repos/{owner}/{repo}/releases" --jq ".[] | select(.tag_name == \`"$tag\`") | .id" | Select-Object -First 1
+        $rel = gh api "repos/{owner}/{repo}/releases" --jq ".[] | select(.tag_name == `"$tag`") | .id" | Select-Object -First 1
     }
 } elseif ((gh api "repos/{owner}/{repo}/releases/$rel" --jq .draft) -ne 'true') {
     throw "$tag is already published: a version is never released twice"
