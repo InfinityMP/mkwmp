@@ -74,6 +74,11 @@ void ui_invalidate(void);
 // name: whose avatar (NULL: title). tone: MKW_UI_TONE_* of detail (list_item2 only). The returns of list_item.
 int ui_person_item(const MkwUiBuilder *b, const char *id, const char *name, const char *title, const char *detail, uint32_t texture,
                    uint32_t tone, const char *const *actions, int n_actions);
+// A "Paste" button under a text row (mkw-recomp's keyboard has no paste): the clipboard's first line, trimmed and cut to
+// buf's cap - 1 bytes at a whole character, into buf. 1 in the build it was pressed with some text, as the row's own
+// return: the caller then treats buf as the player's new text. Nothing is drawn where the mod reaches no clipboard
+// (plat_clipboard_get: Windows only).
+int ui_paste(const MkwUiBuilder *b, const char *id, char *buf, int cap);
 static inline MkwUiIcon ui_icon(const char *name) {   // an icon of the runtime's set ("friends", "user", "globe"...)
     return (MkwUiIcon){.kind = name ? MKW_UI_ICON_NAMED : MKW_UI_ICON_NONE, .name = name};
 }

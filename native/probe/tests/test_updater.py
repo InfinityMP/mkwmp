@@ -392,6 +392,32 @@ def scenarios(tool, tmp):
         expect(f"the game was closed: exit {code}", code == OK, tool, game)
     print(f"  {tool.kind}: never while the game runs (--wait-pid, a process running the game's executable), then it goes in", flush=True)
 
+    # ---- --live (the mod's Update in mkw-recomp's start screen, the C updater): the mod's files at once while the game's
+    # executable runs, the outcome in result.txt; an update that also replaces the runtime still waits
+    if tool.kind == "c" and stand_in.exists() and tool.sees_processes:
+        for runtime in (False, True):
+            root, game = fresh()
+            rel = make_release(root / "release", runtime=runtime)
+            shutil.copy(stand_in, game / EXE)
+            running = subprocess.Popen([str(game / EXE)] + (["-n", "120", "127.0.0.1"] if WINDOWS else ["120"]),
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+            try:
+                time.sleep(0.5)
+                code = tool.run(game, "--version", "1.1.0", "--source", rel, "--live", "--quiet", "--wait-seconds", "1")
+                result = (game / ".mkwmp-update/result.txt").read_text() if (game / ".mkwmp-update/result.txt").exists() else ""
+                if not runtime:
+                    expect(f"--live: exit {code}", code == OK, tool, game)
+                    expect("--live: the new mod is in place", '"version": "1.1.0"' in (game / "mods/mkwmp/mod.json").read_text(), tool, game)
+                    expect(f"--live: result.txt says so ({result!r})", result.startswith("code=0\nversion=1.1.0\n"), tool, game)
+                    expect("--live: logged", "--live: the mod's files are swapped now" in log_of(game), tool, game)
+                elif running.poll() is None:
+                    expect(f"--live with a runtime: exit {code}", code == RUNNING, tool, game)
+                    expect(f"--live with a runtime: result.txt ({result!r})", result.startswith("code=3\n"), tool, game)
+            finally:
+                running.kill()
+                running.wait()
+        print(f"  {tool.kind}: --live: the mod's files at once while the game runs, a runtime still waits; result.txt", flush=True)
+
     # ---- a portable install: the updater in the mod's folder finds everything from its own place, and replaces itself
     root, game = fresh()
     own = game / "mods/mkwmp" / ("mkwmp-updater.exe" if tool.kind == "c" and WINDOWS else "mkwmp-updater" if tool.kind == "c" else "mkwmp-updater.sh")

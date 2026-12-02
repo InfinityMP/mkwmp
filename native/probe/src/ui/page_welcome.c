@@ -257,7 +257,8 @@ static void step_server(const MkwUiBuilder *b, const OnlineSnapshot *s, int *ok)
     b->list_end(b);
     b->text(b, MKW_UI_TONE_DIM, T(S_SRV_MORE));
     // an address of a server that is not listed
-    if (b->row_text(b, "wl.address", T(S_SRV_ADDRESS), T(S_SRV_ADDRESS_HINT), W.address, (int)sizeof W.address, 0)) {
+    if (b->row_text(b, "wl.address", T(S_SRV_ADDRESS), T(S_SRV_ADDRESS_HINT), W.address, (int)sizeof W.address, 0) |
+        ui_paste(b, "wl.address.paste", W.address, (int)sizeof W.address)) {
         servers_check(W.address);
         servers_view(&V, 5);
     }
@@ -339,14 +340,23 @@ static void step_name(const MkwUiBuilder *b, const OnlineSnapshot *s, int *ok) {
     if (taken || W.have_pin) {
         char digits[SEATAPI_PIN_LEN + 1];
         snprintf(digits, sizeof digits, "%s", W.pin);
-        if (b->row_text(b, "wl.pin_entry", T(S_PIN), T(S_PIN_HINT), digits, (int)sizeof digits,
-                        MKW_INPUT_PASSWORD | MKW_INPUT_DIGITS)) {
+        int typed_pin = b->row_text(b, "wl.pin_entry", T(S_PIN), T(S_PIN_HINT), digits, (int)sizeof digits,
+                                    MKW_INPUT_PASSWORD | MKW_INPUT_DIGITS);
+        char pasted[64] = "";
+        if (ui_paste(b, "wl.pin_paste", pasted, (int)sizeof pasted)) {   // the digits of what was copied
+            size_t k = 0;
+            for (size_t i = 0; pasted[i] && k < SEATAPI_PIN_LEN; i++)
+                if (pasted[i] >= '0' && pasted[i] <= '9') digits[k++] = pasted[i];
+            digits[k] = 0;
+        }
+        if (typed_pin || pasted[0]) {
             size_t k = 0;
             for (size_t i = 0; digits[i] && k < SEATAPI_PIN_LEN; i++)
                 if (digits[i] >= '0' && digits[i] <= '9') W.pin[k++] = digits[i];
             W.pin[k] = 0;
         }
         memset(digits, 0, sizeof digits);
+        memset(pasted, 0, sizeof pasted);
         if (b->button(b, "wl.use", T(S_USE_PIN), MKW_UI_BUTTON_PRIMARY)) {
             if (!seatapi_name_ok(W.name)) W.local = S_NAME_RULE;
             else if (!seatapi_pin_ok(W.pin)) W.local = S_PIN_RULE;

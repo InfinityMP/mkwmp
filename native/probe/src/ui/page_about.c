@@ -16,7 +16,7 @@
 // English, one table for the page (the menu language comes from strings.h).
 static const struct {
     const char *title, *what, *version, *checking, *latest, *latest_text, *dev, *available, *available_text, *whats_new,
-        *install, *no_package, *no_updater, *started, *started_text, *check, *channel, *channel_desc, *stable, *alpha,
+        *install, *install_now, *live_text, *installed, *installed_text, *no_package, *no_updater, *started, *started_text, *check, *channel, *channel_desc, *stable, *alpha,
         *required, *required_text, *home, *home_text, *in_game, *license, *gpl, *creator, *not_affiliated, *links, *github,
         *github_desc, *details, *runtime, *plugin_api, *running_game, *running_start, *account, *account_desc,
         *account_on, *reading, *not_set_up, *toast_title, *toast_text;
@@ -33,6 +33,10 @@ static const struct {
     .available_text = K("updates.available_text", "You have %s."),
     .whats_new = K("updates.whats_new", "What is new"),
     .install = K("updates.install", "Update and restart"),
+    .install_now = K("updates.install_now", "Update"),
+    .live_text = K("updates.live_text", "Downloading, checking and installing the update. Nothing to close: the next Play uses it."),
+    .installed = K("updates.installed", "MKWMP %s is installed"),
+    .installed_text = K("updates.installed_text", "Press Play: the game starts with the new version."),
     .no_package = K("updates.no_package", "This release has no package the mod can install by itself. Update MKWMP the way you installed it."),
     .no_updater = K("updates.no_updater", "The mod's updater is not in its folder. Install MKWMP again to update."),
     .started = K("updates.started", "Updating to MKWMP %s"),
@@ -88,6 +92,12 @@ static void on_change(void) {
         ui_remove(MKW_UI_HOME_ITEM, "update");
         g_home = 0;
     }
+    static int told;   // the --live install ended well: said once, wherever the player is in the start screen
+    if (v.state == UPDATE_INSTALLED && !told) {
+        char title[120];
+        snprintf(title, sizeof title, kAbout.installed, v.latest);
+        told = ui_toast(MKW_UI_TONE_OK, "mod-updated", title, kAbout.installed_text);
+    }
     ui_invalidate();
 }
 
@@ -116,7 +126,11 @@ static void build_update(const MkwUiBuilder *b, const UpdateView *v) {
     case UPDATE_FAILED: b->text(b, MKW_UI_TONE_WARN, v->error); break;
     case UPDATE_STARTED:
         snprintf(line, sizeof line, kAbout.started, v->latest);
-        b->card(b, "upd.started", line, kAbout.started_text, &download, MKW_UI_TONE_INFO);
+        b->card(b, "upd.started", line, v->live ? kAbout.live_text : kAbout.started_text, &download, MKW_UI_TONE_INFO);
+        break;
+    case UPDATE_INSTALLED:
+        snprintf(line, sizeof line, kAbout.installed, v->latest);
+        b->card(b, "upd.installed", line, kAbout.installed_text, &download, MKW_UI_TONE_OK);
         break;
     case UPDATE_AVAILABLE: {
         char title[120];
@@ -126,7 +140,8 @@ static void build_update(const MkwUiBuilder *b, const UpdateView *v) {
         if (v->error[0]) b->text(b, MKW_UI_TONE_WARN, v->error);
         if (v->can_install) {
             if (b->host == MKW_UI_HOST_GAME) b->text(b, MKW_UI_TONE_DIM, kAbout.in_game);
-            if (b->button(b, "upd.install", kAbout.install, MKW_UI_BUTTON_PRIMARY)) update_install();
+            const char *label = b->host == MKW_UI_HOST_GAME ? kAbout.install : kAbout.install_now;
+            if (b->button(b, "upd.install", label, MKW_UI_BUTTON_PRIMARY)) update_install();
         } else {
             b->text(b, MKW_UI_TONE_DIM, v->has_package ? kAbout.no_updater : kAbout.no_package);
         }
@@ -139,7 +154,7 @@ static void build_update(const MkwUiBuilder *b, const UpdateView *v) {
     default: break;
     }
     if (v->checking) b->busy(b, kAbout.checking);
-    if (v->state == UPDATE_DEV || v->state == UPDATE_STARTED) return;
+    if (v->state == UPDATE_DEV || v->state == UPDATE_STARTED || v->state == UPDATE_INSTALLED) return;
     if (v->checking) b->disabled(b, 1);
     if (b->button(b, "upd.check", kAbout.check, MKW_UI_BUTTON_NORMAL) && !v->checking) update_check();
     const char *names[2] = {kAbout.stable, kAbout.alpha};

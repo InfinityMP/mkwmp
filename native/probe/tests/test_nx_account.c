@@ -225,11 +225,12 @@ static void test_auth_pure(void) {
     assert(nextendo_parse_online("{\"allow\":true,\"reason\":\"x\"}", &allow, reason, sizeof reason) && allow && !reason[0]);
     assert(!nextendo_parse_online("{\"reason\":\"x\"}", &allow, reason, sizeof reason));
 
-    // where PLAY goes online: the choice as it is; unset, the other network unless an MKWMP setup is there
+    // where PLAY goes online: the choice as it is; unset, Nextendo (the default provider) unless an MKWMP PIN is kept
     assert(nextendo_play_on("nextendo", "s", "1") == NX_PLAY_NEXTENDO && nextendo_play_on("mkwmp", "", "") == NX_PLAY_MKWMP);
-    assert(nextendo_play_on("", "", "") == NX_PLAY_MKWMP && nextendo_play_on(NULL, "http://s", "123456") == NX_PLAY_MKWMP &&
-           nextendo_play_on("", "http://s", "") == NX_PLAY_MKWMP && nextendo_play_on("", "", "123456") == NX_PLAY_MKWMP);
-    assert(!nextendo_mode_of("", "1001", "", "") && nextendo_mode_of("nextendo", "1001", "", "") && !nextendo_mode_of("nextendo", "", "", "") && !nextendo_mode_of("mkwmp", "1001", "", "") &&
+    assert(nextendo_play_on("", "", "") == NX_PLAY_NEXTENDO && nextendo_play_on(NULL, "http://s", "123456") == NX_PLAY_MKWMP &&
+           nextendo_play_on("", "http://s", "") == NX_PLAY_NEXTENDO && nextendo_play_on("", "", "123456") == NX_PLAY_MKWMP &&
+           nextendo_play_on(NULL, NULL, NULL) == NX_PLAY_NEXTENDO);
+    assert(nextendo_mode_of("", "1001", "", "") && nextendo_mode_of("nextendo", "1001", "", "") && !nextendo_mode_of("nextendo", "", "", "") && !nextendo_mode_of("mkwmp", "1001", "", "") &&
            !nextendo_mode_of("", "1001", "http://s", "123456") && nextendo_mode_of("nextendo", "1001", "http://s", "123456"));
     printf("sign-in: the browser's answer (13 cases), the authorize address, the answers' readers, the choice of network\n");
 }

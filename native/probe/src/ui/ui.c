@@ -4,11 +4,37 @@
 // inside a start (the runtime's guard leaves it where it was) must not make the on_close that follows wait for ever.
 #include "ui.h"
 
+#include "strings.h"
 #include "../online/core.h"
 #include "../plat.h"
 
 #include <stdio.h>
 #include <string.h>
+
+int ui_paste(const MkwUiBuilder *b, const char *id, char *buf, int cap) {
+    char clip[1024];
+#ifndef _WIN32
+    (void)b, (void)id, (void)buf, (void)cap, (void)clip;
+    return 0;   // the runtime's SDL has the clipboard, not the mod (plat_clipboard_get)
+#else
+    if (!b || !buf || cap < 2) return 0;
+    if (!b->button(b, id, TR("common.paste", "Paste"), MKW_UI_BUTTON_NORMAL)) return 0;
+    if (!plat_clipboard_get(clip, sizeof clip)) return 0;
+    const char *s = clip;
+    while (*s == ' ' || *s == '\t') s++;
+    size_t n = strlen(s);
+    while (n && (s[n - 1] == ' ' || s[n - 1] == '\t')) n--;
+    if (n > (size_t)cap - 1) {
+        n = (size_t)cap - 1;
+        while (n && ((unsigned char)s[n] & 0xC0) == 0x80) n--;   // a whole character
+    }
+    if (!n) return 0;
+    memcpy(buf, s, n);
+    buf[n] = 0;
+    ui_invalidate();
+    return 1;
+#endif
+}
 
 // ---- the mode
 const char *mkwmp_mode_name(MkwmpMode mode) {

@@ -209,7 +209,7 @@ static void test_mkwmp_first_run(void) {
 
     // the server: the beholder is not there, so by its address
     WAIT((welcome(0), strstr(g_text, "list_begin wl.servers \"No server is listed. Type the address of one below.\"\n")));
-    EXPECT_HAS("row_text wl.address \"Server address\" \"\" cap=256 flags=0 hint=\"https://...\"\n");
+    EXPECT_HAS("row_text wl.address \"Server address\" \"\" cap=256 flags=0 hint=\"https://...\"\n" FAKE_PASTE("wl.address.paste"));
     type("wl.address", g_seat);
     WAIT((welcome(0), strstr(g_text, "text ok \"An MKWMP server answered.\"\n")));
     EXPECT_HAS("button wl.use_address \"Use This Server\" primary\n");

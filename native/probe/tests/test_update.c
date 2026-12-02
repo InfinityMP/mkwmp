@@ -196,12 +196,12 @@ int main(int argc, char **argv) {
     assert(v.state == UPDATE_AVAILABLE && !strcmp(v.latest, "1.1.0") && !strcmp(v.tag, "v1.1.0") && v.has_package && v.can_install && !v.alpha);
     assert(!strcmp(v.notes, "## What is new\n- Faster friends list\n- A fix for \"quotes\" and \\ slashes"));   // not the older versions below the rule
     assert(has("card upd.available \"Version 1.1.0 is available\" \"You have 1.0.0.\" icon=download info\n") && has("section \"What is new\"\n") &&
-           has("Faster friends list") && !has("old notes") && has("button upd.install \"Update and restart\" primary\n") &&
+           has("Faster friends list") && !has("old notes") && has("button upd.install \"Update\" primary\n") &&
            has("button upd.check \"Check now\" normal\n"));
     assert(!strncmp(update_part(), ABOUT_HEAD("1.0.0") "card upd.available \"Version 1.1.0 is available\" \"You have 1.0.0.\" icon=download info\n"
-                                   "button upd.install \"Update and restart\" primary\nsection \"What is new\"\n",
+                                   "button upd.install \"Update\" primary\nsection \"What is new\"\n",
                     strlen(ABOUT_HEAD("1.0.0") "card upd.available \"Version 1.1.0 is available\" \"You have 1.0.0.\" icon=download info\n"
-                           "button upd.install \"Update and restart\" primary\nsection \"What is new\"\n")));
+                           "button upd.install \"Update\" primary\nsection \"What is new\"\n")));
     assert(registered("home update card \"MKWMP update\" \"Version 1.1.0 is out. Open Mods > MKWMP > Options > About.\" icon=download page=options order=90 tone=info\n", 1));
     // the rest of About: the license, its creator, the repository (opened in the player's browser by the runtime)
     assert(has("section \"License\"\ntext normal \"Free software under the GNU General Public License, version 3 or later (GPL-3.0-or-later)") &&
@@ -292,6 +292,58 @@ int main(int argc, char **argv) {
     assert(settled().state == UPDATE_AVAILABLE && update_install() && strstr(g_args, " --restart --keep-runtime") && g_quits == 2);
     assert(fake_ui_close() == 1);
     printf("Update and restart: the updater's command line, the quit asked of the host, a start that fails\n");
+
+#ifdef _WIN32
+    // ---- the start screen, which cannot quit: the updater installs at once (--live), its result.txt says how it went
+    update_set_quit(NULL);
+    char result[1000], work[1000];
+    snprintf(work, sizeof work, "%s" SEP ".." SEP ".." SEP ".mkwmp-update", g_mod);
+    snprintf(result, sizeof result, "%s" SEP "result.txt", work);
+    assert(plat_mkdirs(work));
+    assert(plat_write_private(result, "code=0\nversion=0.9.0\nmessage=\n", 30));   // an older run's: removed first
+    start(MKW_UI_HOST_LAUNCHER, "1.0.0");
+    fake_ui_setting("update_keep_runtime", "0");
+    assert(settled().state == UPDATE_AVAILABLE);
+    fake_ui_press("upd.install");
+    page();
+    assert(g_spawns == 4 && g_quits == 2 && !strcmp(g_args, "--version 1.1.0 --tag v1.1.0 --live --quiet"));
+    update_view(&v);
+    assert(v.state == UPDATE_STARTED && v.live && !update_install());
+    page();
+    assert(has("card upd.started \"Updating to MKWMP 1.1.0\" \"Downloading, checking and installing the update. Nothing to close: "
+               "the next Play uses it.\" icon=download info\n"));
+    const char *ok = "code=0\nversion=1.1.0\nmessage=\n";
+    assert(plat_write_private(result, ok, strlen(ok)));
+    for (uint64_t until = plat_ms() + 10000; plat_ms() < until; plat_sleep_ms(20)) {
+        update_view(&v);
+        if (v.state != UPDATE_STARTED) break;
+    }
+    assert(v.state == UPDATE_INSTALLED);
+    page();
+    assert(has("card upd.installed \"MKWMP 1.1.0 is installed\" \"Press Play: the game starts with the new version.\" icon=download ok\n") &&
+           !has("upd.check"));
+    assert(registered("toast mod-updated ok \"MKWMP 1.1.0 is installed\"", 1));
+    assert(fake_ui_close() == 1);
+    // a failed one: back to Update, with the updater's words
+    start(MKW_UI_HOST_LAUNCHER, "1.0.0");
+    assert(settled().state == UPDATE_AVAILABLE);
+    fake_ui_press("upd.install");
+    page();
+    const char *bad = "code=2\nversion=1.1.0\nmessage=The update's signature is not MKWMP's. Nothing was changed.\n";
+    assert(plat_write_private(result, bad, strlen(bad)));
+    for (uint64_t until = plat_ms() + 10000; plat_ms() < until; plat_sleep_ms(20)) {
+        update_view(&v);
+        if (v.state != UPDATE_STARTED) break;
+    }
+    assert(v.state == UPDATE_AVAILABLE && !strcmp(v.error, "The update's signature is not MKWMP's. Nothing was changed."));
+    page();
+    assert(has("text warn \"The update's signature is not MKWMP's. Nothing was changed.\"\n") && has("button upd.install"));
+    assert(fake_ui_close() == 1);
+    plat_remove(result);
+    update_set_quit(fake_quit);
+    g_spawns -= 2;   // the counts below are of the installs above
+    printf("Update in the start screen: installed at once (--live), its outcome read back, nothing to close\n");
+#endif
 
     // ---- nothing newer; a release without the mod's package; a mod without its updater; lists that cannot be read
     api("current");

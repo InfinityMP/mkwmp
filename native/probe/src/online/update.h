@@ -10,9 +10,13 @@
 // trusted: it only says a version exists.
 //
 // Installing: the mod does not touch its own files. update_install starts the updater that ships in the mod's folder
-// (mkwmp-updater.exe, mkwmp-updater.sh: src/updater/) with the version and the tag, and asks the host to quit; the
-// updater downloads, VERIFIES the release's signature and hashes, waits until the game is gone, swaps and starts the
-// game again. A release is offered for that only when it carries mkwmp-mod-<version>.zip with SHA256SUMS and
+// (mkwmp-updater.exe, mkwmp-updater.sh: src/updater/) with the version and the tag. In the game it asks the host to
+// quit; the updater downloads, VERIFIES the release's signature and hashes, waits until the game is gone, swaps and
+// starts the game again. In mkw-recomp's start screen nothing can end the process (the "ui" extension has no quit, and
+// on Windows that process waits for every game it starts), so on Windows the updater runs there with --live --quiet:
+// it verifies and swaps the mod's files at once, the next Play (a new process) loads them, and the mod watches its
+// .mkwmp-update/result.txt to say how it went (UPDATE_INSTALLED, or the problem). The player does nothing but press
+// Update. A release is offered for that only when it carries mkwmp-mod-<version>.zip with SHA256SUMS and
 // SHA256SUMS.sig.
 //
 // Required for online play (D6): a seat server may say the oldest mod it lets online, "minModVersion" in
@@ -34,7 +38,8 @@ typedef enum {
     UPDATE_CURRENT,     // no release is newer
     UPDATE_AVAILABLE,   // `latest` is newer
     UPDATE_FAILED,      // the list could not be read (`error`)
-    UPDATE_STARTED,     // the updater runs and waits for the game to close
+    UPDATE_STARTED,     // the updater runs (in the game: and waits for the game to close)
+    UPDATE_INSTALLED,   // --live: `latest` is installed; the next Play runs it
 } UpdateState;
 
 enum { UPDATE_NOTES = 1500, UPDATE_CACHE_SECONDS = 6 * 3600 };
@@ -48,6 +53,7 @@ typedef struct UpdateView {
     char notes[UPDATE_NOTES];   // the release's own notes (its first section), cut
     int has_package;            // the release carries the mod's package and its signed list
     int can_install;            // ... and the updater is in the mod's folder
+    int live;                   // STARTED, INSTALLED: installed while the start screen runs (no restart)
     char error[160];            // FAILED, or why the updater did not start
     int64_t checked_at;         // seconds since 1970 of the last answer; 0: never
     // D6

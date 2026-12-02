@@ -3,7 +3,7 @@
 // player chose Update, the mod started this program and the game closed.
 //
 //   mkwmp-updater --version X.Y.Z [--tag TAG] [--source DIR|https://...] [--mod-dir DIR] [--game-dir DIR]
-//                 [--wait-pid PID] [--wait-seconds N] [--keep-runtime] [--restart] [--quiet]
+//                 [--wait-pid PID] [--wait-seconds N] [--keep-runtime] [--restart] [--live] [--quiet]
 //   mkwmp-updater --rollback [--mod-dir DIR] [--game-dir DIR] [--wait-seconds N] [--restart] [--quiet]
 //   mkwmp-updater --verify-sums SHA256SUMS SHA256SUMS.sig X.Y.Z        (checks a signed list, changes nothing)
 //
@@ -24,11 +24,17 @@
 //      game compile again. Only files that differ are taken, never setup/, never anything made from the player's
 //      game, never settings, saves, mods or logs;
 //   4. waits until the game is gone: --wait-pid, then no process running <game>/mkw(.exe). It never swaps a file
-//      while the game runs; after --wait-seconds it gives up with nothing changed;
+//      while the game runs; after --wait-seconds it gives up with nothing changed. With --live (the mod's Update from
+//      mkw-recomp's start screen, which cannot end its own process) an update of the mod's own files alone does not
+//      wait: a file the running process holds is renamed away (Windows lets a loaded library be renamed, never
+//      deleted), the new one takes its name, and the next process (the next Play: a new one) loads it. An update that
+//      also replaces the runtime still waits;
 //   5. swaps file by file: the old file is moved into .mkwmp-update/backup/, the new one moved in, each step
 //      written to backup/manifest.txt first. Any failure puts every file back (so does the next start after a
 //      crash in the middle). The backup of the last update is kept: --rollback puts it back;
 //   6. with --restart, starts the game again, whether or not the update went in.
+// The outcome is also written to .mkwmp-update/result.txt ("code=N", "version=X.Y.Z", "message=..."), which the mod
+// reads after a --live start (it shows no window then: --quiet).
 // Exit: 0 updated (or nothing to do), 1 bad arguments, 2 the release did not verify, 3 the game is still running,
 // 4 the swap failed and everything was put back, 5 it failed and could NOT all be put back, 6 anything else
 // (download, disk, another updater running). The log is .mkwmp-update/updater.log.
@@ -97,7 +103,7 @@ static struct {
     Path mod, game, work, source;
     char version[UPD_SEMVER_TEXT], tag[64];
     unsigned long wait_pid;
-    int wait_seconds, keep_runtime, restart, quiet, rollback;
+    int wait_seconds, keep_runtime, restart, quiet, rollback, live;
     FILE *log;
 } C;
 
@@ -859,7 +865,18 @@ static void stale_one(const char *rel, int is_dir, void *arg) {
     if (!upd_zip_find(zip, name)) step_add('D', 'm', in_mod);
 }
 
+// What the mod reads after it started this program with --live (update.c): the exit code, the version, the problem.
+static void write_result(int code, const char *problem) {
+    Path path;
+    if (!C.work[0] || !join(path, C.work, "result.txt")) return;
+    FILE *f = x_fopen(path, "wb");
+    if (!f) return;
+    fprintf(f, "code=%d\nversion=%s\nmessage=%s\n", code, C.version, problem ? problem : "");
+    fclose(f);
+}
+
 static int finish(int code, const char *problem) {
+    write_result(code, problem);
     unlock();
     ui_close(problem);
     if (C.restart && C.game[0]) {
@@ -1121,8 +1138,13 @@ static int run(void) {
         return finish(EXIT_OK, NULL);
     }
 
-    // ---- 4: never while the game runs
-    if (!wait_for_game()) {
+    // ---- 4: never while the game runs; with --live, the mod's own files alone at once (the next start loads them)
+    int live = C.live;
+    for (int i = 0; i < g_nsteps && live; i++) live = g_steps[i].root == 'm';
+    if (C.live && !live) logf_("--live: this update also replaces the runtime: it waits for the game to close");
+    if (live) {
+        logf_("--live: the mod's files are swapped now; the game's next start loads %s", C.version);
+    } else if (!wait_for_game()) {
         logf_("the game is still running after %d s: nothing was changed", C.wait_seconds);
         x_rmtree(stage), x_rmtree(fresh);
         return finish(EXIT_RUNNING, "The game is still running. MKWMP was not updated: close the game and choose Update again.");
@@ -1132,6 +1154,14 @@ static int run(void) {
     ui_status("Installing the update...");
     join(path, C.work, "backup");
     x_rmtree(path);
+    if (live && x_kind(path)) {
+        // a file of the last update's backup is still loaded (an earlier --live update in this run): that backup moves
+        // aside whole, and goes at a later update once nothing holds it
+        Path old;
+        join(old, C.work, "backup.old");
+        x_rmtree(old);
+        if (!x_kind(old) && x_rename(path, old)) logf_("--live: the last backup is still in use: kept as backup.old");
+    }
     logf_("installing %s over %s: %d files", C.version, installed[0] ? installed : "?", g_nsteps);
     int code = swap(installed[0] ? installed : "?");
     x_rmtree(stage), x_rmtree(fresh);
@@ -1146,7 +1176,7 @@ static int run(void) {
 
 static int usage(void) {
     fprintf(stderr, "usage: mkwmp-updater --version X.Y.Z [--tag TAG] [--source DIR|https://...] [--mod-dir DIR] [--game-dir DIR]\n"
-                    "                     [--wait-pid PID] [--wait-seconds N] [--keep-runtime] [--restart] [--quiet]\n"
+                    "                     [--wait-pid PID] [--wait-seconds N] [--keep-runtime] [--restart] [--live] [--quiet]\n"
                     "       mkwmp-updater --rollback [--mod-dir DIR] [--game-dir DIR] [--wait-seconds N] [--restart] [--quiet]\n"
                     "       mkwmp-updater --verify-sums SHA256SUMS SHA256SUMS.sig X.Y.Z\n");
     return EXIT_USAGE;
@@ -1161,6 +1191,7 @@ static int updater_main(int argc, char **argv) {
         else if (!strcmp(a, "--restart")) C.restart = 1;
         else if (!strcmp(a, "--quiet")) C.quiet = 1;
         else if (!strcmp(a, "--rollback")) C.rollback = 1;
+        else if (!strcmp(a, "--live")) C.live = 1;
         else if (!v) return usage();
         else if (!strcmp(a, "--version")) snprintf(C.version, sizeof C.version, "%s", v), i++;
         else if (!strcmp(a, "--tag")) snprintf(C.tag, sizeof C.tag, "%s", v), i++;
@@ -1197,6 +1228,7 @@ static int updater_main(int argc, char **argv) {
     logf_("mkwmp-updater: %s%s, mod %s, game %s", C.rollback ? "rollback" : "to ", C.rollback ? "" : C.version, C.mod, C.game);
     if (!lock()) {
         logf_("another mkwmp-updater is at work here");
+        write_result(EXIT_OTHER, "Another update is already being installed.");
         if (C.log) fclose(C.log);
         return EXIT_OTHER;
     }

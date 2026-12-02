@@ -684,7 +684,7 @@ static void test_pages(const Ports *a) {
                     "section \"Servers\"\n"
                     "text normal \"No server chosen: you play offline.\"\n"
                     "row_toggle srv.closest \"Show closest to me\" off\n"
-                    "row_text srv.address \"Server address\" \"\" cap=256 flags=0 hint=\"host:port or https://...\"\n"
+                    "row_text srv.address \"Server address\" \"\" cap=256 flags=0 hint=\"host:port or https://...\"\n" FAKE_PASTE("srv.address.paste")
                     "section \"Listed servers\"\n"
                     "list_begin srv.list \"No server is listed right now. Type an address instead.\"\n");
     for (int i = 0; i < 5; i++)

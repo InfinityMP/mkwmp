@@ -140,6 +140,11 @@ int plat_clipboard_set(const char *text) {
     return 0;   // the runtime's SDL has the clipboard, not the mod
 }
 
+int plat_clipboard_get(char *out, size_t cap) {
+    if (out && cap) out[0] = 0;
+    return 0;   // as plat_clipboard_set
+}
+
 int plat_user_data_dir(char *out, size_t cap, const char *app) {
     const char *xdg = getenv("XDG_DATA_HOME"), *home = getenv("HOME");
     if (xdg && xdg[0] == '/') return snprintf(out, cap, "%s/%s/", xdg, app) < (int)cap;

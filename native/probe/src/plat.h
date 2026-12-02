@@ -192,6 +192,9 @@ void plat_secret_clear(const char *path);
 int plat_open_url(const char *url);
 // Puts text (UTF-8) on the clipboard. 0 where the mod cannot reach one (everywhere but Windows).
 int plat_clipboard_set(const char *text);
+// The clipboard's text (UTF-8, its first line, cut at a whole character to cap - 1 bytes). 1 when there was some; 0
+// where the mod cannot reach one (everywhere but Windows) or it holds no text.
+int plat_clipboard_get(char *out, size_t cap);
 // <this user's folder for application data>/<app>/ (with the trailing separator; not created): %LOCALAPPDATA% on
 // Windows, $XDG_DATA_HOME or ~/.local/share elsewhere. 1 on success.
 int plat_user_data_dir(char *out, size_t cap, const char *app);

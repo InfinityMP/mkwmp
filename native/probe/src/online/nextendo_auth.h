@@ -100,7 +100,7 @@ int nextendo_account_hex(const char *object, char out[17]);
 
 enum { NX_PLAY_NEXTENDO = 0, NX_PLAY_MKWMP = 1 };
 // Where PLAY goes online, from the settings' play_on: "nextendo" and "mkwmp" as they are; anything else, unset
-// included, MKWMP servers (the default provider; server and pin no longer matter).
+// included, Nextendo Network (the default provider), unless a PIN is kept (signed in on an MKWMP server before): MKWMP.
 int nextendo_play_on(const char *play_on, const char *server, const char *pin);
 // The same from the core's settings now (the UI thread's way to know what was chosen, before the account's thread
 // has updated its view).

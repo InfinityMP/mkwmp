@@ -215,7 +215,8 @@ static void build_mkwmp(const MkwUiBuilder *b, int drawer) {
     }
 
     // add by gamertag
-    if (b->row_text(b, "fr.add", kFriends.add, kFriends.add_hint, P.add, SEATAPI_NAME_MAX + 1, 0)) {
+    if (b->row_text(b, "fr.add", kFriends.add, kFriends.add_hint, P.add, SEATAPI_NAME_MAX + 1, 0) |
+        ui_paste(b, "fr.add.paste", P.add, SEATAPI_NAME_MAX + 1)) {
         size_t k = 0;
         for (size_t i = 0; P.add[i]; i++)
             if (P.add[i] != ' ' && P.add[i] != '\t') P.add[k++] = P.add[i];   // a gamertag has no spaces
@@ -346,7 +347,7 @@ static void build_nx(const MkwUiBuilder *b, const NxView *account, const NxFrien
         if (b->row_action(b, "fr.nx.code", kNx.my_code, account->friend_code, HAVE_CLIPBOARD ? kNx.copy_desc : NULL) && HAVE_CLIPBOARD)
             P.local = plat_clipboard_set(account->friend_code) ? LOCAL_COPIED : LOCAL_COPY_FAILED;
     }
-    if (b->row_text(b, "fr.add", kFriends.add, kNx.add_hint, P.add, 40, 0)) P.local = LOCAL_NONE;
+    if (b->row_text(b, "fr.add", kFriends.add, kNx.add_hint, P.add, 40, 0) | ui_paste(b, "fr.add.paste", P.add, 40)) P.local = LOCAL_NONE;
     if (view->busy) b->disabled(b, 1);
     if (b->button(b, "fr.add.go", kFriends.add_button, MKW_UI_BUTTON_PRIMARY) && !view->busy) {
         char code[20];

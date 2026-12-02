@@ -36,7 +36,8 @@ static void (*g_quit)(void);
 static int (*g_spawn)(const char *exe, const char *args);
 static void (*g_changed)(void);
 static void (*g_found)(const char *latest);
-static int32_t g_once, g_once_pending;   // update_check_once: asked in this process; its check has not answered yet
+static int32_t g_once, g_once_pending;
+static int32_t g_watching;   // a --live updater's result.txt is watched (watch_live)   // update_check_once: asked in this process; its check has not answered yet
 
 void update_on_found(void (*found)(const char *latest)) { g_found = found; }
 
@@ -242,7 +243,7 @@ static void job_check(void *arg) {
     plat_lock(&g_lock);
     S.checking = g_queued;   // another check was asked for while this one ran
     S.alpha = alpha;
-    if (S.state != UPDATE_STARTED) {
+    if (S.state != UPDATE_STARTED && S.state != UPDATE_INSTALLED) {
         if (!ok) {
             snprintf(S.error, sizeof S.error, "%s", error);
             if (S.state != UPDATE_AVAILABLE) S.state = UPDATE_FAILED;   // what an earlier answer found still stands
@@ -278,7 +279,7 @@ static void job_check(void *arg) {
 int update_check_once(void) {
     if (plat_cas(&g_once, 1, 0) != 0) return 0;   // once per process
     plat_lock(&g_lock);
-    int can = S.state != UPDATE_DEV && S.state != UPDATE_STARTED && S.current[0];
+    int can = S.state != UPDATE_DEV && S.state != UPDATE_STARTED && S.state != UPDATE_INSTALLED && S.current[0];
     int queued = g_queued;
     if (can) plat_store(&g_once_pending, 1);
     plat_unlock(&g_lock);
@@ -291,7 +292,7 @@ int update_check_once(void) {
 
 int update_check(void) {
     plat_lock(&g_lock);
-    int can = S.state != UPDATE_DEV && S.state != UPDATE_STARTED && S.current[0] && !g_queued;
+    int can = S.state != UPDATE_DEV && S.state != UPDATE_STARTED && S.state != UPDATE_INSTALLED && S.current[0] && !g_queued;
     if (can) g_queued = 1, S.checking = 1;
     plat_unlock(&g_lock);
     if (!can) return 0;
@@ -337,7 +338,7 @@ void update_set_alpha(int alpha) {
     plat_lock(&g_lock);
     int was = S.alpha;
     S.alpha = alpha != 0;
-    if (was != S.alpha && S.state != UPDATE_DEV && S.state != UPDATE_STARTED) {
+    if (was != S.alpha && S.state != UPDATE_DEV && S.state != UPDATE_STARTED && S.state != UPDATE_INSTALLED) {
         S.state = UPDATE_NONE;
         S.latest[0] = S.tag[0] = S.notes[0] = 0;
         S.has_package = S.can_install = 0;
@@ -371,8 +372,48 @@ static int spawn_script(const char *script, const char *args) {
 }
 #endif
 
+// <game>/.mkwmp-update/result.txt: the updater's outcome (updater.c write_result). The game is two above the mod.
+static int result_path(char *out, size_t cap) {
+    return g_mod_dir[0] && snprintf(out, cap, "%s" SEP ".." SEP ".." SEP ".mkwmp-update" SEP "result.txt", g_mod_dir) < (int)cap;
+}
+
+// A --live updater's end, on a thread of its own: its result.txt, read every half second for up to ten minutes (a
+// download of the package; the updater writes it whatever happens, also when another one is at work).
+static void watch_live(void *arg) {
+    (void)arg;
+    char path[800], text[700], value[400], code[16];
+    int done = 0;
+    for (int i = 0; i < 1200 && !done && result_path(path, sizeof path); i++) {
+        plat_sleep_ms(500);
+        long n = plat_read_file(path, text, sizeof text - 1);
+        if (n <= 0) continue;
+        text[n] = 0;
+        if (!line_value(text, "code", code, sizeof code) || !strchr(text, '\n')) continue;
+        line_value(text, "message", value, sizeof value);
+        done = 1;
+        plat_lock(&g_lock);
+        if (!strcmp(code, "0")) {
+            S.state = UPDATE_INSTALLED, S.error[0] = 0;
+        } else {
+            S.state = UPDATE_AVAILABLE;
+            snprintf(S.error, sizeof S.error, "%s", value[0] ? value : TR("update.install_failed", "The update could not be installed."));
+        }
+        plat_unlock(&g_lock);
+        online_core_log("update: the updater ended (code %s)%s%s", code, value[0] ? ": " : "", value);
+    }
+    if (!done) {
+        plat_lock(&g_lock);
+        S.state = UPDATE_AVAILABLE;
+        snprintf(S.error, sizeof S.error, "%s", TR("update.install_failed", "The update could not be installed."));
+        plat_unlock(&g_lock);
+        online_core_log("update: the updater gave no answer in ten minutes");
+    }
+    plat_store(&g_watching, 0);
+    changed();
+}
+
 int update_install(void) {
-    char exe[800], args[400], keep[8] = "", latest[48], tag[64];
+    char exe[800], args[400], keep[8] = "", latest[48], tag[64], result[800];
     plat_lock(&g_lock);
     int can = S.state == UPDATE_AVAILABLE && S.can_install && tag_ok(S.tag) && upd_semver_parse(S.latest, NULL);
     snprintf(latest, sizeof latest, "%s", S.latest);
@@ -381,8 +422,19 @@ int update_install(void) {
     if (!can || snprintf(exe, sizeof exe, "%s" SEP UPDATER_FILE, g_mod_dir) >= (int)sizeof exe) return 0;
     // a runtime the player put there themselves (a development build) is not replaced when they say so
     online_core_setting_get("update_keep_runtime", keep, sizeof keep);
-    snprintf(args, sizeof args, "--version %s --tag %s --wait-pid %lu --restart%s", latest, tag, plat_process_id(),
-             !strcmp(keep, "1") ? " --keep-runtime" : "");
+    // the start screen cannot quit (no host quit): on Windows the updater installs at once and the next Play loads it
+#ifdef _WIN32
+    const int live = !g_quit;
+#else
+    const int live = 0;   // mkwmp-updater.sh waits for the process (the start screen execs into the game: one pid)
+#endif
+    if (live && plat_cas(&g_watching, 1, 0) != 0) return 0;   // one at a time
+    if (live && result_path(result, sizeof result)) plat_remove(result);   // the last one's outcome is not this one's
+    if (live)
+        snprintf(args, sizeof args, "--version %s --tag %s --live --quiet%s", latest, tag, !strcmp(keep, "1") ? " --keep-runtime" : "");
+    else
+        snprintf(args, sizeof args, "--version %s --tag %s --wait-pid %lu --restart%s", latest, tag, plat_process_id(),
+                 !strcmp(keep, "1") ? " --keep-runtime" : "");
     int started;
     if (g_spawn) started = g_spawn(exe, args);
     else {
@@ -394,10 +446,14 @@ int update_install(void) {
     }
     online_core_log("update: %s %s: %s", UPDATER_FILE, args, started ? "started" : "did not start");
     plat_lock(&g_lock);
-    if (started) S.state = UPDATE_STARTED, S.error[0] = 0;
+    if (started) S.state = UPDATE_STARTED, S.error[0] = 0, S.live = live;
     else snprintf(S.error, sizeof S.error, "%s", TR("update.updater_failed", "The updater could not be started. Install MKWMP again to repair it."));
     plat_unlock(&g_lock);
     changed();
+    if (live && (!started || !plat_thread_start(watch_live, NULL))) {
+        plat_store(&g_watching, 0);
+        if (started) online_core_log("update: the updater's end cannot be watched: the next start shows the version");
+    }
     void (*quit)(void) = g_quit;
     if (started && quit) quit();
     return started;

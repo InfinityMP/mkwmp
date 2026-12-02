@@ -112,6 +112,66 @@ static void ov_show_keyboard(Cpu *c) {
     c->x[0] = r ? 0 : SWKBD_CANCELED;
 }
 
+int swkbd_clean_code(char *text, int min) {
+    size_t k = 0;
+    for (size_t i = 0; text[i]; i++) {
+        char ch = text[i];
+        if (ch >= 'a' && ch <= 'z') ch = (char)(ch - 'a' + 'A');
+        if ((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9')) text[k++] = ch;
+    }
+    text[k] = 0;
+    return (int)k >= min;
+}
+
+// The game's String {pointer, byte size} as UTF-8 (ASCII is all a code keeps): UTF-16 narrowed, other units dropped.
+static void read_answer(const uint64_t *str, int utf8, char *out, size_t cap) {
+    uint64_t buf = str[0], size = str[1];
+    out[0] = 0;
+    if (!buf || !size || !cap) return;
+    size_t o = 0;
+    if (utf8) {
+        const char *s = (const char *)(uintptr_t)buf;
+        for (size_t i = 0; i < size && s[i] && o + 1 < cap; i++) out[o++] = s[i];
+    } else {
+        const uint16_t *u = (const uint16_t *)(uintptr_t)buf;
+        for (size_t i = 0; i < size / 2 && u[i] && o + 1 < cap; i++)
+            if (u[i] < 0x80) out[o++] = (char)u[i];
+    }
+    out[o] = 0;
+}
+
+// Native mode ("ui" extension): mkw-recomp's native overlay draws the game's entry with its UI kit (our on-screen
+// keyboard, kit_layers.cpp), but opens it as the number pad for every code of at most 12 characters (swkbd_sdl.c
+// wants_keypad: the download-code bit). For a code on Nextendo, whose Room IDs have letters, the bit is cleared for
+// this one call so the kit opens its keyboard with letters; the answer is then made a code (A-Z 0-9, upper case).
+static void ov_relay_keyboard(Cpu *c) {
+    uint64_t *str = (uint64_t *)(uintptr_t)c->x[0];
+    uint8_t *arg = (uint8_t *)(uintptr_t)c->x[1];
+    SwkbdCode req;
+    if (!str || !arg || !swkbd_read_request(arg, &req) || swkbd_digits_only(&req, mkwmp_config_nextendo(), g_force)) {
+        g_stock(c);
+        return;
+    }
+    uint32_t disabled;
+    memcpy(&disabled, arg + SWKBD_DISABLED, 4);
+    const uint32_t letters = disabled & ~(uint32_t)SWKBD_DOWNLOAD_CODE;
+    memcpy(arg + SWKBD_DISABLED, &letters, 4);   // the game's own argument, put back right after
+    g_stock(c);
+    memcpy(arg + SWKBD_DISABLED, &disabled, 4);
+    if (c->x[0] != 0) {
+        mkwmp_log("keyboard: the game's \"%s\" on mkw-recomp's keyboard with letters: cancelled", req.prompt);
+        return;
+    }
+    char text[80];
+    read_answer(str, req.utf8, text, sizeof text);
+    const int ok = swkbd_clean_code(text, req.min);
+    if ((int)strlen(text) > req.max) text[req.max] = 0;
+    swkbd_write_answer(str, req.utf8, ok ? text : "");
+    if (!ok) c->x[0] = SWKBD_CANCELED;
+    mkwmp_log("keyboard: the game's \"%s\" (%d-%d) on mkw-recomp's keyboard with letters: %s%s%s", req.prompt, req.min,
+              req.max, ok ? "\"" : "too short, cancelled", ok ? text : "", ok ? "\"" : "");
+}
+
 int swkbd_install(void) {
     char v[16] = "";
     if (plat_getenv("MKWMP_CODE_KEYS", v, sizeof v)) {
@@ -121,10 +181,6 @@ int swkbd_install(void) {
         }
         g_force = !strcmp(v, "digits") ? 1 : !strcmp(v, "letters") ? 2 : 0;
     }
-    if (ingame_tier() != INGAME_EXACT) {
-        mkwmp_log("keyboard: this runtime has no in-game page: the game's codes go to mkw-recomp's number pad");
-        return 0;
-    }
     if (!g_rt.override || !g_rt.stock || !g_rt.guest_modules || g_rt.guest_modules() != 0) {
         mkwmp_log("keyboard: the game's code entry cannot be taken over here (no stock handler, or too late)");
         return 0;
@@ -133,6 +189,17 @@ int swkbd_install(void) {
     if (!g_stock) {
         mkwmp_log("keyboard: the runtime has no ShowKeyboard of its own to fall back on: left to it");
         return 0;
+    }
+    if (ingame_tier() != INGAME_EXACT) {
+        if (g_force == 1) {
+            mkwmp_log("keyboard: the game's codes go to mkw-recomp's number pad (MKWMP_CODE_KEYS=digits)");
+            return 0;
+        }
+        g_rt.override(kShowKeyboard, ov_relay_keyboard);
+        mkwmp_log("keyboard: the game's codes (Room ID) on mkw-recomp's own entry: the number pad%s",
+                  g_force == 2 ? ", the keyboard with letters for a code (MKWMP_CODE_KEYS=letters)"
+                  : " on MKWMP servers, the keyboard with letters on Nextendo");
+        return 1;
     }
     g_rt.override(kShowKeyboard, ov_show_keyboard);
     mkwmp_log("keyboard: the game's codes (Room ID) are typed on the overlay: the number pad%s",

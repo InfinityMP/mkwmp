@@ -150,6 +150,27 @@ int plat_clipboard_set(const char *text) {
     return ok;
 }
 
+int plat_clipboard_get(char *out, size_t cap) {
+    if (!out || !cap) return 0;
+    out[0] = 0;
+    if (!IsClipboardFormatAvailable(CF_UNICODETEXT) || !OpenClipboard(NULL)) return 0;
+    int ok = 0;
+    HANDLE mem = GetClipboardData(CF_UNICODETEXT);
+    const wchar_t *w = mem ? GlobalLock(mem) : NULL;
+    if (w) {
+        // the first line only, at most what fits (whole characters): a field takes one line
+        int n = 0;
+        while (w[n] && w[n] != L'\r' && w[n] != L'\n' && n < 4096) n++;
+        int len = n ? WideCharToMultiByte(CP_UTF8, 0, w, n, out, (int)cap - 1, NULL, NULL) : 0;
+        while (len <= 0 && n > 1) len = WideCharToMultiByte(CP_UTF8, 0, w, --n, out, (int)cap - 1, NULL, NULL);
+        out[len > 0 ? len : 0] = 0;
+        ok = len > 0;
+        GlobalUnlock(mem);
+    }
+    CloseClipboard();
+    return ok;
+}
+
 int plat_user_data_dir(char *out, size_t cap, const char *app) {
     wchar_t w[PATH_CAP];
     DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", w, PATH_CAP);

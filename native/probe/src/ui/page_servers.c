@@ -165,7 +165,8 @@ static void servers_content(const MkwUiBuilder *b, int fresh) {
     if (b->row_toggle(b, "srv.closest", kServers.closest, kServers.closest_desc, &closest)) servers_set_closest(closest);
 
     // an address of a server that is not listed
-    if (b->row_text(b, "srv.address", kServers.address, kServers.address_hint, P.typed, (int)sizeof P.typed, 0)) {
+    if (b->row_text(b, "srv.address", kServers.address, kServers.address_hint, P.typed, (int)sizeof P.typed, 0) |
+        ui_paste(b, "srv.address.paste", P.typed, (int)sizeof P.typed)) {
         servers_check(P.typed);
         servers_view(&V, P.limit);
     }

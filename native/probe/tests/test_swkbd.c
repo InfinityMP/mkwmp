@@ -77,6 +77,12 @@ int main(void) {
     uint64_t none[2] = {0, 0};
     swkbd_write_answer(none, 0, "x");   // no buffer: nothing written, no crash
 
+    // a code typed on the keyboard with letters (native mode): upper case, A-Z 0-9 only, at least the minimum
+    char code[16] = " y5h0-q1 ";
+    CHECK(swkbd_clean_code(code, 6) == 1 && !strcmp(code, "Y5H0Q1"));
+    char short_code[16] = "ab c";
+    CHECK(swkbd_clean_code(short_code, 6) == 0 && !strcmp(short_code, "ABC"));
+
     printf(failures ? "FAILED: %d\n" : "ok\n", failures);
     return failures != 0;
 }

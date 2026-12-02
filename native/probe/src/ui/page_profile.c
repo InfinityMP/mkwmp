@@ -373,8 +373,16 @@ void page_profile_build(const MkwUiBuilder *b, void *user) {
     if (pin_entry) {
         char digits[SEATAPI_PIN_LEN + 1];
         snprintf(digits, sizeof digits, "%s", F.pin);
-        if (b->row_text(b, "profile.pin_entry", T(S_PIN), T(S_PIN_HINT), digits, (int)sizeof digits,
-                        MKW_INPUT_PASSWORD | MKW_INPUT_DIGITS)) {
+        int typed_pin = b->row_text(b, "profile.pin_entry", T(S_PIN), T(S_PIN_HINT), digits, (int)sizeof digits,
+                                    MKW_INPUT_PASSWORD | MKW_INPUT_DIGITS);
+        char pasted[64] = "";
+        if (ui_paste(b, "profile.pin_paste", pasted, (int)sizeof pasted)) {   // the digits of what was copied
+            size_t k = 0;
+            for (size_t i = 0; pasted[i] && k < SEATAPI_PIN_LEN; i++)
+                if (pasted[i] >= '0' && pasted[i] <= '9') digits[k++] = pasted[i];
+            digits[k] = 0;
+        }
+        if (typed_pin || pasted[0]) {
             size_t k = 0;
             for (size_t i = 0; digits[i] && k < SEATAPI_PIN_LEN; i++)
                 if (digits[i] >= '0' && digits[i] <= '9') F.pin[k++] = digits[i];
@@ -382,6 +390,7 @@ void page_profile_build(const MkwUiBuilder *b, void *user) {
             if (F.local == S_E_PIN_RULE) F.local = 0;
         }
         memset(digits, 0, sizeof digits);
+        memset(pasted, 0, sizeof pasted);
         if (b->button(b, "profile.use", T(S_USE), MKW_UI_BUTTON_PRIMARY)) {
             if (!seatapi_name_ok(F.name)) F.local = S_E_NAME_RULE;
             else if (!seatapi_pin_ok(F.pin)) F.local = S_E_PIN_RULE;

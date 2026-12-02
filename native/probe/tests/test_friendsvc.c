@@ -280,7 +280,7 @@ static void test_service(void) {
     build(0);
     // the drawer: no title and no count in the content (its header has both), then the old launcher's panel
     assert(!strncmp(g_text, "row_text fr.add ", 16));
-    EXPECT_HAS("row_text fr.add \"Add a friend\" \"\" cap=17 flags=0 hint=\"Add a friend by gamertag\"\n"
+    EXPECT_HAS("row_text fr.add \"Add a friend\" \"\" cap=17 flags=0 hint=\"Add a friend by gamertag\"\n" FAKE_PASTE("fr.add.paste")
                "button fr.add.go \"Add\" primary\n"
                "text dim \"Friends are kept on the server, and are your friends in the game.\"\n"
                "section \"REQUESTS" DOT "1\"\nlist_begin fr.in\n"
@@ -534,7 +534,7 @@ static void test_nextendo_variant(void) {
     g_nx_view.on = 1, g_nx_view.rev = 1;
     nx_build(1);
     EXPECT_HAS("row_action fr.nx.code \"Your friend code\" \"SW-1111-2222-3333\"\n"
-               "row_text fr.add \"Add a friend\" \"\" cap=40 flags=0 hint=\"Add a friend by friend code\"\n"
+               "row_text fr.add \"Add a friend\" \"\" cap=40 flags=0 hint=\"Add a friend by friend code\"\n" FAKE_PASTE("fr.add.paste")
                "button fr.add.go \"Add\" primary\nbusy \"Loading your friends...\"\n");
     EXPECT_NOT("list_begin");
     // the lists

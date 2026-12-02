@@ -487,7 +487,7 @@ static void test_page(void) {
         assert(result == refusals[i].result);
         EXPECT_HAS(refusals[i].line);
         // a name that is someone's: its PIN is asked for, with Use in the place of Register
-        assert(!!strstr(g_text, "row_text profile.pin_entry \"PIN\" \"\" cap=7 flags=3 hint=\"PIN (6 digits)\"\n") == refusals[i].asks_pin);
+        assert(!!strstr(g_text, "row_text profile.pin_entry \"PIN\" \"\" cap=7 flags=3 hint=\"PIN (6 digits)\"\n" FAKE_PASTE("profile.pin_paste")) == refusals[i].asks_pin);
         assert(!!strstr(g_text, "button profile.use \"Use\" primary\n") == refusals[i].asks_pin);
         assert(!!strstr(g_text, "text dim \"Not yours? Type another name above.\"\n") == refusals[i].asks_pin);
         assert((strstr(g_text, "profile.register") == NULL) == refusals[i].asks_pin);
@@ -508,7 +508,7 @@ static void test_page(void) {
              "text dim \"It will be registered on %s.\"\n"
              "disabled off\n"
              "row_text profile.name \"Gamertag\" \"rafa\" cap=17 flags=0 hint=\"your gamertag\"\n"
-             "row_text profile.pin_entry \"PIN\" \"\" cap=7 flags=3 hint=\"PIN (6 digits)\"\n"
+             "row_text profile.pin_entry \"PIN\" \"\" cap=7 flags=3 hint=\"PIN (6 digits)\"\n" FAKE_PASTE("profile.pin_paste")
              "button profile.use \"Use\" primary\n"
              "row_action profile.have_pin \"I have no PIN yet\"\n"
              "text dim \"Nothing changes until you press Register or Use.\"\n"

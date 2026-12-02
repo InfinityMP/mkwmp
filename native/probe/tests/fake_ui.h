@@ -35,6 +35,13 @@
 
 #include "../src/mkw_ui.h"
 
+// The "Paste" button under a text row (ui/ui.h ui_paste) as a build writes it: only where the mod reaches the clipboard.
+#ifdef _WIN32
+#define FAKE_PASTE(id) "button " id " \"Paste\" normal\n"
+#else
+#define FAKE_PASTE(id) ""
+#endif
+
 // Forgets everything (registrations, settings, events, counters, callbacks) and makes the table one of host
 // (MKW_UI_HOST_*) with mod_dir (may be NULL: "").
 void fake_ui_reset(uint32_t host, const char *mod_dir);
