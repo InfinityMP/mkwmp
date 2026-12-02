@@ -49,15 +49,16 @@ foreach ($line in Get-Content -LiteralPath "$repo/tools/release/notes.md" -Encod
 }
 if (-not ($top -join "`n").Contains("mkwmp $version")) { throw "tools/release/notes.md: the top section is not mkwmp $version" }
 [IO.File]::WriteAllText($notes, ($top -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
-$rel = gh api "repos/{owner}/{repo}/releases" --jq ".[] | select(.tag_name == `"$tag`") | .id" | Select-Object -First 1
-if (-not $rel) {
+# The release is found by its tag (gh release view): the API's release list did not return the 1.7.1 draft, and the
+# asset check then asked for the assets of an empty id (v1.7.0 and v1.7.1 were published by hand after it).
+$draft = gh release view $tag --json isDraft --jq .isDraft 2>$null
+if (-not $draft) {
     if ($DryRun) { Write-Host "dry run: no draft $tag yet (a real run creates it)" }
     else {
         $flags = @(if ($alpha) { '--prerelease', '--latest=false' } else { '--latest' })   # @(): one flag stays an array (a string would splat as characters)
         Invoke-Native 'gh release create' { gh release create $tag --draft @flags --target (git rev-parse HEAD) --title "mkwmp $version" --notes-file $notes }
-        $rel = gh api "repos/{owner}/{repo}/releases" --jq ".[] | select(.tag_name == `"$tag`") | .id" | Select-Object -First 1
     }
-} elseif ((gh api "repos/{owner}/{repo}/releases/$rel" --jq .draft) -ne 'true') {
+} elseif ($draft -ne 'true') {
     throw "$tag is already published: a version is never released twice"
 }
 
@@ -89,7 +90,7 @@ if ($DryRun) {
 
 # 6. upload, then exactly the four assets
 Invoke-Native 'gh release upload' { gh release upload $tag --clobber @files }
-$have = @(gh api "repos/{owner}/{repo}/releases/$rel/assets" --jq '.[].name' | Sort-Object)
+$have = @(gh release view $tag --json assets --jq '.assets[].name' | Sort-Object)
 if (($have -join "`n") -ne ($want -join "`n")) {
     throw "the draft $tag holds:`n$($have -join "`n")`nnot the four assets:`n$($want -join "`n")`ndelete the others, then run this again"
 }
