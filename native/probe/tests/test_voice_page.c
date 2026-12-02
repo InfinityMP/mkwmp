@@ -504,6 +504,7 @@ int main(int argc, char **argv) {
     assert(build("online/voice", 1) >= 2);
     for (uint64_t until = plat_ms() + 20000; plat_ms() < until && !has("list_item vp."); plat_sleep_ms(2)) build("online/voice", 0);
     wait_for("online/voice", "list_item mute.4242 \"Caio\"");   // the muted players are read on the worker too
+    wait_for("online/voice", "list_item vp.4242 \"Caio\"");     // and the room's names follow them on a later pass
     char luz_line[160], bia_line[160];
     snprintf(luz_line, sizeof luz_line, "list_item vp.%llu \"Luz (you)\" \"\" icon=avatar\n", (unsigned long long)luz);
     snprintf(bia_line, sizeof bia_line, "list_item vp.%llu \"Player\" \"Talking\" icon=avatar [Mute]\n", (unsigned long long)bia);

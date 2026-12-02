@@ -1345,6 +1345,24 @@ static int pia_log_packet(int send, unsigned bytes, uint32_t ip, uint16_t port) 
     }
     return fresh;
 }
+// The matchmaking server's own Pia port (34343 on Nextendo: a fresh socket sends it one packet as the game joins the
+// next match; the 2318-12xx errors that send players back to the menu came right after it) and every socket error
+// but "nothing to read": the first 60 of a run, with the socket's local port and the error number.
+static void pia_trace(int send, PlatSock s, unsigned bytes, const struct sockaddr_in *sa, int result, int err) {
+    if (result >= 0 && (!sa || ntohs(sa->sin_port) != 34343)) return;
+    static volatile int32_t said;
+    if (plat_inc(&said) > 60) return;
+    struct sockaddr_in local;
+    plat_socklen_t ll = sizeof local;
+    unsigned lport = getsockname(s, (struct sockaddr *)&local, &ll) ? 0 : ntohs(local.sin_port);
+    if (result < 0)
+        mlog("Pia UDP %s on port %u failed: error %d%s%s:%u", send ? "send" : "recv", lport, err, sa ? " -> " : "",
+             sa ? inet_ntoa(sa->sin_addr) : "", sa ? ntohs(sa->sin_port) : 0);
+    else
+        mlog("Pia UDP %s %u %s %s:%u (%u bytes)", send ? "send" : "recv", lport, send ? "->" : "<-", inet_ntoa(sa->sin_addr),
+             ntohs(sa->sin_port), bytes);
+}
+
 static void ov_pia_sendto(Cpu *c) {
     PlatSock s = fd_get((int)arg_x(c, 0));
     const char *buf = arg_p(c, 1);
@@ -1417,7 +1435,9 @@ static void ov_pia_sendto(Cpu *c) {
     }
     if (g_trace_edges) rhex(">>> Pia UDP", buf, (size_t)len);
     int sent =sendto(s, buf, (int)len, 0, (struct sockaddr *)&sa, sizeof sa);
-    if (sent < 0) g_errno = plat_net_error() == PLAT_NET_WOULDBLOCK ? G_EAGAIN : G_EINVAL;
+    int err = sent < 0 ? plat_net_error() : 0;
+    if (sent < 0) g_errno = err == PLAT_NET_WOULDBLOCK ? G_EAGAIN : G_EINVAL;
+    pia_trace(1, s, (unsigned)len, &sa, sent, err);
     ret_x(c, (uint64_t)(int64_t)sent);
 }
 
@@ -1436,7 +1456,9 @@ static void ov_pia_recvfrom(Cpu *c) {
     if (got < 0) {
         int err = plat_net_error();
         g_errno = err == PLAT_NET_WOULDBLOCK || err == PLAT_NET_CONNRESET ? G_EAGAIN : G_EINVAL;
+        if (err != PLAT_NET_WOULDBLOCK) pia_trace(0, s, 0, NULL, got, err);
     } else if (out) {
+        pia_trace(0, s, (unsigned)got, &sa, got, 0);
         if (got != 16 && pia_log_packet(0, (unsigned)got, sa.sin_addr.s_addr, sa.sin_port)) {
             struct sockaddr_in local; plat_socklen_t ll = sizeof local;
             unsigned lport = getsockname(s, (struct sockaddr *)&local, &ll) ? 0 : ntohs(local.sin_port);
