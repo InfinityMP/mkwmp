@@ -1,3 +1,9 @@
+**mkwmp 1.7.2**: no freeze the first time a new area loads, and What's New in the mod's options.
+
+- **No more freeze the first time a new area loads** (Windows). With the mod on, even offline, the game could freeze for a moment once per boot when a new area loaded, typically at the first item boxes of a race with many karts around. The mod's crash reporter slowed down the way mkw-recomp loads the game's memory. It no longer does; real crashes are still recorded.
+- **What's New**: Mods › MKWMP › Options › What's New shows what changed in each version, a card per release, newest first. Press a card for its full notes.
+
+---
 **mkwmp 1.7.1**: smoother online play. No more freezes when players join or a race starts, and fewer connection errors.
 
 - **No more freezes online.** The game could freeze for up to a second or two when a player joined, a match was being set up or a race started, and sometimes other players then dropped you. The mod was writing its log on the game's own threads, and a slow drive (or an antivirus scan, a synced folder, an SD card) held the game while it wrote. The log is now written in the background.

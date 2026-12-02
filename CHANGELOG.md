@@ -2,6 +2,11 @@
 
 What changed in each MKWMP release, newest first.
 
+## 1.7.2 — 2026-12-02
+
+- **No more freeze the first time a new area loads (Windows).** The mod's crash reporter looked at every memory fault of the game before mkw-recomp did, and mkw-recomp uses such faults to load the game's memory as it is first touched. For each one the reporter asked Windows about the memory, and those questions waited on the same lock mkw-recomp holds while it loads. A new area loading is thousands of faults at once: offline too, a freeze of up to a third of a second once per boot, at the first item boxes of a race among 20 karts. The reporter now answers these by itself; real crashes are still recorded.
+- **What's New in the mod's options.** Mods › MKWMP › Options › What's New shows this changelog: a card per release, newest first, with its highlights and the version you run marked. Press a card for its full notes.
+
 ## 1.7.1 — 2026-12-02
 
 - **No more freezes online.** The mod wrote `mkwmp.log`, and copied each line into mkw-recomp's log, on the thread that logged, and online many lines are logged on the game's own threads (a socket call, a new player's first packet). A write that waited on the drive held the game for 0.3 to 1.8 s: freezes when players joined, when a match was set up and at the start line, and sometimes a disconnect after them. Both are now written by a thread of the log's own; a game thread only copies its line.
