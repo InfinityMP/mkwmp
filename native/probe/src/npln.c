@@ -1020,6 +1020,18 @@ static void ov_sock_poll(Cpu *c) {
     ret_x(c, (uint64_t)ready);
 }
 
+// The bytes of a socket call go through memory of the mod's own, never straight between the kernel and the game's
+// buffer. On the built-in target the runtime backs the game's memory on demand and takes back pages left unused: the
+// game's own code brings such a page back when it touches it, but the kernel's copy into or out of it fails with
+// EFAULT instead (2026-12-02: a burst of recvfrom EFAULTs mid-race, then a communication error). The copy here is
+// ordinary code touching the page, as the game's would be. One buffer per thread, made at its first socket call.
+enum { BOUNCE_CAP = 65536 };   // a whole UDP datagram (65507 at most)
+static uint8_t *bounce(void) {
+    static _Thread_local uint8_t *b;
+    if (!b) b = malloc(BOUNCE_CAP);
+    return b;
+}
+
 typedef struct { void *base; uint64_t size; } GIoVec;
 typedef struct {
     void *name; uint32_t namelen, pad;
@@ -1032,22 +1044,35 @@ static void socket_msg(Cpu *c, int reading) {
     if (sock == PLAT_NO_SOCK || !msg || !msg->iov || msg->iovlen > 1024) {
         g_errno = G_EINVAL; ret_x(c, (uint64_t)-1); return;
     }
-    PlatIov buffers[1024];
-    for (uint32_t i = 0; i < msg->iovlen; i++) {
+    for (uint32_t i = 0; i < msg->iovlen; i++)
         if (msg->iov[i].size > INT_MAX) { g_errno = G_EINVAL; ret_x(c, (uint64_t)-1); return; }
-        buffers[i].base = msg->iov[i].base;
-        buffers[i].len = (size_t)msg->iov[i].size;
+    // Through the thread's buffer (bounce): up to BOUNCE_CAP bytes a call, which a stream socket allows (gRPC takes a
+    // short read or write and comes back for the rest).
+    uint8_t *b = bounce();
+    if (!b) { g_errno = G_EAGAIN; ret_x(c, (uint64_t)-1); return; }
+    size_t want = 0;
+    for (uint32_t i = 0; i < msg->iovlen && want < BOUNCE_CAP; i++) {
+        size_t n = (size_t)msg->iov[i].size < BOUNCE_CAP - want ? (size_t)msg->iov[i].size : BOUNCE_CAP - want;
+        if (!reading && n) memcpy(b + want, msg->iov[i].base, n);
+        want += n;
     }
-    long result = reading ? plat_sock_recvv(sock, buffers, (int)msg->iovlen)
-                          : plat_sock_sendv(sock, buffers, (int)msg->iovlen);
+    PlatIov one = {b, want};
+    long result = reading ? plat_sock_recvv(sock, &one, 1) : plat_sock_sendv(sock, &one, 1);
     if (result < 0) {
         g_errno = plat_net_error() == PLAT_NET_WOULDBLOCK ? G_EAGAIN : G_EINVAL;
         ret_x(c, (uint64_t)-1); return;
     }
     size_t transferred = (size_t)result;
-    if (reading) msg->flags = 0;
-    if (transferred && msg->iovlen) rhex(reading ? "<<< RecvMsg" : ">>> SendMsg", buffers[0].base,
-        transferred < buffers[0].len ? transferred : buffers[0].len);
+    if (reading) {
+        size_t at = 0;
+        for (uint32_t i = 0; i < msg->iovlen && at < transferred; i++) {
+            size_t n = (size_t)msg->iov[i].size < transferred - at ? (size_t)msg->iov[i].size : transferred - at;
+            if (n) memcpy(msg->iov[i].base, b + at, n);
+            at += n;
+        }
+        msg->flags = 0;
+    }
+    if (transferred) rhex(reading ? "<<< RecvMsg" : ">>> SendMsg", b, transferred);
     ret_x(c, transferred);
 }
 static void ov_sock_sendmsg(Cpu *c) { socket_msg(c, 0); }
@@ -1448,7 +1473,10 @@ static void ov_pia_sendto(Cpu *c) {
              has_guest ? (unsigned)((guest[2] << 8) | guest[3]) : 0);
     }
     if (g_trace_edges) rhex(">>> Pia UDP", buf, (size_t)len);
-    int sent =sendto(s, buf, (int)len, 0, (struct sockaddr *)&sa, sizeof sa);
+    uint8_t *b = bounce();   // the datagram from the mod's own memory (bounce: the game's page may be taken back)
+    if (!b) { g_errno = G_EAGAIN; ret_x(c, UINT64_MAX); return; }
+    memcpy(b, buf, (size_t)len);
+    int sent = sendto(s, (const char *)b, (int)len, 0, (struct sockaddr *)&sa, sizeof sa);
     int raw = sent < 0 ? plat_net_errno() : 0;
     if (sent < 0) g_errno = pia_errno(plat_net_error());
     pia_trace(1, s, (unsigned)len, &sa, sent, raw);
@@ -1466,7 +1494,10 @@ static void ov_pia_recvfrom(Cpu *c) {
     }
     struct sockaddr_in sa;
     plat_socklen_t addrlen = sizeof sa;
-    int got = recvfrom(s, buf, (int)cap, 0, (struct sockaddr *)&sa, &addrlen);
+    uint8_t *b = bounce();   // into the mod's own memory, then the game's (bounce: its page may be taken back)
+    if (!b) { g_errno = G_EAGAIN; ret_x(c, UINT64_MAX); return; }
+    int got = recvfrom(s, (char *)b, (int)(cap < BOUNCE_CAP ? cap : BOUNCE_CAP), 0, (struct sockaddr *)&sa, &addrlen);
+    if (got > 0) memcpy(buf, b, (size_t)got);
     if (got < 0) {
         int raw = plat_net_errno(), err = plat_net_error();
         g_errno = pia_errno(err);
