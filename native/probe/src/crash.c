@@ -130,8 +130,9 @@ enum { PENDING = 8, MODS = 256, FRAMES = 64, EVENTS = 50 };
 static volatile int32_t g_installed, g_ready, g_before_runtime;
 static wchar_t g_dir[MAX_PATH];          // with a trailing separator
 static uint64_t g_start_ms;
-static uintptr_t g_exe, g_self;
+static uintptr_t g_exe, g_self, g_exe_size, g_self_size;
 static volatile uintptr_t g_game;        // mkwgame.dll, once seen
+static volatile uintptr_t g_game_size;   // its image's size, set before g_game
 static void *(*volatile g_cpu_current)(void);
 
 static HANDLE g_writer, g_job_ev, g_done_ev;
@@ -640,7 +641,16 @@ static void record(const char *stage, EXCEPTION_POINTERS *ep, const char *reason
 }
 
 // ---- 1. first chance: never takes the exception
+// The runtime commits its memory on first touch: an access violation its own handler repairs, and a zone that loads
+// (the first item boxes of a race among 20 karts) is a burst of thousands of them. This handler sees each one first,
+// so it asks the system nothing for them: VirtualQuery waits for the address space's lock, which the runtime's commits
+// take, and a query or two per fault held game threads for hundreds of milliseconds (a 291 ms frame on a PC that ran
+// smoothly without the mod). The modules' ranges are known, and so are the reservations a fault was seen in.
+static int in_span(uintptr_t p, uintptr_t base, uintptr_t size) { return base && size && p - base < size; }
+
 static int runtime_code(uintptr_t pc) {
+    if (in_span(pc, g_exe, g_exe_size) || in_span(pc, plat_load(&g_game), plat_load(&g_game_size))) return 1;
+    if (in_span(pc, g_self, g_self_size)) return 0;
     MEMORY_BASIC_INFORMATION mi;
     if (!query(pc, &mi) || mi.State != MEM_COMMIT || mi.Type != MEM_IMAGE) return 1;   // no module: a wild jump
     uintptr_t base = (uintptr_t)mi.AllocationBase;
@@ -663,6 +673,9 @@ static int runtime_code(uintptr_t pc) {
         for (size_t i = 0; i < want; i++)
             if ((full[len - want + i] | 0x20) != kGame[i]) return 0;
         if (len > want && full[len - want - 1] != L'\\' && full[len - want - 1] != L'/') return 0;
+        uintptr_t size;
+        uint32_t stamp;
+        if (pe_facts(base, &size, &stamp)) plat_store(&g_game_size, size);
         plat_store(&g_game, base);
         return 1;
     }
@@ -671,10 +684,34 @@ static int runtime_code(uintptr_t pc) {
 
 // An access violation the runtime's fault handler may still repair: reserved memory it commits on first touch, or a
 // committed page (a frozen region's write, a watch). Free memory and kernel addresses nobody can make good.
+// The reservations seen: from an allocation's base to the end of the furthest region of it a fault was in. A
+// reservation is not given back while the game runs; if one were, a fault there would only be remembered (3. below)
+// rather than recorded at once.
+enum { SPANS = 16 };
+static struct { volatile uintptr_t lo, hi; } g_spans[SPANS];
+static volatile int32_t g_spans_lock;
+
 static int repairable(const EXCEPTION_RECORD *er) {
-    MEMORY_BASIC_INFORMATION mi;
     if (er->NumberParameters < 2 || er->ExceptionInformation[0] > 1) return 0;
-    return query((uintptr_t)er->ExceptionInformation[1], &mi) && mi.State != MEM_FREE;
+    uintptr_t a = (uintptr_t)er->ExceptionInformation[1];
+    for (int i = 0; i < SPANS; i++) {
+        uintptr_t lo = plat_load(&g_spans[i].lo);
+        if (!lo) break;
+        if (a >= lo && a < plat_load(&g_spans[i].hi)) return 1;
+    }
+    MEMORY_BASIC_INFORMATION mi;
+    if (!query(a, &mi) || mi.State == MEM_FREE) return 0;
+    uintptr_t lo = (uintptr_t)mi.AllocationBase, hi = (uintptr_t)mi.BaseAddress + mi.RegionSize;
+    if (lo && !plat_xchg(&g_spans_lock, 1)) {   // busy: another fault is adding one; this one is not kept
+        int i = 0;
+        while (i < SPANS && plat_load(&g_spans[i].lo) && plat_load(&g_spans[i].lo) != lo) i++;
+        if (i < SPANS) {
+            if (plat_load(&g_spans[i].hi) < hi) plat_store(&g_spans[i].hi, hi);   // hi first: lo makes it visible
+            plat_store(&g_spans[i].lo, lo);
+        }
+        plat_store(&g_spans_lock, 0);
+    }
+    return 1;
 }
 
 static void remember(const EXCEPTION_POINTERS *ep) {
@@ -915,6 +952,9 @@ void crash_install(const char *dir, int before_runtime) {
     g_exe = (uintptr_t)GetModuleHandleW(NULL);
     MEMORY_BASIC_INFORMATION mi;
     if (query((uintptr_t)(void *)crash_install, &mi)) g_self = (uintptr_t)mi.AllocationBase;
+    uint32_t stamp;
+    if (!pe_facts(g_exe, &g_exe_size, &stamp)) g_exe_size = 0;
+    if (!g_self || !pe_facts(g_self, &g_self_size, &stamp)) g_self_size = 0;
 
     DWORD n = 0;
     if (dir && *dir) {
