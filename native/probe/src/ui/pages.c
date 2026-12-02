@@ -22,6 +22,7 @@
 #include "page_welcome.h"
 #include "page_whatsnew.h"
 #include "page_servers.h"
+#include "page_support.h"
 #include "page_voice.h"
 
 #include <stdio.h>
@@ -72,6 +73,7 @@ int mkwmp_ui_pages_register(void) {
     mkwmp_page_privacy_register(30);   // M3: adds the page "privacy" and the entry options/privacy while MKWMP is the provider
     mkwmp_page_anticheat_register(55); // options/anticheat: the real-time cheat checks' switch
     mkwmp_page_whatsnew_register(65);  // options/whatsnew: the changelog, a card per release, and "whatsnew-notes"
+    mkwmp_page_support_register(67);   // options/support: Found a Bug?, Debug Mode, Performance log
     mkwmp_page_about_register(70);     // M11: options/about (the mod, its update check and updater, license, links)
 
     // the in-game overlay's tab

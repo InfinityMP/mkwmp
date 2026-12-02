@@ -69,6 +69,7 @@ body:
         - Friend room
         - Voice chat
         - The mod's pages (before the game)
+        - Performance (FPS drops or stutters)
         - Other
     validations:
       required: true
@@ -83,7 +84,9 @@ body:
     attributes:
       label: Logs (required)
       description: |
-        Attach these from mkw-recomp's folder, soon after the problem (older runs are overwritten):
+        The easiest way: **Mods › MKWMP › Options › Support › Found a Bug?** saves everything as `mkwmp-bug-<time>.zip` on your Desktop (no PIN, ticket or token) and opens this form. Drag that zip here.
+        For FPS drops or stutters, turn on **Performance log** on the same page first, play until it happens, then press Found a Bug?.
+        Without the mod's page, attach these from mkw-recomp's folder, soon after the problem (older runs are overwritten):
         - `mods/mkwmp/mkwmp.log` (the mod's log)
         - `logs/mkw.log` (mkw-recomp's log)
       placeholder: Drag the files here.

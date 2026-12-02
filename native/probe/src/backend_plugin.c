@@ -66,6 +66,10 @@
 #include "ui/page_lobby.h"       // native mode: the lobby and the cheat flags kept by the mod (brings achook.h, rosterhook.h)
 #include "ui/page_anticheat.h"     // the switch of the real-time cheat checks (achook.h)
 #include "ui/page_online.h"
+#include "ui/page_support.h"     // Debug Mode's setting (Options > Support)
+#ifndef MKWMP_BUILTIN
+#include "online/bugreport.h"    // the performance log's state (mkw.ini)
+#endif
 #include "ui/ui.h"
 #include "voice.h"
 
@@ -483,6 +487,23 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
         ac_set_enabled(on);
         if (!on) mkwmp_log("anticheat: real-time checks off in the mod's settings (Options > Anti-cheat)");
     }
+
+    // Options > Support > Debug Mode: the mod's detailed trace for this run, as the launcher started the game with it
+    // (MKWMP_TRACE_EDGES=1; read by what probe_register installs, so set before it)
+    if (has_settings(api)) {
+        char dbg[8] = "";
+        if (api->setting_get(MKWMP_DEBUG_SETTING, dbg, sizeof dbg) && mkwmp_debug_setting_on(dbg)) {
+            plat_setenv("MKWMP_TRACE_EDGES", "1");
+            mkwmp_log("plugin: Debug Mode is on (Mods > MKWMP > Options > Support): the mod's detailed trace, slower, larger logs");
+        }
+    }
+#ifndef MKWMP_BUILTIN
+    // Options > Support > Performance log: this run's slow-frame dumps only (each run names them by frame)
+    if (perflog_state(NULL) == 1) {
+        perflog_fresh(NULL);
+        mkwmp_log("plugin: Performance log is on (mkw.ini): frame timings in logs/mkw.log, slow frames in logs/perf");
+    }
+#endif
 
     log_line("runtime resolved from the plugin API");
     int n = probe_register();

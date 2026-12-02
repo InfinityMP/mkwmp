@@ -116,6 +116,13 @@ NATIVE_UI = NATIVE_UI + ["online/update.c", "ui/page_about.c", "updater/upd_semv
 NATIVE_UI = NATIVE_UI + ["ui/page_anticheat.c"]
 # Options > What's New: CHANGELOG.md (put in the mod's folder by --package), a card per release (ui/page_whatsnew.c)
 NATIVE_UI = NATIVE_UI + ["ui/page_whatsnew.c"]
+# Options > Support: Found a Bug? (the logs as a zip: online/bugreport.c, zipw.c), Debug Mode, Performance log
+# (mkw.ini lines); plat_files_*.c: the Desktop, folders, a file shown in its folder
+NATIVE_UI = NATIVE_UI + ["ui/page_support.c", "online/bugreport.c", "zipw.c"]
+NATIVE_UI_NEEDS_WIN = NATIVE_UI_NEEDS_WIN + ["plat_files_win.c"]
+NATIVE_UI_NEEDS_POSIX = NATIVE_UI_NEEDS_POSIX + ["plat_files_posix.c"]
+WIN_PLAT = WIN_PLAT + ["plat_files_win.c"]
+POSIX_HTTP = POSIX_HTTP + ["plat_files_posix.c"]
 # M9, the texts in the menu language: ui/strings.c asks the runtime, which reads the mod's catalogs (i18n/<lang>.json,
 # written by tools/i18n/mod_catalog.py, copied into the mod's folder by --package). No translation is compiled in.
 STRINGS = ["ui/strings.c"]

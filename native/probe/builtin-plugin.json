@@ -77,6 +77,7 @@
     "src/updater/upd_semver.c",
     "src/ui/page_anticheat.c",
     "src/ui/page_whatsnew.c",
+    "src/ui/page_support.c",
     "src/ui/strings.c",
     "src/backend_plugin.c",
     "src/plat_net_posix.c",
