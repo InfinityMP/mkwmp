@@ -49,12 +49,12 @@ unsigned hacks_scan(const char *(*get)(const char *key)) {
     unsigned mask = 0;
     char buf[64];
     // Turbo: on unless empty or "off" (its values are speeds; "0", "false", "no" read as off too)
-    const char *t = trimmed(get("MKW_TURBO"), buf, sizeof buf);
+    const char *t = trimmed(get(MKWMP_CFG("TURBO")), buf, sizeof buf);
     if (*t && !same(t, "off") && !same(t, "0") && !same(t, "false") && !same(t, "no")) mask |= HACK_TURBO;
-    if (hacks_cfg_bool(get("MKW_FREEZE_KEYS"))) mask |= HACK_FREEZE;
-    if (set(get("MKW_SEED"))) mask |= HACK_SEED;
-    if (set(get("MKW_INPUT_SCRIPT"))) mask |= HACK_INPUT_SCRIPT;
-    const char *hz = trimmed(get("MKW_LOGIC_HZ"), buf, sizeof buf);
+    if (hacks_cfg_bool(get(MKWMP_CFG("FREEZE_KEYS")))) mask |= HACK_FREEZE;
+    if (set(get(MKWMP_CFG("SEED")))) mask |= HACK_SEED;
+    if (set(get(MKWMP_CFG("INPUT_SCRIPT")))) mask |= HACK_INPUT_SCRIPT;
+    const char *hz = trimmed(get(MKWMP_CFG("LOGIC_HZ")), buf, sizeof buf);
     if (*hz && strcmp(hz, "60") != 0) mask |= HACK_LOGIC_HZ;
     return mask;
 }
@@ -63,11 +63,11 @@ static const struct {
     unsigned bit;
     const char *key, *words;
 } kHacks[] = {
-    {HACK_TURBO, "MKW_TURBO", "Turbo"},
-    {HACK_FREEZE, "MKW_FREEZE_KEYS", "Freeze keys"},
-    {HACK_SEED, "MKW_SEED", "Same randomness every time"},
-    {HACK_INPUT_SCRIPT, "MKW_INPUT_SCRIPT", "An input script"},
-    {HACK_LOGIC_HZ, "MKW_LOGIC_HZ", "A logic rate other than 60"},
+    {HACK_TURBO, MKWMP_CFG("TURBO"), "Turbo"},
+    {HACK_FREEZE, MKWMP_CFG("FREEZE_KEYS"), "Freeze keys"},
+    {HACK_SEED, MKWMP_CFG("SEED"), "Same randomness every time"},
+    {HACK_INPUT_SCRIPT, MKWMP_CFG("INPUT_SCRIPT"), "An input script"},
+    {HACK_LOGIC_HZ, MKWMP_CFG("LOGIC_HZ"), "A logic rate other than 60"},
 };
 
 size_t hacks_describe(unsigned mask, int keys, char *out, size_t cap) {
@@ -119,10 +119,10 @@ size_t hacks_refusal_text(unsigned mask, int native, char *out, size_t cap) {
     const int many = strchr(words, ',') != NULL;
     int w;
     if (!native)   // the runtime's menu is closed to players (menu_redirect): the launcher takes them out at its next online start
-        w = snprintf(out, cap, "%s %s on: online play is off while mkw-recomp's hacks are on. Close the game and press PLAY in MKWMP: it turns %s off.",
+        w = snprintf(out, cap, "%s %s on: online play is off while " MKWMP_RUNTIME_NAME "'s hacks are on. Close the game and press PLAY in MKWMP: it turns %s off.",
                      words, many ? "are" : "is", many ? "them" : "it");
     else   // what only applies when the game starts needs the game started again
-        w = snprintf(out, cap, "%s %s on: online play is off while mkw-recomp's hacks are on. Turn %s off in Settings > Hacks%s.", words,
+        w = snprintf(out, cap, "%s %s on: online play is off while " MKWMP_RUNTIME_NAME "'s hacks are on. Turn %s off in Settings > Hacks%s.", words,
                      many ? "are" : "is", many ? "them" : "it",
                      mask & (HACK_SEED | HACK_LOGIC_HZ) ? ", then start the game again" : ", then choose Online Play again");
     return w < 0 ? 0 : (size_t)w < cap ? (size_t)w : cap - 1;

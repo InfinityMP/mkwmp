@@ -257,7 +257,7 @@ void page_profile_build(const MkwUiBuilder *b, void *user) {
     online_core_snapshot(&s);
     const OnlineAccount *a = &s.acct;
     const char *player = b->profile_name ? b->profile_name : "";
-    int in_game = b->host == MKW_UI_HOST_GAME;
+    int in_game = mkwmp_setup_locked(b);   // the game went online with it: fixed this run
 
     // Another player (the start screen's Profiles page), or the page shown anew: an empty form, and what the last
     // action said is old news. Another player's settings are another account: read again, and no PIN on screen.
@@ -291,7 +291,7 @@ void page_profile_build(const MkwUiBuilder *b, void *user) {
         b->busy(b, T(S_READING));
         return;
     }
-    if (in_game) b->text(b, MKW_UI_TONE_DIM, T(S_IN_GAME));
+    if (in_game) b->text(b, MKW_UI_TONE_DIM, mkwmp_setup_locked_text());
 
     if (has_account && !F.editing) {
         fill(text, sizeof text, T(a->checked ? S_CARD_ON : S_CARD_UNCHECKED), s.name, host, 0, "");

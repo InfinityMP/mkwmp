@@ -41,6 +41,11 @@ void plat_sock_timeouts(PlatSock s, uint32_t ms);     // send and receive timeou
 void plat_sock_shutdown(PlatSock s);                   // both directions
 int plat_poll(PlatPollFd *fds, int n, int timeout_ms); // as poll / WSAPoll: ready count, 0 timeout, -1 error
 
+// A host's IPv4 address (a dotted address is taken as it is): 1 when found. The mod's own lookups go through here, not
+// getaddrinfo: in the PS5 title getaddrinfo is the platform library's, which refuses every name
+// (ps5platform/libc.h ps5_getaddrinfo), so the console's resolver is asked instead (plat_ps5.c).
+int plat_dns_ipv4(const char *host, uint8_t ip[4]);
+
 // The last socket call's failure, by meaning (WSAGetLastError / errno)
 enum {
     PLAT_NET_OTHER,

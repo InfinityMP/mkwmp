@@ -353,6 +353,10 @@ void update_set_alpha(int alpha) {
 #ifndef _WIN32
 // sh <script> <args>, detached from this process (it must outlive the game). args: words without blanks inside.
 static int spawn_script(const char *script, const char *args) {
+#ifdef MKWMP_BUILTIN   // built into a console title: no process to start, a new version is a new title
+    (void)script, (void)args;
+    return 0;
+#else
     char line[600], *argv[24] = {"/bin/sh", (char *)(uintptr_t)script};
     int n = 2;
     if (snprintf(line, sizeof line, "%s", args) >= (int)sizeof line) return 0;
@@ -369,6 +373,7 @@ static int spawn_script(const char *script, const char *args) {
         _exit(0);
     }
     return 1;
+#endif
 }
 #endif
 

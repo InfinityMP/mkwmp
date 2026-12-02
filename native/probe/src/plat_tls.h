@@ -29,6 +29,10 @@ enum {
 // set up: why goes into error (when not NULL).
 PlatTls *plat_tls_new(PlatSock s, const char *host, const unsigned char *ca, size_t ca_len, const unsigned char *alpn,
                       size_t alpn_len, char *error, size_t error_cap);
+// The same, checked against the public CA roots (Mozilla's, compiled in) instead of one CA: for an HTTPS client that
+// has no system to ask (plat_http_ps5.c). Only where plat_tls_mbedtls.c is built (the PS5 build).
+PlatTls *plat_tls_new_public(PlatSock s, const char *host, const unsigned char *alpn, size_t alpn_len, char *error,
+                             size_t error_cap);
 // One step of the handshake: PLAT_TLS_OK when it is done (then read / write), else WANT_*, FAIL or UNTRUSTED.
 int plat_tls_handshake(PlatTls *t);
 // Up to n plaintext bytes: the count (> 0), PLAT_TLS_CLOSED, WANT_READ or FAIL. peek leaves them to be read again.

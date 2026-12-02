@@ -40,6 +40,15 @@ jobs:
       # The native mkw-recomp plugin (src/mkw_plugin.h): mkwmp.so + mkwmp.dll, and the .so against a fake plugin API
       - name: Plugin builds (mkwmp.so, mkwmp.dll) and test_plugin
         run: python3 -I native/probe/build_plugin.py --test
+      # The PS5 port builds the mod into its title from builtin-plugin.json: the committed file must be
+      # what build_builtin.py writes from build_plugin.py's lists, and its PS5 list must compile and link for FreeBSD
+      # (the payload SDK's libc), mbedTLS included. Then the HTTP client's parser, with no network.
+      - name: Built-in build (builtin-plugin.json, x86_64-freebsd) and test_http_parse
+        run: |
+          python3 -I native/probe/build_builtin.py --check
+          git diff --exit-code -- native/probe/builtin-plugin.json
+          zig cc -Wall -Wextra -Werror -Inative/probe/src native/probe/tests/test_http_parse.c native/probe/src/http_parse.c -o "$RUNNER_TEMP/test_http_parse"
+          "$RUNNER_TEMP/test_http_parse"
       # The camera capture library (DirectShow on Windows, no capture yet on Linux) and its picture conversion test
       - name: Camera library (mkwmp-camera.dll, libmkwmp-camera.so)
         run: |

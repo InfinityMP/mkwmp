@@ -11,6 +11,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "unqual.h"
+
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -27,7 +29,7 @@
 // *p = exchange if *p == comparand; returns the old value. Same argument order as InterlockedCompareExchange.
 #define plat_cas(p, exchange, comparand)                                                                         \
     ({                                                                                                           \
-        __typeof_unqual__(*(p)) plat_cas_old_ = (comparand);                                                          \
+        MKWMP_TYPEOF_UNQUAL(*(p)) plat_cas_old_ = (comparand);                                                        \
         __atomic_compare_exchange_n((p), &plat_cas_old_, (exchange), 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);     \
         plat_cas_old_;                                                                                           \
     })

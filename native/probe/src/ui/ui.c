@@ -208,6 +208,12 @@ int ui_open(const char *page_id) {
     return ok;
 }
 
+int mkwmp_setup_locked(const MkwUiBuilder *b) { return b && b->host == MKW_UI_HOST_GAME && online_core_setup_locked(); }
+
+const char *mkwmp_setup_locked_text(void) {
+    return TR("setup.locked", "Online play started with this setup: start the game again to change it.");
+}
+
 const MkwUiApi *ui_api(void) {
     plat_lock_shared(&g_lock);
     const MkwUiApi *ui = g_ui;

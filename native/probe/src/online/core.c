@@ -29,6 +29,19 @@ static OnlineHost host_now(void) {
     return h;
 }
 
+static volatile int32_t g_went_online;   // online_core_mark_online, since the core last started
+
+void online_core_mark_online(void) {
+    if (!plat_xchg(&g_went_online, 1)) online_core_log("online: the game went online: its setup is fixed for this run");
+}
+
+int online_core_setup_locked(void) {
+    plat_lock_shared(&g_lock);
+    int game = g_running && g_host.where == ONLINE_HOST_GAME;
+    plat_unlock_shared(&g_lock);
+    return game && plat_load(&g_went_online);
+}
+
 int online_core_running(void) {
     plat_lock_shared(&g_lock);
     int on = g_running;
@@ -184,6 +197,8 @@ int online_core_start(const OnlineHost *host) {
     if (!on && host) {
         if (!g_wake) g_wake = plat_event_new(0);
         if (g_wake) {
+            plat_store(&g_went_online, 0);   // a core started anew: its host goes online again first (the next
+                                             // Online Play in the game marks it at once)
             running_set(host);
             plat_inc(&g_threads);
             g_thread = plat_thread_new(worker, NULL);

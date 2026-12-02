@@ -29,11 +29,28 @@ DXGI hook, talks to the (now retired) MKWMP launcher with the mod's own HTTP, an
 | Abseil 20240722.0 (headers only) | compiled into `mkwmp-voice.dll` / `libmkwmp-voice.so` | Apache-2.0 |
 | Dear ImGui 1.91.8 (Omar Cornut and contributors) | compiled into `mkwmp.dll` / `mkwmp.so` (`native/probe/third_party/imgui`, unmodified) | MIT (`native/probe/third_party/imgui/LICENSE.txt`) |
 | Nunito font (The Nunito Project Authors) | embedded in `mkwmp.dll` / `mkwmp.so` (`native/probe/third_party/fonts`, unmodified) | SIL Open Font License 1.1 (`native/probe/third_party/fonts/Nunito-LICENSE.txt`) |
+| Mbed TLS 3.6.8 (Trusted Firmware / Arm and contributors) | compiled into the PS5 build only (fetched by `native/probe/build_builtin.py`, pinned by SHA-256) | Apache-2.0 |
+| Mozilla's CA root certificates (curl's extract, 2026-11-05) | compiled into the PS5 build only (fetched by `native/probe/build_builtin.py`, pinned by SHA-256) | MPL-2.0 |
+| QR Code generator library 1.8.0 (Project Nayuki) | `native/probe/src/ui/qrcodegen.c`, `qrcodegen.h` (unmodified but for a provenance line) | MIT (in the files' headers) |
 | Rust crates (tokio, axum, reqwest, rustls, ed25519-dalek, serde and others) | the server | MIT and/or Apache-2.0 (each crate's own license; `cargo about` / `Cargo.lock` lists them) |
 
 The third-party sources are fetched by `native/voice/fetch.ps1` (or `fetch.py`) from their official release
 tarballs, pinned by SHA-256. Each tarball's own `COPYING`/`LICENSE` carries the full license text.
 The release zip includes those texts under `licenses/`.
+
+## PortWorld-PS5
+
+On the PS5 the MKWMP mod runs inside PortWorld-PS5 by elmonomalvad0
+(github.com/elmonomalvad0/PortWorld-PS5), a native PS5 port of the game, released under the GNU General Public
+License, version 3 or later. PortWorld links the mod into its own title as a built-in plugin, from
+`native/probe/builtin-plugin.json` (written by `native/probe/build_builtin.py`). This repository contains no PortWorld
+code, and MKWMP does not ship PortWorld. A title built from both is a combined work under the GPL, version 3 or later:
+whoever distributes it must offer the complete corresponding source of both. MKWMP is not affiliated with or endorsed
+by PortWorld's author or by the game's publisher.
+
+The PS5 build reads the console's random numbers (`kern.arandom`) and looks names up through the console's own
+resolver, as PS5SX2's HTTPS client does (Swordpdf/PS5SX2, GPL-3.0-or-later). Only the approach was followed; none of
+its code was copied.
 
 ## mkw-recomp
 

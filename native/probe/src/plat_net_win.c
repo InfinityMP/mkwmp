@@ -1,12 +1,25 @@
 // plat_net.h on Windows (Winsock 2).
 #include "plat_net.h"
 
+#include <string.h>
+
 void plat_net_init(void) {
     static volatile int32_t started;
     if (plat_load(&started)) return;
     WSADATA wsa;
     WSAStartup(MAKEWORD(2, 2), &wsa);   // reference-counted: a second caller racing here costs nothing
     plat_store(&started, 1);
+}
+
+int plat_dns_ipv4(const char *host, uint8_t ip[4]) {
+    plat_net_init();
+    struct addrinfo hints = {0}, *res = NULL;
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_STREAM;
+    if (!host || !*host || getaddrinfo(host, NULL, &hints, &res) || !res) return 0;
+    memcpy(ip, &((struct sockaddr_in *)res->ai_addr)->sin_addr, 4);
+    freeaddrinfo(res);
+    return 1;
 }
 
 void plat_sock_close(PlatSock s) { closesocket(s); }

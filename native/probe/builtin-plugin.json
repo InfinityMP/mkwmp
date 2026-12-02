@@ -1,0 +1,123 @@
+{
+  "name": "mkwmp",
+  "init": "mkw_plugin_init",
+  "ui_init": "mkw_ui_init",
+  "sources": [
+    "src/probe.c",
+    "src/log.c",
+    "src/crash.c",
+    "src/breadcrumbs.c",
+    "src/config.c",
+    "src/notify.c",
+    "src/launcher.c",
+    "src/seat.c",
+    "src/uuid5.c",
+    "src/friends.c",
+    "src/lobby_ca.c",
+    "src/nextendo.c",
+    "src/voice.c",
+    "src/guesthook.c",
+    "src/hacks.c",
+    "src/gameaddrs.c",
+    "src/kartrace.c",
+    "src/nxfriends.c",
+    "src/roster.c",
+    "src/rosterhook.c",
+    "src/anticheat.c",
+    "src/achook.c",
+    "src/grpctrace.c",
+    "src/grpchook.c",
+    "src/npln.c",
+    "src/seatapi.c",
+    "src/seatd.c",
+    "src/camera.c",
+    "src/camcodec.c",
+    "src/camlib.c",
+    "src/chatroom.c",
+    "src/roomnet.c",
+    "src/overlay.c",
+    "src/nnssl.c",
+    "src/ghost.c",
+    "src/winepad.c",
+    "src/swkbdhook.c",
+    "src/online/core.c",
+    "src/ui/ui.c",
+    "src/ui/pages.c",
+    "src/online/account.c",
+    "src/ui/page_profile.c",
+    "src/online/servers.c",
+    "src/ui/page_servers.c",
+    "src/online/nx_crypto.c",
+    "src/online/nx_json.c",
+    "src/online/nextendo_auth.c",
+    "src/online/nx_friends.c",
+    "src/online/nx_avatars.c",
+    "src/ui/page_nextendo.c",
+    "src/ui/avatar_pic.c",
+    "src/ui/stbi.c",
+    "src/ui/qrcodegen.c",
+    "src/online/friendwatch.c",
+    "src/online/friendsvc.c",
+    "src/ui/page_friends.c",
+    "src/ui/page_online.c",
+    "src/online/lobby.c",
+    "src/online/races.c",
+    "src/online/report.c",
+    "src/ui/page_lobby.c",
+    "src/ui/page_races.c",
+    "src/ui/page_report.c",
+    "src/online/voicedev.c",
+    "src/ui/canvas.c",
+    "src/ui/page_voice.c",
+    "src/ui/page_camera_test.c",
+    "src/ui/page_privacy.c",
+    "src/ui/page_welcome.c",
+    "src/online/update.c",
+    "src/ui/page_about.c",
+    "src/updater/upd_semver.c",
+    "src/ui/page_anticheat.c",
+    "src/ui/strings.c",
+    "src/backend_plugin.c",
+    "src/plat_net_posix.c",
+    "src/ingame_none.c"
+  ],
+  "include": [
+    "src",
+    "src/online",
+    "src/ui"
+  ],
+  "defines": [
+    "MKWMP_BUILTIN=1",
+    "MKWMP_VERSION=\"dev\""
+  ],
+  "cflags": [
+    "-Wno-unused-parameter"
+  ],
+  "targets": {
+    "ps5": {
+      "sources": [
+        "src/plat_ps5.c",
+        "src/plat_secret_ps5.c",
+        "src/plat_http_ps5.c",
+        "src/http_parse.c",
+        "src/plat_tls_mbedtls.c",
+        "build/builtin/gen/cacert.c",
+        "build/builtin/mbedtls-3.6.8/library/*.c"
+      ],
+      "include": [
+        "build/builtin/mbedtls-3.6.8/include"
+      ],
+      "defines": [
+        "MBEDTLS_CONFIG_FILE=\"mkwmp_mbedtls_config.h\""
+      ]
+    },
+    "linux": {
+      "sources": [
+        "src/plat_posix.c",
+        "src/plat_http_posix.c",
+        "src/plat_tls_posix.c",
+        "src/plat_secret_posix.c"
+      ]
+    }
+  }
+}

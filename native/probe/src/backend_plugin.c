@@ -89,6 +89,12 @@ static const char *const kRecompVersions[] = {"0.1.21", "0.1.20"};
 #endif
 
 static int recomp_supported(const char *version) {
+#ifdef MKWMP_BUILTIN
+    // a host that builds the mod into its own executable (build_builtin.py): the runtime it runs on is the one it
+    // was built with, whatever its version string says (the host's, not mkw-recomp's)
+    (void)version;
+    return 1;
+#else
     if (!version) return 0;
     size_t m = strlen(MKWMP_RECOMP_FORK);
     for (size_t i = 0; i < sizeof kRecompVersions / sizeof *kRecompVersions; i++) {
@@ -100,6 +106,7 @@ static int recomp_supported(const char *version) {
         if (!rest[m] || rest[m] == '.') return 1;                 // "-mkwmp", "-mkwmp.1"
     }
     return 0;
+#endif
 }
 
 RtApi g_rt;
@@ -187,13 +194,14 @@ static void game_exiting(void *user) {
     hacks_offline();
 }
 
-// With the player's consent and a signed-up name (both from the launcher), the plugin signs in itself (seatd.c) unless
-// a running launcher started the game.
-static void use_settings(const MkwPluginApi *api) {
-    if (!has_settings(api)) {
-        mkwmp_log("plugin: runtime without mod settings (plugin API 1): mkwmp.toml and the MKWMP launcher only");
-        return;
-    }
+// The network the mod's settings name, set up as the start of the game does it: 1 when one is (Nextendo Network with a
+// linked account, or an MKWMP server with a signed-up name, its PIN and the consent), 0 when nothing is. Read at the
+// start (use_settings), and again at the player's first Online Play when nothing was set up then and the mod's pages
+// can set it up in the game (online_decide: npln_engage_unconfigured).
+static int g_native_capable;   // no launcher in charge and a runtime with the "ui" extension (the mod's pages)
+static int g_undecided;        // nothing set up at the start: the player's first Online Play decides (online_decide)
+
+static int decide_settings(const MkwPluginApi *api) {
     char consent[8] = "", server[256] = "", pin[16] = "", pin_name[64] = "", voice[8] = "";
     api->setting_get("consent18", consent, sizeof consent);
     api->setting_get("server", server, sizeof server);
@@ -202,20 +210,12 @@ static void use_settings(const MkwPluginApi *api) {
     int voice_on = api->setting_get("voice", voice, sizeof voice) && !strcmp(voice, "1");   // off until turned on
     // The MKWMP name is the one the launcher signed in with (pin_name), not the game's profile name.
     const char *name = pin_name;
-    // A mkwmp.toml the MKWMP launcher left beside mkw.exe names its local API; the launcher keeps it when it hands the
-    // game over to the mod. Started without the launcher (mkw-recomp's own start screen), nobody answers there: the
-    // mod's own settings and sign-in take over instead of waiting on a launcher that is not running.
-    if (mkwmp_config()->launcher_port && !launcher_alive()) {
-        mkwmp_log("plugin: mkwmp.toml names a launcher at port %d, but none is running: the mod's own settings apply",
-                  mkwmp_config()->launcher_port);
-        mkwmp_config_ignore_launcher();
-    }
     // Native mode on Nextendo Network (work package M8): no launcher, a runtime with the "ui" extension (the mod's own
     // pages hold the account; the entry is only looked at here, asking is the mode's job below), and the player's
     // settings say PLAY goes there. With a linked account the mod's own sign-in answers what the launcher did (the
     // session, the friends the game can know); without one the game stays offline and no MKWMP server is contacted,
     // whatever `server` holds (NEXTENDO_API.md section 2). A runtime without the extension never gets here.
-    if (!mkwmp_config()->launcher_port && api->size >= offsetof(MkwPluginApi, extension) + sizeof api->extension && api->extension) {
+    if (g_native_capable) {
         char play_on[16] = "", nx_pid[24] = "", nx_name[64] = "";
         api->setting_get("play_on", play_on, sizeof play_on);
         api->setting_get("nx_pid", nx_pid, sizeof nx_pid);
@@ -226,27 +226,28 @@ static void use_settings(const MkwPluginApi *api) {
             nextendo_set_source(nextendo_auth_session);
             mkwmp_log("plugin: online play goes to Nextendo Network with the account linked in the mod's pages: no MKWMP "
                       "server is contacted, no seat is taken");   // never who: logs go into reports
-            return;
+            return 1;
         }
         if (nextendo_play_on(play_on, server, pin) == NX_PLAY_NEXTENDO) {
             mkwmp_log("plugin: online play is set to Nextendo Network and no account is linked: the game stays offline "
-                      "(sign in from Mods > MKWMP > Options > Profile)");
-            return;
+                      "(link one in the Online tab or Mods > MKWMP > Options > Profile)");
+            return 0;
         }
     }
-    int lang_pt =api->language && (!strcmp(api->language, "pt-BR") || !strcmp(api->language, "pt"));
+    int lang_pt = api->language && (!strcmp(api->language, "pt-BR") || !strcmp(api->language, "pt"));
     if (strcmp(consent, "1") || !seatapi_name_ok(name) || !seatapi_pin_ok(pin)) {
         g_needs_setup = !mkwmp_config()->present;   // a mkwmp.toml (the launcher's) still works without them
-        mkwmp_log("plugin: no MKWMP account in the mod's settings (consent %s, %s; the MKWMP launcher writes them): %s",
+        mkwmp_log("plugin: no MKWMP account in the mod's settings (consent %s, %s): %s",
                   strcmp(consent, "1") ? "no" : "yes", seatapi_name_ok(name) && seatapi_pin_ok(pin) ? "signed up" : "not signed up",
                   g_needs_setup ? "online play stays off" : "using mkwmp.toml");
-        return;
+        return 0;
     }
     mkwmp_config_use_direct(name);
     if (!mkwmp_config()->direct) {
         mkwmp_log("plugin: mkwmp.toml names a launcher: it holds the seat, the mod's settings wait");
-        return;
+        return 0;
     }
+    g_needs_setup = 0;
     SeatdConfig c = {0};
     seatapi_base(server, c.server, sizeof c.server);
     snprintf(c.name, sizeof c.name, "%s", name);
@@ -263,11 +264,53 @@ static void use_settings(const MkwPluginApi *api) {
     char mode[16] = "";
     api->setting_get("seat_mode", mode, sizeof mode);
     g_seat_early = strcmp(mode, "online") != 0;   // "start" (default, as the launcher's): the seat when the game loads
-    // the seat given back when the game ends (else the server frees it after 60 s)
+    return 1;
+}
+
+// npln_engage_unconfigured: the player's first Online Play found nothing set up at the start; what the mod's pages set
+// up in the game since. On the game's thread, before the seat or the session is asked for.
+static int online_decide(void) {
+    if (!decide_settings(g_api)) return 0;
+    // what mkw_plugin_init did after the mode for a network set up from the start
+    if (mkwmp_config_nextendo()) {
+        friends_set_source(NULL);   // the session's friends (nx_local_request), not the MKWMP friends service's
+        camera_set_off_reason("not available on Nextendo Network");
+    } else if (g_mode == MKWMP_MODE_NATIVE) {
+        friends_set_source(friendsvc_local_request);
+    }
+    return 1;
+}
+
+// With the player's consent and a signed-up name (from the launcher, or the mod's pages), the plugin signs in itself
+// (seatd.c) unless a running launcher started the game.
+static void use_settings(const MkwPluginApi *api) {
+    if (!has_settings(api)) {
+        mkwmp_log("plugin: runtime without mod settings (plugin API 1): mkwmp.toml and the MKWMP launcher only");
+        return;
+    }
+    // A mkwmp.toml the MKWMP launcher left beside mkw.exe names its local API; the launcher keeps it when it hands the
+    // game over to the mod. Started without the launcher (mkw-recomp's own start screen), nobody answers there: the
+    // mod's own settings and sign-in take over instead of waiting on a launcher that is not running.
+    if (mkwmp_config()->launcher_port && !launcher_alive()) {
+        mkwmp_log("plugin: mkwmp.toml names a launcher at port %d, but none is running: the mod's own settings apply",
+                  mkwmp_config()->launcher_port);
+        mkwmp_config_ignore_launcher();
+    }
+    g_native_capable = !mkwmp_config()->launcher_port &&
+                       api->size >= offsetof(MkwPluginApi, extension) + sizeof api->extension && api->extension;
+    // the seat given back when the game ends (else the server frees it after 60 s): also when online play is set up
+    // later in the game
     if (api->size >= offsetof(MkwPluginApi, on_exit) + sizeof api->on_exit && api->on_exit)
         api->on_exit(game_exiting, NULL);
     else
         mkwmp_log("plugin: runtime without on_exit: the seat is freed by the server's timeout");
+    if (decide_settings(api) || !g_native_capable) return;
+    // Nothing set up, and the mod's pages can set it up in the game (the runtime's overlay: a console has no start
+    // screen): the overrides go in dormant all the same, and the player's Online Play decides (online_decide).
+    g_needs_setup = 0;
+    g_undecided = 1;
+    npln_engage_unconfigured(online_decide);
+    mkwmp_log("plugin: online play is not set up yet: it can be in the game (the Online tab); Online Play decides");
 }
 
 // ---- the GameChat camera (camera.c; plugin API 3, game 1.8.0): what it asks of the session
@@ -327,6 +370,16 @@ static void hacks_card(unsigned mask) {
 
 // npln.c: the player opened Online Play (the game's thread; never waits: the check is a job of the core's worker)
 static void online_requested(void) { update_check_once(); }
+
+// npln.c: the player picked Online Play (the game's thread; never waits): the toast "Playing as ...", or the overlay's
+// Online tab while online play is not set up (ui/page_online.h)
+static void online_click(int active) {
+    const int nextendo = mkwmp_config_nextendo();
+    char name[64] = "";
+    if (nextendo) nextendo_username(name, sizeof name);   // the session's (or the linked account's) username
+    if (!name[0]) snprintf(name, sizeof name, "%s", mkwmp_config()->name);   // the gamertag the seat signs in with
+    mkwmp_online_play_clicked(active, name, nextendo);
+}
 
 static int refuse(const char **message, const char *reason) {
     static char kept[256];   // the runtime reads it after we return
@@ -445,6 +498,8 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
         seatd_on_join(update_online_gate);   // a required update holds online play only (online/update.h, decision D6)
         // the first Online Play of the run: one check for a newer mod on the core's worker, a toast when there is one
         npln_on_online_requested(online_requested);
+        // every Online Play: "Playing as ..." once online, or the overlay's Online tab while online play is not set up
+        npln_on_online_click(online_click);
         if (api->size >= offsetof(MkwPluginApi, quit) + sizeof api->quit && api->quit)
             update_set_quit(api->quit);   // "Update and restart": the game ends itself, then the updater swaps
         if (!mkwmp_config_nextendo()) friends_set_source(friendsvc_local_request);   // the service's list, not a second sign-in
@@ -477,7 +532,12 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
         mkwmp_log("camera: off: not available on Nextendo Network");
         camera_set_off_reason("not available on Nextendo Network");
         nnssl_register();   // ghost data: the game's HTTPS transfers of document attachments (nnssl.h)
-    } else if (g_active) use_camera(api, api_version);   // the GameChat camera: 1.8.0 on plugin API 3, else off (logged)
+    } else if (g_active) {
+        use_camera(api, api_version);   // the GameChat camera: 1.8.0 on plugin API 3, else off (logged)
+        // not decided yet (Online Play decides): Nextendo's ghost transfers too, which only go in before the game loads;
+        // online_decide turns the camera off if it is Nextendo
+        if (g_undecided) nnssl_register();
+    }
     else {
         mkwmp_log("camera: off: online play is not set up");
         camera_set_off_reason("online play is not set up (sign in with the MKWMP launcher)");

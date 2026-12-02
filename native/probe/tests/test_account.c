@@ -708,7 +708,8 @@ static void test_page(void) {
            (int)(sizeof refusals / sizeof refusals[0]));
 }
 
-// ---- the game's process: the game signed in with the account when it started, so the page only shows it
+// ---- the game's process once it went online: the game signed in with the account, so the page only shows it (before,
+// the game sets it up as the start screen does: online/core.h online_core_setup_locked)
 static void test_game(void) {
     char want[2048];
     start(MKW_UI_HOST_GAME, g_server);
@@ -716,10 +717,13 @@ static void test_game(void) {
     fake_ui_setting("pin", "333333");
     assert(mkwmp_ui_start(fake_ui_api(), "test"));
     wait_read();
+    assert(!online_core_setup_locked());   // not online yet: the game may change it
+    online_core_mark_online();
+    assert(online_core_setup_locked());
     build(1);
     snprintf(want, sizeof want,
              "section \"Profile\"\n"
-             "text dim \"Your profile cannot be changed while the game runs: the game signed in with it when it started.\"\n"
+             "text dim \"Online play started with this setup: start the game again to change it.\"\n"
              "card profile.card \"Luz\" \"On %s. The PIN has not been checked with the server yet.\" icon=user normal\n"
              "text dim \"Your PIN: keep it to use this gamertag on another device.\"\n"
              "disabled off\n"

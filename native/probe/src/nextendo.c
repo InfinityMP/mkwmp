@@ -413,13 +413,7 @@ size_t nextendo_token(char *out, size_t cap) {
 
 static int dns_ipv4(const char *host, uint8_t ip[4]) {
     plat_net_init();
-    struct addrinfo hints = {0}, *res = NULL;
-    hints.ai_family = AF_INET;
-    hints.ai_socktype = SOCK_STREAM;
-    if (getaddrinfo(host, NULL, &hints, &res) || !res) return 0;
-    memcpy(ip, &((struct sockaddr_in *)res->ai_addr)->sin_addr, 4);
-    freeaddrinfo(res);
-    return 1;
+    return plat_dns_ipv4(host, ip);
 }
 
 int nextendo_host(NxHostClass which, uint8_t ip[4]) {

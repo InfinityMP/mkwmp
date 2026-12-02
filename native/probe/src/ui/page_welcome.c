@@ -283,7 +283,7 @@ static void step_name(const MkwUiBuilder *b, const OnlineSnapshot *s, int *ok) {
     account_server_host(s->server, host, sizeof host);
     int has_account = seatapi_name_ok(s->name) && s->has_pin;
     int busy = a->busy != 0;
-    int in_game = b->host == MKW_UI_HOST_GAME;
+    int in_game = mkwmp_setup_locked(b);   // the game went online with it: fixed this run
     b->section(b, T(S_NAME_SECTION));
     if (!s->account_read) {
         b->busy(b, T(S_READING));
@@ -397,7 +397,7 @@ static void step_nextendo(const MkwUiBuilder *b, const NxView *v, int *ok) {
         b->text(b, MKW_UI_TONE_DIM, T(S_NX_PRIVACY));
         if (v->note[0]) b->text(b, v->note_error ? MKW_UI_TONE_ERROR : MKW_UI_TONE_INFO, v->note);
         if (W.said[0]) b->text(b, MKW_UI_TONE_WARN, W.said);
-        b->disabled(b, v->in_game);
+        b->disabled(b, mkwmp_setup_locked(b));
         if (b->button(b, "wl.nx_signin", T(S_NX_SIGN_IN), MKW_UI_BUTTON_PRIMARY)) {
             W.said[0] = 0;
             nextendo_sign_in();
@@ -445,8 +445,8 @@ void page_welcome_build(const MkwUiBuilder *b, void *user) {
 
     b->section(b, T(S_TITLE));
     b->text(b, MKW_UI_TONE_NORMAL, T(S_INTRO));
-    if (b->host == MKW_UI_HOST_GAME) {
-        b->text(b, MKW_UI_TONE_DIM, T(S_IN_GAME));
+    if (mkwmp_setup_locked(b)) {   // the game went online with this setup (before, the game sets it up here)
+        b->text(b, MKW_UI_TONE_DIM, mkwmp_setup_locked_text());
         return;
     }
     if (!s.account_read) {

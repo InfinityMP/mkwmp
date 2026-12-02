@@ -97,6 +97,14 @@ int online_core_post(OnlineJob job, void *arg);
 // Queues a fresh read of the account from the settings (a page changed them, or the player asked). 1 queued.
 int online_core_reload(void);
 
+// Online play's setup (the network, the server, the account, the consent) is fixed once the game went online in this
+// run: the game signed in with it. Before that it may change in the game too (a console has no start screen: the
+// mod's pages in the runtime's overlay set it up, and the player's Online Play takes it; npln_engage_unconfigured).
+// online_core_mark_online: the game went online (backend_plugin.c, at the Online Play that took it). Any thread.
+void online_core_mark_online(void);
+// 1 while the setup cannot change here: in the game's process once it went online. The start screen: never.
+int online_core_setup_locked(void);
+
 // The host's settings and log, for the core's jobs and the pages. 0 / nothing when the core is not running.
 int online_core_setting_get(const char *key, char *out, size_t cap);
 int online_core_setting_set(const char *key, const char *value);

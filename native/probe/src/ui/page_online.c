@@ -7,6 +7,7 @@
 #include "../online/account.h"
 #include "../online/core.h"
 #include "../online/nextendo_auth.h"
+#include "page_welcome.h"
 #include "../plat.h"
 
 #include <stdio.h>
@@ -229,4 +230,24 @@ int mkwmp_page_online_register(int order) {
         ok &= ui_nav((MkwUiNavItem){.page = "online", .id = kLater[i].id, UI_LABEL(*kLater[i].label), .icon = ui_icon(kLater[i].icon),
                                     .order = order += 10, .build = build_later, .user = (void *)(uintptr_t)&kLater[i]});
     return ok;
+}
+
+// ---- the player's Online Play in the game
+void mkwmp_online_play_clicked(int online, const char *name, int nextendo) {
+    if (!mkwmp_ui_running()) return;
+    if (online) {
+        online_core_mark_online();   // the game signed in with this setup: fixed for this run
+        char title[200];
+        snprintf(title, sizeof title, TR("online.playing_as", "Playing as %s on %s"), name && name[0] ? name : "?",
+                 nextendo ? "Nextendo" : "MKWMP");
+        ui_toast(MKW_UI_TONE_INFO, "playing-as", title, "");
+        return;
+    }
+    if (mkwmp_welcome_ready()) return;   // set up, but the server or the session did not answer: their notices say why
+    ui_toast(MKW_UI_TONE_WARN, "setup-needed", TR("online.setup_first", "Set up online play first"),
+             TR("online.setup_first_text", "Choose MKWMP servers or Nextendo Network and your account here, then pick "
+                                           "Online Play again."));
+    // the overlay opens on the tab Online (ui/pages.c registers it with the page "online"), the setup over it
+    ui_open("online");
+    ui_open("welcome");
 }

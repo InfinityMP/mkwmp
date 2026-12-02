@@ -13,6 +13,8 @@
 
 #include <stddef.h>
 
+#include "../unqual.h"
+
 struct MkwUiApi;
 
 // A text with its key, as one constant: the mark, the key, a NUL, the English wording. It is a `const char *` like
@@ -61,9 +63,9 @@ void mkwmp_str_localize(void *dst, const void *src, size_t bytes);
 // kReport.title is then the title in the menu language, asked for again only when the language changed. A
 // registration takes the constant itself (kReportEn.title): ui.h's helpers hand the runtime its key.
 #define MKWMP_STR_TABLE(name, en_table)                                                                         \
-    static __typeof_unqual__(en_table) name##_loc_;                                                             \
+    static MKWMP_TYPEOF_UNQUAL(en_table) name##_loc_;                                                           \
     static unsigned name##_gen_;                                                                                \
-    static const __typeof_unqual__(en_table) *name##_get_(void) {                                               \
+    static const MKWMP_TYPEOF_UNQUAL(en_table) *name##_get_(void) {                                             \
         if (name##_gen_ != mkwmp_str_generation()) {                                                            \
             mkwmp_str_localize(&name##_loc_, &(en_table), sizeof name##_loc_);                                  \
             name##_gen_ = mkwmp_str_generation();                                                               \

@@ -577,12 +577,12 @@ static void refusal_apply(OnlineSnapshot *s, void *arg) {
     snprintf(a->about, sizeof a->about, "%s", r->about ? r->about : "");
 }
 
-// in_game: 1 when the action is one the game's process may run too.
+// in_game: 1 when the action is one the game's process may run too, even once it went online.
 static int begin(const Request *q, int in_game) {
     OnlineSnapshot s;
     online_core_snapshot(&s);
     if (!s.running) return 0;
-    if (s.where == ONLINE_HOST_GAME && !in_game) {   // the game signed in with the account when it started
+    if (online_core_setup_locked() && !in_game) {   // the game went online with the account (core.h): fixed this run
         Refusal r = {q->op, ACCOUNT_E_IN_GAME, q->name};
         if (s.acct.busy) return 0;
         online_core_edit(refusal_apply, &r);

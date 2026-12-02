@@ -283,7 +283,7 @@ static uint64_t g_server_ids[FRIENDS_MAX];   // Nextendo: the accounts the game'
 static int g_server_n;
 static PlatEvent *g_wake;          // auto-reset: the game went online
 static PlatEvent *g_answered;      // manual-reset: the refresher is up to date since friends_online
-static FriendsSource g_source;     // set once at load, before the game goes online; NULL: the launcher's local API
+static FriendsSource g_source;     // set at load or at the deciding Online Play, before the game goes online; NULL: the launcher's local API
 
 void friends_set_source(FriendsSource source) { g_source = source; }
 

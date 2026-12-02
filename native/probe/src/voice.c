@@ -211,8 +211,8 @@ static void room_id_poll(void) {
     }
     if (!strcmp(id, last)) return;
     memcpy(last, id, sizeof last);
-    plat_setenv("MKW_SWKBD_ANSWER", id[0] ? id : NULL);
-    const char *seen = g_rt.cfg_get ? g_rt.cfg_get("MKW_SWKBD_ANSWER") : NULL;
+    plat_setenv(MKWMP_CFG("SWKBD_ANSWER"), id[0] ? id : NULL);
+    const char *seen = g_rt.cfg_get ? g_rt.cfg_get(MKWMP_CFG("SWKBD_ANSWER")) : NULL;
     mkwmp_event("room id from the launcher: %s (runtime sees \"%s\")", id[0] ? id : "(none)", seen ? seen : "");
 }
 

@@ -169,6 +169,14 @@ static void test_auth_pure(void) {
     char url[900], redirect[64];
     assert(nextendo_redirect_uri(redirect, sizeof redirect, 51234) && !strcmp(redirect, "http://127.0.0.1:51234/callback"));
     assert(!nextendo_redirect_uri(redirect, sizeof redirect, 0) && !nextendo_redirect_uri(redirect, 8, 51234));
+    // the console's LAN sign-in: a dotted IPv4 address and nothing else goes into the address
+    assert(nextendo_redirect_uri_at(redirect, sizeof redirect, "192.168.68.23", 58085) &&
+           !strcmp(redirect, "http://192.168.68.23:58085/callback"));
+    assert(!nextendo_redirect_uri_at(redirect, sizeof redirect, "evil.test", 58085) &&
+           !nextendo_redirect_uri_at(redirect, sizeof redirect, "1.2.3.4/x?", 58085) &&
+           !nextendo_redirect_uri_at(redirect, sizeof redirect, "1.2.3", 58085) &&
+           !nextendo_redirect_uri_at(redirect, sizeof redirect, NULL, 58085) &&
+           !nextendo_redirect_uri_at(redirect, sizeof redirect, "10.0.0.2", 0));
     assert(nextendo_authorize_url(url, sizeof url, NX_ORIGIN, "http://127.0.0.1:51234/callback", "chal", "st8"));
     EXPECT_TEXT(url, "https://nextendo.network/api/oauth/authorize?response_type=code&client_id=nxc_n38IaT09cMAh"
                      "&redirect_uri=http%3A%2F%2F127.0.0.1%3A51234%2Fcallback&code_challenge=chal&code_challenge_method=S256"
@@ -979,13 +987,16 @@ static void game_host(void) {
     assert(mkwmp_ui_start(fake_ui_api(), "test"));
     WAIT(view().loaded);
     assert(view().in_game && view().linked && view().mode);
-    assert(!nextendo_sign_in() && !nextendo_sign_out() && !nextendo_set_play_on(NX_PLAY_MKWMP));   // fixed while the game runs
+    // until the game went online it may change the network (a console has no start screen); then it is fixed
+    assert(!online_core_setup_locked() && nextendo_set_play_on(NX_PLAY_NEXTENDO));
+    online_core_mark_online();
+    assert(!nextendo_sign_in() && !nextendo_sign_out() && !nextendo_set_play_on(NX_PLAY_MKWMP));   // fixed once online
     build_servers();
     assert(strstr(g_text, "disabled on\nrow_choice srv.provider \"Provider\" 1 [MKWMP|Nextendo]\ndisabled off\n"
-                          "text dim \"The server is chosen in the start screen."));
+                          "text dim \"Online play started with this setup: start the game again to change it."));
     build_page();
     assert(strstr(g_text, "button nx.signout \"Unlink\" danger\ndisabled off\n"
-                          "text dim \"The game cannot change networks or accounts while it runs. Change this from the start screen.\"\n"));
+                          "text dim \"Online play started with this setup: start the game again to change it.\"\n"));
     NxSession *session = calloc(1, sizeof *session);
     assert(session);
     nextendo_auth_session(session);   // from the file: the sign-in of the start screen's process
@@ -995,13 +1006,16 @@ static void game_host(void) {
     assert(fake_ui_close() == 1 && nextendo_service_threads() == 0);
     WAIT(presence_said() == 0);   // the game ended: offline is said at once
 
-    // not signed in, in the game: the sign-in is shown, not offered
+    // not signed in, in the game: offered until the game went online, then shown only
     fake_ui_reset(MKW_UI_HOST_GAME, NULL);
     fake_ui_setting("play_on", "nextendo");
     assert(mkwmp_ui_start(fake_ui_api(), "test"));
     WAIT(view().loaded);
     build_page();
-    assert(strstr(g_text, "text warn \"Link from the start screen: the game cannot change accounts while it runs.\"\ndisabled on\n"
+    assert(strstr(g_text, "button nx.signin \"Link Nextendo account\" primary\n") && !strstr(g_text, "disabled on\nbutton nx.signin"));
+    online_core_mark_online();
+    build_page();
+    assert(strstr(g_text, "text warn \"Online play started with this setup: start the game again to change it.\"\ndisabled on\n"
                           "button nx.signin \"Link Nextendo account\" primary\n"));
     assert(fake_ui_close() == 1);
     for (int i = 0; i < 50; i++) {   // the start screen's process stays in memory on Windows: no thread may be left

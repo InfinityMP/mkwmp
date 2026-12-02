@@ -17,6 +17,7 @@
 #include "log.h"
 #include "mkw_plugin.h"
 #include "plat.h"
+#include "rtapi.h"   // MKWMP_CFG
 
 #include <stdarg.h>
 #include <stddef.h>
@@ -517,7 +518,7 @@ static void sdl_watch(void) {
     OverlayTrigger t = overlay_gate(&g_watch, &p, plat_ms(), 1, plat_load(&g_open));
     if (!t) return;
     // mkw-recomp's menu opens on one of the two and cannot be kept shut from here: that one stays its own
-    const char *own = g_api->cfg_get ? g_api->cfg_get("MKW_MENU_SHORTCUT") : NULL;
+    const char *own = g_api->cfg_get ? g_api->cfg_get(MKWMP_CFG("MENU_SHORTCUT")) : NULL;
     int own_guide = own && !strcmp(own, "guide");
     int select_start = t == OVERLAY_BY_CHORD && (combo == OVERLAY_COMBO_DEFAULT || combo == OVERLAY_COMBO_SELECT_START);
     if ((t == OVERLAY_BY_GUIDE && own_guide) || (select_start && !own_guide)) return;
@@ -657,7 +658,7 @@ static void overlay_main(void *arg) {
             next_probe = now + PROBE_ARMED_MS;
         }
         if (g_swallow && g_api->cfg_get) {   // the player may change it in mkw-recomp's settings (live)
-            const char *own = g_api->cfg_get("MKW_MENU_SHORTCUT");
+            const char *own = g_api->cfg_get(MKWMP_CFG("MENU_SHORTCUT"));
             plat_store(&g_menu_guide, own && !strcmp(own, "guide"));
         }
         if (!armed) {

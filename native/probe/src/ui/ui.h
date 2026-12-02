@@ -65,6 +65,11 @@ int ui_open_url(const char *url);
 // Takes a registration away (a sidebar entry is "page/entry"; a page takes its entries along). How many went.
 int ui_remove(uint32_t kind, const char *id);
 int ui_open(const char *page_id);      // shows a page of the mod's over the current one (NULL: back)
+// 1 while a page must not change online play's setup (network, server, account, consent): in the game once it went
+// online in this run (online/core.h online_core_setup_locked); before that the game sets it up as the start screen
+// does. And the line such a page shows then.
+int mkwmp_setup_locked(const MkwUiBuilder *b);
+const char *mkwmp_setup_locked_text(void);
 // The table the UI runs on (it stays valid until the process ends), NULL when the UI does not run: for what the
 // helpers do not wrap (textures for a canvas: texture_create, texture_update, texture_destroy).
 const MkwUiApi *ui_api(void);

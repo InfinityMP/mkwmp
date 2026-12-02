@@ -578,10 +578,12 @@ static void test_module(const Ports *a) {
     WAIT(typed_done());
     assert(V.typed_state == SERVERS_TYPED_OK && servers_use_address(typed) == SERVERS_OK);
     WAIT(setting_is("server", base3));
-    // the game's host cannot change it
+    // the game's host cannot change it once it went online (before, it sets up as the start screen does)
     online_core_stop();
     host = host_of(ONLINE_HOST_GAME);
     assert(online_core_start(&host));
+    assert(!online_core_setup_locked());
+    online_core_mark_online();
     assert(servers_check(typed) == SERVERS_OK);
     WAIT(typed_done());
     assert(V.typed_state == SERVERS_TYPED_OK && servers_use_address(typed) == SERVERS_LOCKED && servers_disconnect() == SERVERS_LOCKED);
@@ -776,11 +778,12 @@ static void test_pages(const Ports *a) {
     fake_ui_setting("server", "");
     servers_reset();
     assert(mkwmp_ui_start(fake_ui_api(), "1.7.0-test"));
+    online_core_mark_online();   // the game went online: fixed (before, the page is the start screen's)
     ctl(a, "/ctl/clear");
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 1, g_text, sizeof g_text) > 0);
     WAIT(idle());
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    HAS("text dim \"The server is chosen in the start screen. The game cannot change servers while it runs.\"");
+    HAS("text dim \"Online play started with this setup: start the game again to change it.\"");
     HAS("disabled on");
     HAS("list_item");
     HAS("disabled off");
@@ -790,11 +793,11 @@ static void test_pages(const Ports *a) {
     fake_ui_press(id);
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    assert(strstr(g_text, "text warn \"The server is chosen in the start screen.\""));
+    assert(strstr(g_text, "text warn \"Online play started with this setup: start the game again to change it.\""));
     plat_sleep_ms(50);
     assert(fake_ui_setting_is("server", ""));
     assert(fake_ui_build(MKW_UI_PAGE, "hidden-servers", 1, g_text, sizeof g_text) > 0);
-    assert(strstr(g_text, "The server list is managed in the start screen.") && strstr(g_text, "disabled on"));
+    assert(strstr(g_text, "Online play started with this setup: start the game again to change it.") && strstr(g_text, "disabled on"));
     assert(fake_ui_close() == 1 && online_core_threads() == 0);
     printf("pages: the list and its golden text, show more, hide and show again, use, in use, typed address, announcer, "
            "the game's disabled page\n");

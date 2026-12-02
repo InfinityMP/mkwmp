@@ -39,7 +39,8 @@ uint32_t canvas_white(void) {
 
 int canvas_quad(CanvasBatch *b, uint32_t texture, float x0, float y0, float x1, float y1, float u0, float v0, float u1,
                 float v1, uint32_t col, const float clip[4]) {
-    if (!texture || b->quads >= b->cap || b->quads * 4 + 4 > 65535) return 0;
+    // texture 0: plain colour (a runtime that makes no textures of the mod's, as the PS5 port's, draws it in its own white)
+    if (b->quads >= b->cap || b->quads * 4 + 4 > 65535) return 0;
     if (b->cmds == 0 || b->cmd[b->cmds - 1].texture != texture) {
         if (b->cmds >= b->cap) return 0;
         MkwDrawCmd *c = &b->cmd[b->cmds++];

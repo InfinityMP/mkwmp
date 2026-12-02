@@ -425,6 +425,11 @@ static void ov_nickname(Cpu *c) {
     char username[64];
     // Nextendo: the session's username (mkwmp.toml carries the same one until the session is there)
     if (g_nextendo && nextendo_username(username, sizeof username) && username[0]) name = username;
+    if (!name[0]) {   // nothing set up yet (npln_engage_unconfigured): the runtime's own name, the player's profile
+        static GuestFn stock;
+        if (!stock && g_rt.stock) stock = g_rt.stock("_ZN2nn7account11GetNicknameEPNS0_8NicknameERKNS0_3UidE");
+        if (stock) { stock(c); return; }
+    }
     if (out) {
         memset(out, 0, 33);   // nn::account::Nickname: char[33]
         snprintf(out, 33, "%s", name[0] ? name : "Local");
@@ -730,12 +735,9 @@ static void net_init(void) {
     g_server.sin_addr.s_addr = inet_addr(host);
     if (g_server.sin_addr.s_addr == INADDR_NONE) {
         // Hostname (e.g. mkwlb.anarqz.dev): resolve once, IPv4.
-        struct addrinfo hints = {0}, *res = NULL;
-        hints.ai_family = AF_INET;
-        hints.ai_socktype = SOCK_STREAM;
-        if (!getaddrinfo(host, NULL, &hints, &res) && res) {
-            g_server.sin_addr = ((struct sockaddr_in *)res->ai_addr)->sin_addr;
-            freeaddrinfo(res);
+        uint8_t ip[4];
+        if (plat_dns_ipv4(host, ip)) {
+            memcpy(&g_server.sin_addr, ip, 4);
         } else {
             mlog("net: cannot resolve lobby host %s, using 127.0.0.1", host);
             g_server.sin_addr.s_addr = inet_addr("127.0.0.1");
@@ -2216,12 +2218,34 @@ static int nextendo_online(void) {
 static void (*g_on_online_requested)(void);
 void npln_on_online_requested(void (*fn)(void)) { g_on_online_requested = fn; }
 
+// Engaged with nothing set up yet (npln_engage_unconfigured): the network is decided at the player's Online Play from
+// the settings the mod's pages wrote in the game; decide() answers 1 once one is set up (and set it up), 0 to stay
+// offline.
+static int (*g_decide)(void);
+static volatile int32_t g_decided;
+void npln_engage_unconfigured(int (*decide)(void)) { g_decide = decide; }
+
+static void (*g_on_online_click)(int active);
+void npln_on_online_click(void (*fn)(int active)) { g_on_online_click = fn; }
+
 // Online Play was opened: get a seat (if a launcher is configured) and go active.
 static void try_activate(void) {
     static PlatLock lock = PLAT_LOCK_INIT;
     plat_lock(&lock);
     void (*requested)(void) = g_on_online_requested;
     if (!g_active && requested) requested();   // native mode: the mod's one update check of the run (never waits)
+    if (!g_active && g_decide && !plat_load(&g_decided)) {
+        // nothing was set up when the game started: what the player set up in the game since (the mod's pages)
+        if (!g_decide()) {
+            mlog("online requested: online play is not set up, staying offline (stock no-network)");
+            plat_unlock(&lock);
+            return;
+        }
+        plat_store(&g_decided, 1);
+        g_nextendo = mkwmp_config()->backend == BACKEND_NEXTENDO;
+        crumb_state("backend", "%s", g_nextendo ? "nextendo" : "mkwmp");
+        mlog("online requested: set up in the game, backend %s", g_nextendo ? "nextendo" : "mkwmp");
+    }
     if (!g_active && hacks_going_online()) {
         mlog("online requested: mkw-recomp's hacks are on, staying offline (stock no-network)");
     } else if (!g_active) {
@@ -2330,6 +2354,7 @@ static void gate_call(int i, Cpu *c) {
     static volatile int32_t checked;
     if (!checked && game_build() != GAME_UNKNOWN && !plat_xchg(&checked, 1)) game_addrs_selfcheck();
     if (g_stock[i] && stock_only_caller(c->x[30])) { g_stock[i](c); return; }
+    if (g_trigger[i] && g_active && g_on_online_click) g_on_online_click(1);   // Online Play again, online already
     if (!g_active && g_stock[i]) {
         static volatile int32_t seen[NREG];
         if (!plat_xchg(&seen[i], 1) || g_trigger[i])
@@ -2345,7 +2370,10 @@ static void gate_call(int i, Cpu *c) {
             const struct game_addrs *ga = game_addrs();
             int boot = !ga || ga->boot_signin;
             if (boot && plat_inc(&requests) == 1) mlog("boot sign-in declined (stays offline until Online Play)");
-            else try_activate();
+            else {
+                try_activate();
+                if (g_on_online_click) g_on_online_click(g_active != 0);   // the player's click: online now, or not
+            }
         }
         if (!g_active) { g_stock[i](c); return; }
     }
@@ -2472,8 +2500,12 @@ int npln_register(void) {
     // we open the gates without actively capturing.
     const MkwmpConfig *cfg = mkwmp_config();
     const char *enabled = getenv("MKWMP_ENABLE");
-    int engage = cfg->present || (enabled && !strcmp(enabled, "1"));
+    // ... or when the mod can be set up in the game (npln_engage_unconfigured: its pages in the runtime's overlay): it
+    // stays dormant, the game offline, until the player's Online Play finds a network set up
+    int engage = cfg->present || (enabled && !strcmp(enabled, "1")) || g_decide;
     if (!engage) { log_line("npln: inactive (no mkwmp.toml; set MKWMP_ENABLE=1 to force)"); return 0; }
+    if (!cfg->present && g_decide) mlog("npln: engaged with nothing set up: online play is decided at Online Play");
+    else plat_store(&g_decided, 1);   // set up at the start (mkwmp.toml, or the mod's settings): as before
     g_nextendo = cfg->backend == BACKEND_NEXTENDO;
     crumb_state("backend", "%s", g_nextendo ? "nextendo" : "mkwmp");   // the crash record's "backend=" state line
     mlog("backend: %s", g_nextendo ? "nextendo" : "mkwmp");

@@ -1207,11 +1207,9 @@ int servers_hidden_list(HiddenEntry *out, int max) {
 }
 
 // ---- what the player does
-static int in_game(void) {
-    OnlineSnapshot core;
-    online_core_snapshot(&core);
-    return core.where == ONLINE_HOST_GAME;
-}
+// The server is fixed once the game went online with it (core.h online_core_setup_locked); before that the game's
+// process may choose one too.
+static int in_game(void) { return online_core_setup_locked(); }
 
 static int select_base(const char *base) {
     if (in_game()) return SERVERS_LOCKED;

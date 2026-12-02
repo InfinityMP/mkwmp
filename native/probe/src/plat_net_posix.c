@@ -4,11 +4,24 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <string.h>
 #include <sys/time.h>
 #include <sys/uio.h>
 #include <unistd.h>
 
 void plat_net_init(void) {}
+
+#if !(defined(MKWMP_BUILTIN) && defined(__FreeBSD__))   // the PS5's is plat_ps5.c's: the console's resolver
+int plat_dns_ipv4(const char *host, uint8_t ip[4]) {
+    struct addrinfo hints = {0}, *res = NULL;
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_STREAM;
+    if (!host || !*host || getaddrinfo(host, NULL, &hints, &res) || !res) return 0;
+    memcpy(ip, &((struct sockaddr_in *)res->ai_addr)->sin_addr, 4);
+    freeaddrinfo(res);
+    return 1;
+}
+#endif
 
 void plat_sock_close(PlatSock s) { close(s); }
 

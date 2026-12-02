@@ -19,6 +19,17 @@
 #include <stdlib.h>
 #include <string.h>
 
+// The sign-in's answer comes to 127.0.0.1, for this device's own browser (the console's too). Built with
+// MKWMP_NX_LAN_SIGN_IN=1 on the console (the PS5 build), it comes to the console's network address instead and
+// the page shows that address as a QR code (ui/page_nextendo.c), for a phone on the same network: off by default.
+#if defined(MKWMP_BUILTIN) && !defined(_WIN32) && defined(MKWMP_NX_LAN_SIGN_IN) && MKWMP_NX_LAN_SIGN_IN
+#define NX_LAN_SIGN_IN 1
+#include <ifaddrs.h>
+#include <net/if.h>
+#else
+#define NX_LAN_SIGN_IN 0
+#endif
+
 enum {
     FG_TIMEOUT_MS = 10000,            // what the player waits for
     GAME_TIMEOUT_MS = 5000,           // what the game's thread waits for, per answer (as for the launcher's)
@@ -89,7 +100,17 @@ NxCallback nextendo_callback_parse(const char *target, const char *state, char *
 }
 
 int nextendo_redirect_uri(char *out, size_t cap, int port) {
-    return port > 0 && port < 65536 && snprintf(out, cap, "http://127.0.0.1:%d" NX_CALLBACK_PATH, port) < (int)cap;
+    return nextendo_redirect_uri_at(out, cap, "127.0.0.1", port);
+}
+
+int nextendo_redirect_uri_at(char *out, size_t cap, const char *host, int port) {
+    int dots = 0;
+    for (const char *p = host; p && *p; p++) {   // a dotted IPv4 address and nothing else goes into the address
+        if (*p == '.') dots++;
+        else if (*p < '0' || *p > '9') return 0;
+    }
+    return host && dots == 3 && port > 0 && port < 65536 &&
+           snprintf(out, cap, "http://%s:%d" NX_CALLBACK_PATH, host, port) < (int)cap;
 }
 
 size_t nextendo_form_encode(char *out, size_t cap, const char *const *pairs, int n_pairs) {
@@ -964,7 +985,31 @@ static int wait_callback(PlatSock listener, const char *state, char *code, size_
     return result;
 }
 
-static PlatSock listen_loopback(int *port) {
+#if NX_LAN_SIGN_IN
+// This device's IPv4 address on its network: the first interface that is up, not the loopback, a private range first
+// (the home network the phone is on). 1 when there is one.
+static int lan_ipv4(char out[16]) {
+    struct ifaddrs *all = NULL;
+    if (getifaddrs(&all) || !all) return 0;
+    uint32_t best = 0;
+    int best_rank = 0;
+    for (struct ifaddrs *i = all; i; i = i->ifa_next) {
+        if (!i->ifa_addr || i->ifa_addr->sa_family != AF_INET || !(i->ifa_flags & IFF_UP) || (i->ifa_flags & IFF_LOOPBACK))
+            continue;
+        uint32_t a = ntohl(((const struct sockaddr_in *)(const void *)i->ifa_addr)->sin_addr.s_addr);
+        if (!a || (a >> 24) == 127 || (a >> 16) == 0xa9fe) continue;   // none, loopback, link-local
+        int rank = (a >> 24) == 10 || (a >> 20) == 0xac1 || (a >> 16) == 0xc0a8 ? 2 : 1;   // 10/8, 172.16/12, 192.168/16
+        if (rank > best_rank) best = a, best_rank = rank;
+    }
+    freeifaddrs(all);
+    if (!best) return 0;
+    snprintf(out, 16, "%u.%u.%u.%u", best >> 24, best >> 16 & 255, best >> 8 & 255, best & 255);
+    return 1;
+}
+#endif
+
+// any: every interface (a LAN sign-in: the answer may come from a phone), else the loopback address only.
+static PlatSock listen_on(int *port, int any) {
     plat_net_init();
     PlatSock s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (s == PLAT_NO_SOCK) return s;
@@ -974,7 +1019,9 @@ static PlatSock listen_loopback(int *port) {
 #endif
     struct sockaddr_in sa = {0};
     sa.sin_family = AF_INET;
-    sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);   // the loopback address only: nothing outside this device reaches it
+    // the loopback address only (nothing outside this device reaches it), or every interface for a LAN sign-in: open
+    // for that sign-in alone, and only an answer that carries its state counts (nextendo_callback_parse)
+    sa.sin_addr.s_addr = htonl(any ? INADDR_ANY : INADDR_LOOPBACK);
     plat_socklen_t len = sizeof sa;
     if (bind(s, (struct sockaddr *)&sa, sizeof sa) || listen(s, CLIENTS) || getsockname(s, (struct sockaddr *)&sa, &len)) {
         plat_sock_close(s);
@@ -989,13 +1036,18 @@ static void do_check(void);
 static void do_sign_in(void) {
     int port = 0;
     char verifier[NX_PKCE_VERIFIER], challenge[NX_PKCE_CHALLENGE], state[NX_PKCE_STATE], redirect[64], url[sizeof g_view.link_url];
-    PlatSock listener = listen_loopback(&port);
+    char lan[16] = "";
+#if NX_LAN_SIGN_IN
+    if (!lan_ipv4(lan)) online_core_log("nextendo: no network address found: the sign-in's answer stays on 127.0.0.1");
+#endif
+    PlatSock listener = listen_on(&port, lan[0] != 0);
     if (listener == PLAT_NO_SOCK) {
-        online_core_log("nextendo: no port on 127.0.0.1 for the sign-in's answer");
+        online_core_log("nextendo: no port for the sign-in's answer");
         note(TR("nx_auth.the_sign_in_could_not_start_on", "Linking could not start on this device."), 1);
         return;
     }
-    if (!nx_pkce_verifier(verifier) || !nx_pkce_state(state) || !nextendo_redirect_uri(redirect, sizeof redirect, port)) {
+    if (!nx_pkce_verifier(verifier) || !nx_pkce_state(state) || !(lan[0] ? nextendo_redirect_uri_at(redirect, sizeof redirect, lan, port)
+                                                                     : nextendo_redirect_uri(redirect, sizeof redirect, port))) {
         plat_sock_close(listener);
         online_core_log("nextendo: the system gave no random bytes: no sign-in");
         note(TR("nx_auth.the_sign_in_could_not_start_on", "Linking could not start on this device."), 1);
@@ -1007,7 +1059,9 @@ static void do_sign_in(void) {
         return;
     }
     int was_linked = self_pid() != 0;
-    VIEW(v->linking = 1, v->browser_opened = 0, memcpy(v->link_url, url, sizeof url), v->note[0] = 0, v->note_error = 0);
+    VIEW(v->linking = 1, v->browser_opened = 0, v->lan = lan[0] != 0, memcpy(v->link_url, url, sizeof url), v->note[0] = 0,
+         v->note_error = 0);
+    if (lan[0]) online_core_log("nextendo: the sign-in's answer on the network, port %d (this device's browser or a phone)", port);
     int opened = g_browser ? g_browser(url) : plat_open_url(url);
     VIEW(v->browser_opened = opened);
     if (!opened) online_core_log("nextendo: no browser could be opened here: the address is shown to open by hand");
@@ -1139,7 +1193,7 @@ void nextendo_service_wake(void) {
 
 int nextendo_sign_in(void) {
     plat_lock(&g_vlock);
-    int ok = plat_load(&g_on) && !g_view.in_game && !g_view.linking && !g_cmd.sign_in;
+    int ok = plat_load(&g_on) && !online_core_setup_locked() && !g_view.linking && !g_cmd.sign_in;
     if (ok) g_cmd.sign_in = 1, g_cmd.cancel = 0;
     plat_unlock(&g_vlock);
     if (ok) nextendo_service_wake();
@@ -1154,7 +1208,7 @@ void nextendo_sign_in_cancel(void) {
 
 int nextendo_sign_out(void) {
     plat_lock(&g_vlock);
-    int ok = plat_load(&g_on) && !g_view.in_game && g_view.linked;
+    int ok = plat_load(&g_on) && !online_core_setup_locked() && g_view.linked;
     if (ok) g_cmd.sign_out = 1, g_cmd.cancel = 1;
     plat_unlock(&g_vlock);
     if (ok) nextendo_service_wake();
@@ -1163,7 +1217,7 @@ int nextendo_sign_out(void) {
 
 int nextendo_set_play_on(int network) {
     plat_lock(&g_vlock);
-    int ok = plat_load(&g_on) && !g_view.in_game && (network == NX_PLAY_NEXTENDO || network == NX_PLAY_MKWMP);
+    int ok = plat_load(&g_on) && !online_core_setup_locked() && (network == NX_PLAY_NEXTENDO || network == NX_PLAY_MKWMP);
     if (ok) g_cmd.play_on = network;
     plat_unlock(&g_vlock);
     if (ok) nextendo_service_wake();

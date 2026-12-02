@@ -212,7 +212,7 @@ void page_privacy_consent_rows(const MkwUiBuilder *b, const OnlineSnapshot *s, c
     int has_account = seatapi_name_ok(s->name) && s->has_pin && s->server[0];
     int busy = a->busy != 0;
     int accepted = page_privacy_accepted(s);
-    int in_game = b->host == MKW_UI_HOST_GAME;
+    int in_game = mkwmp_setup_locked(b);   // the game went online with it: fixed this run
 
     // how the last consent action ended (exactly one line under the switch)
     int said = a->op == ACCOUNT_OP_CONSENT && a->seq && C.quiet != a->seq + 1;

@@ -40,6 +40,10 @@ typedef enum { NX_CB_IGNORED = 0, NX_CB_CODE, NX_CB_DENIED } NxCallback;
 NxCallback nextendo_callback_parse(const char *target, const char *state, char *value, size_t cap);
 // "http://127.0.0.1:<port>/callback": the loopback address itself, never "localhost". 1 when it fits.
 int nextendo_redirect_uri(char *out, size_t cap, int port);
+// "http://<host>:<port>/callback": host an IPv4 address of this device on its network (the console's sign-in, whose
+// answer may come from a phone that scanned the page's QR code; Nextendo accepts the LAN address for the mod's client).
+// 1 when it fits and host is a dotted IPv4 address.
+int nextendo_redirect_uri_at(char *out, size_t cap, const char *host, int port);
 // The page the browser opens to sign in and allow the mod. 1 when it fits.
 int nextendo_authorize_url(char *out, size_t cap, const char *origin, const char *redirect_uri, const char *challenge,
                            const char *state);
@@ -122,6 +126,7 @@ typedef struct {
     int show_online;           // friends see the player online while the mod's pages are open
     int linking;               // a sign-in waits for the browser
     int browser_opened;        // the system took the address (0: the player opens it by hand)
+    int lan;                   // the answer comes to this device's network address: a phone may open link_url (QR code)
     char link_url[900];        // while linking: the address to open, on this device
     int checking;
     int standing;              // NX_STANDING_*

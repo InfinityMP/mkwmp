@@ -51,4 +51,14 @@ typedef struct RtApi {
 
 extern RtApi g_rt;
 
+// The runtime's own settings, by the name cfg_get takes: mkw-recomp's are MKW_*; a host that builds the mod into its
+// executable (the PS5 port: build_builtin.py defines MKWMP_BUILTIN) has the same keys as PW_*.
+#ifdef MKWMP_BUILTIN
+#define MKWMP_CFG(key) "PW_" key
+#define MKWMP_RUNTIME_NAME "the game"   // "while the game's hacks are on" (hacks.c)
+#else
+#define MKWMP_CFG(key) "MKW_" key
+#define MKWMP_RUNTIME_NAME "mkw-recomp"
+#endif
+
 #endif

@@ -456,7 +456,8 @@ static void test_set_up_before(void) {
     assert(step_done() && card_hidden() && mkwmp_welcome_ready());
     mkwmp_ui_stop();
 
-    // the game's process keeps the step and the card (the runtime shows neither there); the page tells where to set up
+    // the game's process keeps the step and the card (the runtime shows neither there); once the game went online
+    // the page says the setup is fixed (before, it sets up as the start screen's does)
     start(MKW_UI_HOST_GAME, "mkwmp");
     fake_ui_setting("server", g_seat);
     fake_ui_setting("pin_name", "Rafa");
@@ -465,7 +466,10 @@ static void test_set_up_before(void) {
     begin();
     assert(fake_ui_has(MKW_UI_PAGE, "welcome") && fake_ui_has(MKW_UI_PAGE, "privacy"));
     welcome(1);
-    EXPECT_HAS("text dim \"Online play is set up from the start screen: the game cannot change it while it runs.\"\n");
+    EXPECT_HAS("wl.network");
+    online_core_mark_online();
+    welcome(0);
+    EXPECT_HAS("text dim \"Online play started with this setup: start the game again to change it.\"\n");
     EXPECT_NOT("wl.network");
     privacy(1);   // the privacy page is read there too; the consent cannot change while the game runs
     EXPECT_HAS("section \"Privacy Policy\"\n");

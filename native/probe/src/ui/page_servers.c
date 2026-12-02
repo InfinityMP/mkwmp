@@ -68,7 +68,7 @@ static const struct {
     .typed = {"", K("servers.typed.1", "Asking the server..."), K("servers.typed.2", "This is an MKWMP server."), K("servers.typed.3", "That is not a server address."),
               K("servers.typed.4", "Nothing answered at that address."), K("servers.typed.5", "That address answered, but it is not an MKWMP server."),
               K("servers.typed.6", "This MKWMP server is too old to play on.")},
-    .notice = {"", K("servers.notice.1", "You are connected to this server. Disconnect before hiding it."), K("servers.notice.2", "The server is chosen in the start screen."),
+    .notice = {"", K("servers.notice.1", "You are connected to this server. Disconnect before hiding it."), K("servers.notice.locked", "Online play started with this setup: start the game again to change it."),
                K("servers.notice.3", "That server is not in the list any more."), K("servers.notice.4", "That address cannot be used.")},
 };
 MKWMP_STR_TABLE(kServers, kServersEn)
@@ -137,7 +137,7 @@ static void detail_of(const ServerRow *r, int closest, char *out, size_t cap) {
 }
 // ---- Options > Servers
 static void servers_content(const MkwUiBuilder *b, int fresh) {
-    const int game = b->host == MKW_UI_HOST_GAME;
+    const int game = mkwmp_setup_locked(b);   // the game went online with it: fixed this run
     char line[512];
     if (fresh) {
         P.limit = SERVERS_PAGE_SIZE, P.notice = NOTICE_NONE;
@@ -197,7 +197,7 @@ static void servers_content(const MkwUiBuilder *b, int fresh) {
     const char *empty = V.state == SERVERS_OFF ? kServers.none_off
                         : V.nhidden > 0 && V.total == 0 && V.state != SERVERS_LOADING ? kServers.all_hidden
                         : V.state == SERVERS_LOADING && !game ? kServers.loading
-                        : game ? kServers.not_listed_in_game : kServers.none;
+                        : game ? mkwmp_setup_locked_text() : kServers.none;
     b->list_begin(b, "srv.list", empty);
     const char *const actions[] = {kServers.use, kServers.hide};
     for (int i = 0; i < V.nrows; i++) {
@@ -236,7 +236,7 @@ void mkwmp_servers_set_provider_hook(void (*hook)(void)) { g_on_provider = hook;
 static void build_servers(const MkwUiBuilder *b, void *user) {
     (void)user;
     if (!ui_builder_ok(b)) return;
-    const int game = b->host == MKW_UI_HOST_GAME;
+    const int game = mkwmp_setup_locked(b);   // the game went online with it: fixed this run
     int network = nextendo_provider();
     if (P.provider_pending >= 0) {   // the account's thread writes the choice a moment later
         if (P.provider_pending == network) P.provider_pending = -1;
@@ -253,7 +253,7 @@ static void build_servers(const MkwUiBuilder *b, void *user) {
     }
     if (game) {
         b->disabled(b, 0);
-        b->text(b, MKW_UI_TONE_DIM, kServers.in_game);
+        b->text(b, MKW_UI_TONE_DIM, mkwmp_setup_locked_text());
     }
     if (g_on_provider) g_on_provider();   // Privacy is there while MKWMP is the provider
 
@@ -271,14 +271,14 @@ static void build_servers(const MkwUiBuilder *b, void *user) {
 static void build_hidden(const MkwUiBuilder *b, void *user) {
     (void)user;
     if (!ui_builder_ok(b)) return;
-    const int game = b->host == MKW_UI_HOST_GAME;
+    const int game = mkwmp_setup_locked(b);   // the game went online with it: fixed this run
     static HiddenEntry hidden[SERVERS_MAX_HIDDEN];   // the UI thread only
     if (b->opened) servers_load();
     int n = servers_hidden_list(hidden, SERVERS_MAX_HIDDEN);
     b->section(b, kHidden.title);
     b->text(b, MKW_UI_TONE_DIM, kHidden.caption);
     if (game) {
-        b->text(b, MKW_UI_TONE_DIM, kHidden.in_game);
+        b->text(b, MKW_UI_TONE_DIM, mkwmp_setup_locked_text());
         b->disabled(b, 1);
     }
     b->list_begin(b, "hid.list", kHidden.empty);

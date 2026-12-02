@@ -13,8 +13,11 @@
 #include "page_nextendo.h"
 
 #include "avatar_pic.h"
+#include "canvas.h"
+#include "qrcodegen.h"
 #include "ui.h"
 
+#include "../online/core.h"
 #include "../online/nextendo_auth.h"
 #include "../online/nx_avatars.h"
 #include "../online/nx_friends.h"
@@ -35,10 +38,61 @@ static char g_said[160];         // what a row of this page answered ("Copied.")
 
 static void say(const char *text) { snprintf(g_said, sizeof g_said, "%s", text); }
 
+// ---- the sign-in's address as a QR code: a LAN sign-in (nextendo_auth.c NX_LAN_SIGN_IN, the console), whose answer a
+// phone on the same network can send. Encoded once per address (qrcodegen, vendored); UI thread only.
+static uint8_t g_qr[qrcodegen_BUFFER_LEN_MAX];
+static char g_qr_url[sizeof ((NxView *)0)->link_url];
+static int g_qr_ok;
+
+static int qr_for(const char *url) {
+    if (strcmp(url, g_qr_url)) {
+        static uint8_t temp[qrcodegen_BUFFER_LEN_MAX];
+        snprintf(g_qr_url, sizeof g_qr_url, "%s", url);
+        g_qr_ok = qrcodegen_encodeText(url, temp, g_qr, qrcodegen_Ecc_LOW, qrcodegen_VERSION_MIN, qrcodegen_VERSION_MAX,
+                                       qrcodegen_Mask_AUTO, true);
+        if (!g_qr_ok) online_core_log("nextendo: the sign-in's address does not fit a QR code");
+    }
+    return g_qr_ok;
+}
+
+enum { QR_QUIET = 3, QR_QUADS = 6000 };   // modules of white around it; rectangles at most (a dark run is one)
+
+// Dark on white whatever the theme (a phone's camera reads that), each row's dark runs as one rectangle each.
+static void draw_qr(const MkwUiCanvas *c, void *user) {
+    (void)user;
+    if (!g_qr_ok) return;
+    static MkwDrawVert vtx[QR_QUADS * 4];
+    static uint16_t idx[QR_QUADS * 6];
+    static MkwDrawCmd cmd[QR_QUADS];
+    CanvasBatch b = {vtx, idx, cmd, QR_QUADS, 0, 0};
+    const int n = qrcodegen_getSize(g_qr);
+    const float side = c->width < c->height ? c->width : c->height;
+    const float m = (float)(int)(side / (float)(n + 2 * QR_QUIET));   // whole pixels per module: sharp edges
+    if (m < 1) return;
+    const float full = m * (float)(n + 2 * QR_QUIET), x0 = (float)(int)((c->width - full) / 2), y0 = 0;
+    const float clip[4] = {0, 0, c->width, c->height};
+    const uint32_t white = canvas_white(), ink = CANVAS_RGBA(0, 0, 0, 255);
+    canvas_quad(&b, white, x0, y0, x0 + full, y0 + full, 0, 0, 1, 1, CANVAS_RGBA(255, 255, 255, 255), clip);
+    for (int y = 0; y < n; y++)
+        for (int x = 0; x < n;) {
+            if (!qrcodegen_getModule(g_qr, x, y)) {
+                x++;
+                continue;
+            }
+            int end = x;
+            while (end < n && qrcodegen_getModule(g_qr, end, y)) end++;
+            const float ax = x0 + m * (float)(x + QR_QUIET), ay = y0 + m * (float)(y + QR_QUIET);
+            if (!canvas_quad(&b, white, ax, ay, ax + m * (float)(end - x), ay + m, 0, 0, 1, 1, ink, clip)) break;
+            x = end;
+        }
+    canvas_flush(c, &b);
+}
+
 void mkwmp_nextendo_content(const MkwUiBuilder *b) {
     if (!ui_builder_ok(b)) return;
     NxView v;
     nextendo_view(&v);
+    const int locked = mkwmp_setup_locked(b);   // the game went online with this account: fixed this run
     if (b->opened) g_confirm_out = 0, g_said[0] = 0;
     b->section(b, "Nextendo Network");
     if (!v.loaded) {
@@ -47,11 +101,18 @@ void mkwmp_nextendo_content(const MkwUiBuilder *b) {
     }
     if (v.linking) {
         b->busy(b, TR("nextendo.waiting_for_the_browser", "Waiting for the browser"));
-        b->text(b, MKW_UI_TONE_NORMAL,
-                v.browser_opened ? TR("nextendo.sign_in_on_the_page_that_opened_in", "Finish linking on the page that opened in your browser. If no page opened, open this address in a "
-                                   "browser on this device:")
-                                 : TR("nextendo.no_browser_address", "No browser could be opened from here. Open this address in a browser on this device:"));
-        b->text(b, MKW_UI_TONE_DIM, v.link_url);
+        if (v.lan && qr_for(v.link_url)) {   // the console: a phone on its network may sign in for it
+            b->text(b, MKW_UI_TONE_NORMAL, TR("nextendo.scan_with_your_phone", "Scan this code with your phone and link your account there. The phone must be on the same network as this console."));
+            b->canvas(b, "nx.qr", 420, 420, draw_qr, NULL);
+            b->text(b, MKW_UI_TONE_DIM, TR("nextendo.or_open_this_address", "Or open this address in a browser:"));
+            b->text(b, MKW_UI_TONE_DIM, v.link_url);
+        } else {
+            b->text(b, MKW_UI_TONE_NORMAL,
+                    v.browser_opened ? TR("nextendo.sign_in_on_the_page_that_opened_in", "Finish linking on the page that opened in your browser. If no page opened, open this address in a "
+                                       "browser on this device:")
+                                     : TR("nextendo.no_browser_address", "No browser could be opened from here. Open this address in a browser on this device:"));
+            b->text(b, MKW_UI_TONE_DIM, v.link_url);
+        }
         if (HAVE_CLIPBOARD && b->row_action(b, "nx.copy", TR("nextendo.copy_the_address", "Copy the address"), NULL, TR("nextendo.puts_the_address_on_the_clipboard", "Puts the address on the clipboard.")))
             say(plat_clipboard_set(v.link_url) ? TR("nextendo.copied", "Copied.") : TR("nextendo.the_address_could_not_be_copied", "The address could not be copied."));
         if (b->button(b, "nx.cancel", TR("nextendo.cancel", "Cancel"), MKW_UI_BUTTON_NORMAL)) nextendo_sign_in_cancel();
@@ -63,8 +124,8 @@ void mkwmp_nextendo_content(const MkwUiBuilder *b) {
         b->text(b, MKW_UI_TONE_NORMAL, TR("nextendo.sign_in_with_your_nextendo_account", "Link your Nextendo account to race online on Nextendo Network."));
         b->text(b, MKW_UI_TONE_DIM, TR("nextendo.the_sign_in_opens_nextendo_network", "Linking opens nextendo.network in your browser and stays on this device. Nothing of it is "
                                     "sent to MKWMP servers."));
-        if (v.in_game) {
-            b->text(b, MKW_UI_TONE_WARN, TR("nextendo.sign_in_from_the_start_screen_the", "Link from the start screen: the game cannot change accounts while it runs."));
+        if (locked) {
+            b->text(b, MKW_UI_TONE_WARN, mkwmp_setup_locked_text());
             b->disabled(b, 1);
         }
         if (b->button(b, "nx.signin", TR("nextendo.sign_in_with_nextendo", "Link Nextendo account"), MKW_UI_BUTTON_PRIMARY)) {
@@ -74,7 +135,7 @@ void mkwmp_nextendo_content(const MkwUiBuilder *b) {
         if (b->row_action(b, "nx.create", TR("nextendo.create_a_nextendo_account", "Create a Nextendo Account"), NULL, TR("nextendo.opens_nextendo_network_in_your", "Opens nextendo.network in your browser.")) &&
             !nextendo_open_register())
             say(TR("nextendo.no_browser_register", "No browser could be opened from here. The page is nextendo.network/register.html"));
-        if (v.in_game) b->disabled(b, 0);
+        if (locked) b->disabled(b, 0);
     } else {
         uint32_t tone = v.standing == NX_STANDING_ALLOWED ? MKW_UI_TONE_OK
                       : v.standing == NX_STANDING_PROBLEM || !strcmp(v.standing_reason, "suspended") ? MKW_UI_TONE_ERROR
@@ -108,7 +169,7 @@ void mkwmp_nextendo_content(const MkwUiBuilder *b) {
 
     // where PLAY goes online is chosen at the top of Options > Servers (the provider); Options > Profile shows this
     // content while Nextendo is the provider
-    if (v.in_game) b->disabled(b, 1);
+    if (locked) b->disabled(b, 1);
     if (v.linked) {
         b->text(b, MKW_UI_TONE_DIM, TR("nextendo.signing_out_forgets_the_account_on", "Unlinking forgets the account on this device. You can link it again any time."));
         if (b->button(b, "nx.signout", g_confirm_out ? TR("nextendo.press_again_to_sign_out", "Press again to unlink") : TR("nextendo.sign_out", "Unlink"), MKW_UI_BUTTON_DANGER)) {
@@ -117,9 +178,9 @@ void mkwmp_nextendo_content(const MkwUiBuilder *b) {
             ui_invalidate();   // the label changes
         }
     }
-    if (v.in_game) {
+    if (locked) {
         b->disabled(b, 0);
-        b->text(b, MKW_UI_TONE_DIM, TR("nextendo.the_game_cannot_change_networks_or", "The game cannot change networks or accounts while it runs. Change this from the start screen."));
+        b->text(b, MKW_UI_TONE_DIM, mkwmp_setup_locked_text());
     }
     if (v.note[0]) b->text(b, v.note_error ? MKW_UI_TONE_ERROR : MKW_UI_TONE_INFO, v.note);
     if (g_said[0]) b->text(b, MKW_UI_TONE_INFO, g_said);
