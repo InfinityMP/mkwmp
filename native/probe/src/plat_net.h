@@ -55,8 +55,10 @@ enum {
     PLAT_NET_ISCONN,       // ... and is done
     PLAT_NET_INTR,
     PLAT_NET_CONNRESET,    // UDP: an earlier datagram's ICMP port-unreachable (WSAECONNRESET / ECONNREFUSED)
+    PLAT_NET_BROKEN,       // the call itself was wrong: not a socket, a closed one, a bad buffer or argument
 };
 int plat_net_error(void);
+int plat_net_errno(void);   // the same failure's own number (WSAGetLastError / errno), for the log
 
 // Scatter / gather on a connected socket (WSASend / WSARecv, sendmsg / recvmsg): bytes moved, or -1
 typedef struct { void *base; size_t len; } PlatIov;

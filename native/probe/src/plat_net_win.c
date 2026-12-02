@@ -47,9 +47,15 @@ int plat_net_error(void) {
     case WSAEISCONN: return PLAT_NET_ISCONN;
     case WSAEINTR: return PLAT_NET_INTR;
     case WSAECONNRESET: return PLAT_NET_CONNRESET;
+    case WSAENOTSOCK:
+    case WSAEFAULT:
+    case WSAEINVAL:
+    case WSANOTINITIALISED: return PLAT_NET_BROKEN;
     default: return PLAT_NET_OTHER;
     }
 }
+
+int plat_net_errno(void) { return WSAGetLastError(); }
 
 enum { MAX_IOV = 1024 };
 

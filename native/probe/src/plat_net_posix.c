@@ -66,9 +66,15 @@ int plat_net_error(void) {
     case EINTR: return PLAT_NET_INTR;
     case ECONNREFUSED:
     case ECONNRESET: return PLAT_NET_CONNRESET;
+    case EBADF:
+    case ENOTSOCK:
+    case EFAULT:
+    case EINVAL: return PLAT_NET_BROKEN;
     default: return PLAT_NET_OTHER;
     }
 }
+
+int plat_net_errno(void) { return errno; }
 
 enum { MAX_IOV = 1024 };
 

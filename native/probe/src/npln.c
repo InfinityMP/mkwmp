@@ -1351,9 +1351,16 @@ static int pia_log_packet(int send, unsigned bytes, uint32_t ip, uint16_t port) 
     }
     return fresh;
 }
+// What Pia gets for a failed datagram send or receive: "invalid" only when the call itself was wrong (no such socket,
+// a bad buffer); anything else (nothing to read, an earlier datagram's ICMP error, a network that is unreachable for a
+// moment, no buffer) is "try again". A UDP socket is not broken by those, and Pia ends a session it thinks has a
+// broken socket: on the built-in target a burst of receive errors the old mapping did not know (every one "invalid")
+// came mid-race, and the race-start referee timeout (0x606314c9) ended the session 27 s later.
+static int pia_errno(int err) { return err == PLAT_NET_BROKEN ? G_EINVAL : G_EAGAIN; }
+
 // The matchmaking server's own Pia port (34343 on Nextendo: a fresh socket sends it one packet as the game joins the
 // next match; the 2318-12xx errors that send players back to the menu came right after it) and every socket error
-// but "nothing to read": the first 60 of a run, with the socket's local port and the error number.
+// but "nothing to read": the first 60 of a run, with the socket's local port and the error's own number.
 static void pia_trace(int send, PlatSock s, unsigned bytes, const struct sockaddr_in *sa, int result, int err) {
     if (result >= 0 && (!sa || ntohs(sa->sin_port) != 34343)) return;
     static volatile int32_t said;
@@ -1361,9 +1368,10 @@ static void pia_trace(int send, PlatSock s, unsigned bytes, const struct sockadd
     struct sockaddr_in local;
     plat_socklen_t ll = sizeof local;
     unsigned lport = getsockname(s, (struct sockaddr *)&local, &ll) ? 0 : ntohs(local.sin_port);
-    if (result < 0)
-        mlog("Pia UDP %s on port %u failed: error %d%s%s:%u", send ? "send" : "recv", lport, err, sa ? " -> " : "",
-             sa ? inet_ntoa(sa->sin_addr) : "", sa ? ntohs(sa->sin_port) : 0);
+    if (result < 0 && sa)
+        mlog("Pia UDP send on port %u failed: error %d -> %s:%u", lport, err, inet_ntoa(sa->sin_addr), ntohs(sa->sin_port));
+    else if (result < 0)
+        mlog("Pia UDP %s on port %u failed: error %d", send ? "send" : "recv", lport, err);
     else
         mlog("Pia UDP %s %u %s %s:%u (%u bytes)", send ? "send" : "recv", lport, send ? "->" : "<-", inet_ntoa(sa->sin_addr),
              ntohs(sa->sin_port), bytes);
@@ -1441,9 +1449,9 @@ static void ov_pia_sendto(Cpu *c) {
     }
     if (g_trace_edges) rhex(">>> Pia UDP", buf, (size_t)len);
     int sent =sendto(s, buf, (int)len, 0, (struct sockaddr *)&sa, sizeof sa);
-    int err = sent < 0 ? plat_net_error() : 0;
-    if (sent < 0) g_errno = err == PLAT_NET_WOULDBLOCK ? G_EAGAIN : G_EINVAL;
-    pia_trace(1, s, (unsigned)len, &sa, sent, err);
+    int raw = sent < 0 ? plat_net_errno() : 0;
+    if (sent < 0) g_errno = pia_errno(plat_net_error());
+    pia_trace(1, s, (unsigned)len, &sa, sent, raw);
     ret_x(c, (uint64_t)(int64_t)sent);
 }
 
@@ -1460,9 +1468,9 @@ static void ov_pia_recvfrom(Cpu *c) {
     plat_socklen_t addrlen = sizeof sa;
     int got = recvfrom(s, buf, (int)cap, 0, (struct sockaddr *)&sa, &addrlen);
     if (got < 0) {
-        int err = plat_net_error();
-        g_errno = err == PLAT_NET_WOULDBLOCK || err == PLAT_NET_CONNRESET ? G_EAGAIN : G_EINVAL;
-        if (err != PLAT_NET_WOULDBLOCK) pia_trace(0, s, 0, NULL, got, err);
+        int raw = plat_net_errno(), err = plat_net_error();
+        g_errno = pia_errno(err);
+        if (err != PLAT_NET_WOULDBLOCK) pia_trace(0, s, 0, NULL, got, raw);
     } else if (out) {
         pia_trace(0, s, (unsigned)got, &sa, got, 0);
         if (got != 16 && pia_log_packet(0, (unsigned)got, sa.sin_addr.s_addr, sa.sin_port)) {
@@ -1492,8 +1500,7 @@ __attribute__((unused)) static void ov_pia_recv(Cpu *c) {
     }
     int got = recv(s, buf, (int)cap, 0);   // the probe's sockets are non-blocking, so MSG_DONTWAIT is implied
     if (got < 0) {
-        int err = plat_net_error();
-        g_errno = err == PLAT_NET_WOULDBLOCK || err == PLAT_NET_CONNRESET ? G_EAGAIN : G_EINVAL;
+        g_errno = pia_errno(plat_net_error());
     }
     ret_x(c, (uint64_t)(int64_t)got);
 }
