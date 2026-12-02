@@ -336,5 +336,9 @@
   "welcome.srv_loading": "servers.loading",
   "welcome.srv_use": "settings.profile.use",
   "welcome.taken_hint": "setup.register.taken_hint",
-  "welcome.use_pin": "settings.profile.use"
+  "welcome.use_pin": "settings.profile.use",
+  "whatsnew.caption": "whatsnew.caption",
+  "whatsnew.empty": "whatsnew.empty",
+  "whatsnew.this_version": "whatsnew.this_version",
+  "whatsnew.title": "home.update"
 }

@@ -707,5 +707,9 @@
  "welcome.taken_hint": "自分のものではない場合は、上に別の名前を入力してください。",
  "welcome.title": "MKWMPへようこそ",
  "welcome.use_pin": "使う",
- "welcome.wait": "サーバーの応答を待ってください。"
+ "welcome.wait": "サーバーの応答を待ってください。",
+ "whatsnew.caption": "MKWMPの各バージョンの変更点",
+ "whatsnew.empty": "変更点の一覧はありません。",
+ "whatsnew.this_version": "このバージョン",
+ "whatsnew.title": "更新情報"
 }

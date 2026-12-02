@@ -707,5 +707,9 @@
  "welcome.taken_hint": "Senin değil mi? Yukarıya başka bir ad yaz.",
  "welcome.title": "MKWMP'ye hoş geldin",
  "welcome.use_pin": "Kullan",
- "welcome.wait": "Sunucunun yanıtını bekle."
+ "welcome.wait": "Sunucunun yanıtını bekle.",
+ "whatsnew.caption": "MKWMP'nin her sürümünde neler değişti",
+ "whatsnew.empty": "Değişiklik listesi kullanılamıyor.",
+ "whatsnew.this_version": "Bu sürüm",
+ "whatsnew.title": "Yenilikler"
 }

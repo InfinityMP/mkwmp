@@ -707,5 +707,9 @@
  "welcome.taken_hint": "Nicht deiner? Tippe oben einen anderen Namen ein.",
  "welcome.title": "Willkommen bei MKWMP",
  "welcome.use_pin": "Verwenden",
- "welcome.wait": "Warte auf die Antwort des Servers."
+ "welcome.wait": "Warte auf die Antwort des Servers.",
+ "whatsnew.caption": "Was sich in jeder Version von MKWMP geändert hat",
+ "whatsnew.empty": "Die Liste der Änderungen ist nicht verfügbar.",
+ "whatsnew.this_version": "Diese Version",
+ "whatsnew.title": "Neuigkeiten"
 }

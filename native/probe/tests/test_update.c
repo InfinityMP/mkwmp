@@ -24,6 +24,7 @@
 #include "../src/online/update.h"
 #include "../src/plat.h"
 #include "../src/plat_http.h"
+#include "../src/ui/page_whatsnew.h"
 #include "../src/ui/ui.h"
 #include "../src/updater/upd_semver.h"
 
@@ -449,6 +450,27 @@ int main(int argc, char **argv) {
     assert(fake_ui_count(MKW_UI_TOAST) == 0);
     assert(fake_ui_close() == 1);
     printf("the game: one check when Online Play opens, a toast that opens the options, once per run\n");
+
+    // Options > What's New: CHANGELOG.md cut into releases, newest first, a card's highlights and the notes
+    static const char log[] =
+        "# MKWMP changelog\r\n\r\nWhat changed.\r\n\r\n"
+        "## 1.7.1 \xE2\x80\x94 2026-12-02\r\n\r\n"
+        "- **No more freezes online.** The mod wrote `mkwmp.log` on the thread.\r\n"
+        "- A plain item. Its second sentence.\r\n"
+        "- **Guides** in [docs/MKW-RECOMP.md](https://example.invalid/x).\r\n"
+        "```\r\n## not a release\r\n- not an item\r\n```\r\n"
+        "## 1.7.0 \xE2\x80\x94 2026-12-01\r\n\r\n- **The mod and the server only.**\r\n"
+        "## 0.1\r\nno list\r\n";
+    assert(whatsnew_parse(log, sizeof log - 1) == 3);
+    assert(!strcmp(whatsnew_version(0), "1.7.1") && !strcmp(whatsnew_date(0), "2026-12-02"));
+    assert(!strcmp(whatsnew_card(0), "2026-12-02\n\xE2\x80\xA2 No more freezes online.\n\xE2\x80\xA2 A plain item.\n\xE2\x80\xA2 Guides"));
+    assert(strstr(whatsnew_notes(0), "- **No more freezes online.** The mod wrote mkwmp.log on the thread.\n") == whatsnew_notes(0));
+    assert(strstr(whatsnew_notes(0), "```\n## not a release\n- not an item\n```") && !strchr(whatsnew_notes(0), '\r'));
+    assert(!strcmp(whatsnew_version(1), "1.7.0") && !strcmp(whatsnew_card(1), "2026-12-01\n\xE2\x80\xA2 The mod and the server only."));
+    assert(!strcmp(whatsnew_version(2), "0.1") && !whatsnew_date(2)[0] && !strcmp(whatsnew_card(2), "") &&
+           !strcmp(whatsnew_notes(2), "no list"));
+    assert(!whatsnew_version(3) && whatsnew_parse("", 0) == 0);
+    printf("what's new: the changelog's releases, their highlights and notes\n");
     printf("test_update: OK\n");
     return 0;
 }

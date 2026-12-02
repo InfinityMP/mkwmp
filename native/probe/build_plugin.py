@@ -32,6 +32,7 @@ tests/test_ingame.cpp for the host (Windows or Linux) and runs it: a fake plugin
 
     build/plugin/mod/mkwmp/mod.json
     build/plugin/mod/mkwmp/i18n/<lang>.json              (the mod's texts, which the runtime reads: i18n/*.json but map.json)
+    build/plugin/mod/mkwmp/CHANGELOG.md                  (the repository's, for Options > What's New)
     build/plugin/mod/mkwmp/plugin/mkwmp.dll, mkwmp.so    (only libraries with mkw_plugin_init go in plugin/: the
                                                          runtime loads every one there)
     build/plugin/mod/mkwmp/mkwmp-voice.dll, libmkwmp-voice.so   (when native/voice built them; the probe's home is
@@ -113,6 +114,8 @@ NATIVE_UI = NATIVE_UI + ["ui/page_privacy.c", "ui/page_welcome.c"]
 NATIVE_UI = NATIVE_UI + ["online/update.c", "ui/page_about.c", "updater/upd_semver.c"]
 # Options > Anti-cheat: the switch of the real-time cheat checks (ui/page_anticheat.c; achook.c reads it)
 NATIVE_UI = NATIVE_UI + ["ui/page_anticheat.c"]
+# Options > What's New: CHANGELOG.md (put in the mod's folder by --package), a card per release (ui/page_whatsnew.c)
+NATIVE_UI = NATIVE_UI + ["ui/page_whatsnew.c"]
 # M9, the texts in the menu language: ui/strings.c asks the runtime, which reads the mod's catalogs (i18n/<lang>.json,
 # written by tools/i18n/mod_catalog.py, copied into the mod's folder by --package). No translation is compiled in.
 STRINGS = ["ui/strings.c"]
@@ -565,6 +568,10 @@ def package(version):
         sys.exit("build_plugin.py --package: no plugin library was built")
     package_catalogs(root, mod)
     package_updater(root, mod)
+    # Options > What's New reads it from the mod's folder (ui/page_whatsnew.c); LF only, as the repository's text
+    changelog = HERE.parent.parent / "CHANGELOG.md"
+    (mod / "CHANGELOG.md").write_bytes(changelog.read_bytes().replace(b"\r\n", b"\n"))
+    print("package:", (mod / "CHANGELOG.md").relative_to(root), flush=True)
     meta = {"title": "MKWMP online play", "version": version, "has_plugin": True}
     (mod / "mod.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     z = OUT / "mkwmp-mod.zip"

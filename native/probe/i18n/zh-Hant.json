@@ -707,5 +707,9 @@
  "welcome.taken_hint": "不是你的？請在上方輸入其他名稱。",
  "welcome.title": "歡迎使用 MKWMP",
  "welcome.use_pin": "使用",
- "welcome.wait": "請等待伺服器回應。"
+ "welcome.wait": "請等待伺服器回應。",
+ "whatsnew.caption": "MKWMP 每個版本的變更",
+ "whatsnew.empty": "無法取得變更清單。",
+ "whatsnew.this_version": "目前版本",
+ "whatsnew.title": "更新內容"
 }
