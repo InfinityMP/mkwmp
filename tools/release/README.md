@@ -1,18 +1,20 @@
 # Releasing MKWMP
 
-Manual, from two machines; nothing is released by CI. The detail is in the header of each script. A release is the
-**MKWMP mod** for mkw-recomp and the **server**, nothing else: the MKWMP launcher was retired in 1.6.5 and is no
-longer built (1.7.0 is the first release without it).
+Manual, from this Windows PC; nothing is released by CI. A release is the **MKWMP mod** for mkw-recomp and the
+**server**, nothing else: the MKWMP launcher was retired in 1.6.5 and is no longer built (1.7.0 is the first release
+without it). The detail is in the header of each script.
 
-1. Set the version in `VERSION` (and `version` in `rust/Cargo.toml` when the server changed). Write the notes at the
-   top of `tools/release/notes.md` and the section in `CHANGELOG.md`. The release gets only that top section (up to
-   its first `---`), never the older versions below it. The notes say what this version changes: no line on how old
-   versions update and no "Nextendo is experimental" note.
-2. Mac: `tools/release/release.sh draft` (the server, the draft).
-3. Windows: `tools/release/windows.ps1 -Zig <zig.exe>` (the mod with voice chat and the camera, for Windows and
-   Linux; one working file uploaded to the draft).
-4. Mac: `tools/release/release.sh publish --dry-run`, then `tools/release/release.sh publish` (the two zips, the
-   signed `SHA256SUMS`, publish).
+1. Set the version in `VERSION` (and `version` in `rust/Cargo.toml`). Write the notes at the top of
+   `tools/release/notes.md` and the section in `CHANGELOG.md`. The release gets only that top section (up to its first
+   `---`), never the older versions below it. The notes say what this version changes: no line on how old versions
+   update and no "Nextendo is experimental" note. Commit and push.
+2. `tools/release/release.ps1 -Zig <zig.exe> -DryRun`: builds the server (Linux and Windows) and the mod (with voice
+   chat and the camera, for Windows and Linux), makes the two zips and signs `SHA256SUMS`; creates the draft when
+   there is none. Nothing is uploaded.
+3. `tools/release/release.ps1 -Zig <zig.exe>`: the same, then uploads, checks the four assets and publishes.
+
+The release key is `~/.mkwmp/release-ed25519.key` on this PC (or `MKWMP_RELEASE_KEY`): never in a repository, never
+printed. `windows.ps1` alone builds the mod package; `release.sh` is the former Mac flow, kept for reference.
 
 The release holds exactly four assets: `mkwmp-mod-<version>.zip`, `mkwmp-server-<version>.zip`, `SHA256SUMS` and
 `SHA256SUMS.sig` (`# mkwmp <version>` in the signed list, the release key on the Mac).
