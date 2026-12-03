@@ -753,7 +753,7 @@ fn a_newer_rom_meets_only_its_own() {
     let w = World::new(policy);
     let mut ps: Vec<Player> = ["ana", "bia", "caio", "duda"].iter().map(|n| sign_in(&w, &dev_ticket(n))).collect();
     for (i, p) in ps.iter_mut().enumerate() {
-        search_rom(&w, p, "Normal24", if i % 2 == 0 { "cv13" } else { "cv14" }).unwrap();
+        search_rom(&w, p, "Normal24", if i % 2 == 0 { "cv13" } else { "cv15" }).unwrap();
     }
     let s: Vec<String> = ps.iter_mut().map(|p| assignment(p).expect("full lobby assigns").0).collect();
     assert_eq!(s[0], s[2], "the two 1.8.0 players");
@@ -763,6 +763,22 @@ fn a_newer_rom_meets_only_its_own() {
     let r = w.unary(ps[1].conn, "/nn.npln.ugcstore.v1.Ugcstore/BulkGetDocuments", Some(&ps[1].token), &bulk).unwrap();
     let doc = Fields::decode(wire::bytes_field(wire::bytes_field(&r, 1).unwrap().unwrap(), 2).unwrap().unwrap()).unwrap();
     assert_eq!(doc.get("RatingCoefficient"), Some(&Value::Double(1.0)));
+}
+
+#[test]
+fn game_180_and_190_never_meet() {
+    // 1.8.0 (cv13) and 1.9.0 (cv14, live 2026-12-03): Pia lets them mesh, the courses do not.
+    let mut policy = Policy::default();
+    policy.capacity.insert("Normal24".into(), 2);
+    let w = World::new(policy);
+    let mut ps: Vec<Player> = ["ana", "bia", "caio", "duda"].iter().map(|n| sign_in(&w, &dev_ticket(n))).collect();
+    for (i, p) in ps.iter_mut().enumerate() {
+        search_rom(&w, p, "Normal24", if i % 2 == 0 { "cv13" } else { "cv14" }).unwrap();
+    }
+    let s: Vec<String> = ps.iter_mut().map(|p| assignment(p).expect("full lobby assigns").0).collect();
+    assert_eq!(s[0], s[2]);
+    assert_eq!(s[1], s[3]);
+    assert_ne!(s[0], s[1]);
 }
 
 #[test]

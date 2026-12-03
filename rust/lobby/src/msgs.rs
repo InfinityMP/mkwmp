@@ -145,8 +145,9 @@ pub const GAME_100: &str = "1.0.0";
 pub const GAME_180: &str = "1.8.0";
 pub const GAME_190: &str = "1.9.0";
 
-/// The rom ids ("cv<N>", the Player's `rom_id`) seen live, and their versions.
-const ROMS: &[(&str, &str)] = &[("cv1", GAME_100), ("cv13", GAME_180)];
+/// The rom ids ("cv<N>", the Player's `rom_id`) seen live, and their versions. 1.9.0's cv14:
+/// live 2026-12-03 (PC + Deck on mkw-recomp 0.1.22, a race to the referee's final result).
+const ROMS: &[(&str, &str)] = &[("cv1", GAME_100), ("cv13", GAME_180), ("cv14", GAME_190)];
 
 /// A rom id with no row in `ROMS` is its own version key (a newer game meets only its own),
 /// interned here; past this many distinct ids, the rest share one key.
@@ -620,6 +621,7 @@ mod tests {
         assert!(std::ptr::eq(player_game(&p(v_next.clone())).0.unwrap(), player_game(&p(v_next)).0.unwrap()));
         assert!(npln_147(Some("cv99")) && npln_147(Some(GAME_180)) && !npln_147(Some(GAME_100)) && !npln_147(None));
         assert_eq!(player_game(&p(v180.clone().with("rom_id", Value::str("bad id!")))).0, Some(UNKNOWN_ROM));
+        assert_eq!(player_game(&p(v180.clone().with("rom_id", Value::str("cv14")))).0, Some(GAME_190));
         // No rom id: npln_user_id still says 1.8.0.
         let mut no_rom = v180;
         no_rom.remove("rom_id");
