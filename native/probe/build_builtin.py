@@ -10,7 +10,7 @@ The host builds the mod into its executable from this folder (`tools/build/build
 script writes from build_plugin.py's lists, so a new source of the plugin is picked up here too:
 
   - the plugin's sources (core, PLUGIN_ONLY, the backend), compiled with MKWMP_BUILTIN=1: the runtime's settings
-    are PW_* there (hacks.c, overlay.c) and the mod updates with the title, not by itself (online/update.c);
+    are MKWMP_* there (hacks.c, overlay.c) and the mod updates with the title, not by itself (online/update.c);
   - no in-game overlay of the mod's own (its C++ and its #embed fonts: ingame_none.c answers "no overlay"), no Wine
     controller fix, no camera or voice library (plat_dl_open answers NULL on the console);
   - the platform: plat_net_posix.c for sockets, and for the PS5 plat_ps5.c (no /proc, no dlopen), plat_secret_ps5.c
@@ -155,7 +155,7 @@ def check(zig, m):
     flags = (["-std=gnu11", "-O1", "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter", "-fvisibility=hidden"]
              + [f"-I{HERE / d}" for d in m["include"] + t["include"]]
              + [f"-D{d}" for d in m["defines"] + t["defines"]]
-             + ["-Dmkw_plugin_init=pw_plugin_mkwmp_init", "-Dmkw_ui_init=pw_plugin_mkwmp_ui_init"])
+             + ["-Dmkw_plugin_init=mkwmp_plugin_mkwmp_init", "-Dmkw_ui_init=mkwmp_plugin_mkwmp_ui_init"])
     obj = OUT / "check"
     obj.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(OUT / "zig-cache"), ZIG_LOCAL_CACHE_DIR=str(OUT / "zig-cache"))
@@ -175,9 +175,9 @@ def check(zig, m):
     # then linked, with a main standing in for the host's plugin table: a function the list misses, or one FreeBSD's
     # libc lacks, is an undefined symbol here (the console's libc may lack more: its link is the real test)
     main_c = obj / "stub_main.c"
-    main_c.write_text("int pw_plugin_mkwmp_init(const void *api, unsigned version, const char **message);\n"
-                      "int pw_plugin_mkwmp_ui_init(const void *ui, unsigned version, const char **message);\n"
-                      "int main(void) { return pw_plugin_mkwmp_init(0, 0, 0) + pw_plugin_mkwmp_ui_init(0, 0, 0); }\n"
+    main_c.write_text("int mkwmp_plugin_mkwmp_init(const void *api, unsigned version, const char **message);\n"
+                      "int mkwmp_plugin_mkwmp_ui_init(const void *ui, unsigned version, const char **message);\n"
+                      "int main(void) { return mkwmp_plugin_mkwmp_init(0, 0, 0) + mkwmp_plugin_mkwmp_ui_init(0, 0, 0); }\n"
                       # the console's own system libraries, which FreeBSD has not (the title links them from the SDK)
                       "int sceSystemServiceLaunchWebBrowser(const char *uri, void *param) { (void)uri, (void)param; return -1; }\n"
                       "int sceNetInit(void) { return 0; }\n"

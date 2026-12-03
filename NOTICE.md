@@ -38,15 +38,15 @@ The third-party sources are fetched by `native/voice/fetch.ps1` (or `fetch.py`) 
 tarballs, pinned by SHA-256. Each tarball's own `COPYING`/`LICENSE` carries the full license text.
 The release zip includes those texts under `licenses/`.
 
-## PortWorld-PS5
+## MKWMP-PS5 and PortWorld-PS5
 
-On the PS5 the MKWMP mod runs inside PortWorld-PS5 by elmonomalvad0
-(github.com/elmonomalvad0/PortWorld-PS5), a native PS5 port of the game, released under the GNU General Public
-License, version 3 or later. PortWorld links the mod into its own title as a built-in plugin, from
-`native/probe/builtin-plugin.json` (written by `native/probe/build_builtin.py`). This repository contains no PortWorld
-code, and MKWMP does not ship PortWorld. A title built from both is a combined work under the GPL, version 3 or later:
-whoever distributes it must offer the complete corresponding source of both. MKWMP is not affiliated with or endorsed
-by PortWorld's author or by the game's publisher.
+On the PS5 the MKWMP mod runs inside MKWMP-PS5 (github.com/anarqz/mkwmp-ps5), a native PS5 port of the game built on
+PortWorld-PS5 by elmonomalvad0 (github.com/elmonomalvad0/PortWorld-PS5), released under the GNU General Public
+License, version 3 or later. MKWMP-PS5 carries this repository as a git submodule and links the mod into its own title
+as a built-in plugin, from `native/probe/builtin-plugin.json` (written by `native/probe/build_builtin.py`). This
+repository contains no PortWorld code, and the mod's releases do not ship it. A title built from both is a combined
+work under the GPL, version 3 or later: whoever distributes it must offer the complete corresponding source of both.
+MKWMP is not affiliated with or endorsed by PortWorld's author or by the game's publisher.
 
 The PS5 build reads the console's random numbers (`kern.arandom`) and looks names up through the console's own
 resolver, as PS5SX2's HTTPS client does (Swordpdf/PS5SX2, GPL-3.0-or-later). Only the approach was followed; none of

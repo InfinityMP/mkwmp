@@ -186,14 +186,14 @@ python native/probe/build_plugin.py --target all --package     # -> native/probe
 
 `--zig PATH` picks the Zig binary. `native/voice` and `native/camera` build the voice and camera libraries the mod packs when they're present.
 
-**On the PS5 ([PortWorld-PS5](https://github.com/elmonomalvad0/PortWorld-PS5))**
+**On the PS5 ([MKWMP-PS5](https://github.com/anarqz/mkwmp-ps5))**
 
-PortWorld-PS5 is a native PS5 port of the game. The console loads no libraries, so PortWorld links the mod into its own title as a built-in plugin instead of loading it from a `mods` folder:
+MKWMP-PS5 is a native PS5 port of the game, built on [PortWorld-PS5](https://github.com/elmonomalvad0/PortWorld-PS5) by elmonomalvad0. It carries this repository as a git submodule. The console loads no libraries, so MKWMP-PS5 links the mod into its own title as a built-in plugin instead of loading it from a `mods` folder:
 
 ```sh
 python native/probe/build_builtin.py           # writes builtin-plugin.json, fetches mbedTLS and Mozilla's CA roots (SHA-256 pinned)
 python native/probe/build_builtin.py --check   # compiles and links the PS5 sources for x86_64-freebsd with Zig
-# then, in PortWorld-PS5:  tools/build/build.py --target ps5 --plugin <this repo>/native/probe
+# then, in MKWMP-PS5:  tools/build/build.py --target ps5 --plugin <this repo>/native/probe
 ```
 
 The PS5 build defines `MKWMP_BUILTIN`. It has its own platform files (`plat_*_ps5.c`), HTTPS over mbedTLS with Mozilla's roots compiled in, name lookups through the console's resolver, and the Nextendo sign-in in the console's browser. Voice and camera are off there.
@@ -258,7 +258,7 @@ Requests that help obtain or copy games, keys or firmware, unlock paid content o
 ## Credits and license
 
 - Built on **[mkw-recomp](https://github.com/adriadam10/mkw-recomp)**, a static recompilation of MKW by [Adrià](https://github.com/adriadam10), released under the MIT License. Its new interface (0.1.21) comes from MKWMP's launcher.
-- On the PS5, MKWMP runs inside **[PortWorld-PS5](https://github.com/elmonomalvad0/PortWorld-PS5)**, a native PS5 port of the game by [elmonomalvad0](https://github.com/elmonomalvad0), released under the GNU General Public License, version 3 or later. PortWorld builds this mod into its title (see "On the PS5" above). This repository contains none of PortWorld's code. A PS5 title built with the mod is a combined work under the GPL, version 3 or later: whoever distributes one must offer its complete source, both PortWorld's and MKWMP's.
+- On the PS5, MKWMP runs inside **[MKWMP-PS5](https://github.com/anarqz/mkwmp-ps5)**, a native PS5 port of the game built on **[PortWorld-PS5](https://github.com/elmonomalvad0/PortWorld-PS5)** by [elmonomalvad0](https://github.com/elmonomalvad0), released under the GNU General Public License, version 3 or later. MKWMP-PS5 builds this mod into its title (see "On the PS5" above). This repository contains none of PortWorld's code. A PS5 title built with the mod is a combined work under the GPL, version 3 or later: whoever distributes one must offer its complete source, both the port's and MKWMP's.
 - Third-party components and their licenses: [NOTICE.md](NOTICE.md). The art in this repository is MKWMP's own.
 
 MKWMP is free software under the **GNU General Public License, version 3 or later**. See [LICENSE](LICENSE).

@@ -228,7 +228,7 @@ void plat_file_write(PlatFile *f, const void *p, size_t n) {
     }
 }
 
-// ---- environment: the title's own (the host's PW_* settings come through the plugin API's cfg_get instead)
+// ---- environment: the title's own (the host's MKWMP_* settings come through the plugin API's cfg_get instead)
 int plat_getenv(const char *name, char *buf, size_t cap) {
     const char *v = getenv(name);
     if (!v) return 0;
