@@ -2300,6 +2300,8 @@ void npln_on_online_requested(void (*fn)(void)) { g_on_online_requested = fn; }
 static int (*g_decide)(void);
 static volatile int32_t g_decided;
 void npln_engage_unconfigured(int (*decide)(void)) { g_decide = decide; }
+static int (*g_changed)(void);
+void npln_recheck_at_online(int (*changed)(void)) { g_changed = changed; }
 
 static void (*g_on_online_click)(int active);
 void npln_on_online_click(void (*fn)(int active)) { g_on_online_click = fn; }
@@ -2325,6 +2327,12 @@ static void try_activate(void) {
     plat_lock(&lock);
     void (*requested)(void) = g_on_online_requested;
     if (!g_active && requested) requested();   // native mode: the mod's one update check of the run (never waits)
+    // decided before, but the player changed the setup in the game since (another network, server or account) and the
+    // game has not gone online with the old one: decided again from what the pages hold now
+    if (!g_active && g_decide && g_changed && plat_load(&g_decided) && !plat_load(&g_went_active) && g_changed()) {
+        mlog("online requested: the setup changed in the game since it was decided: set up again");
+        plat_store(&g_decided, 0);
+    }
     if (!g_active && g_decide && !plat_load(&g_decided)) {
         // nothing was set up when the game started: what the player set up in the game since (the mod's pages)
         if (!g_decide()) {

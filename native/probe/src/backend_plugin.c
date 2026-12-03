@@ -235,8 +235,28 @@ static void game_exiting(void *user) {
 // can set it up in the game (online_decide: npln_engage_unconfigured).
 static int g_native_capable;   // no launcher in charge and a runtime with the "ui" extension (the mod's pages)
 static int g_undecided;        // nothing set up at the start: the player's first Online Play decides (online_decide)
+static int g_set_up;           // the last decide_settings set a network up (a seat service, or the Nextendo account)
+static int g_camera;           // use_camera ran: the camera was installed for an MKWMP server at the start
+
+// The settings a decision reads, as one string: what the player can change in the mod's pages (the network, the
+// server, the account, the consent). Kept in memory only, never logged (the PIN is in it).
+enum { SETUP_KEY_MAX = 512 };
+static void setup_key(const MkwPluginApi *api, char *out, size_t cap) {
+    static const char *const keys[] = {"play_on", "server", "pin_name", "pin", "consent18", "nx_pid"};
+    size_t n = 0;
+    out[0] = 0;
+    for (size_t i = 0; i < sizeof keys / sizeof keys[0] && n + 1 < cap; i++) {
+        char v[256] = "";
+        api->setting_get(keys[i], v, sizeof v);
+        int w = snprintf(out + n, cap - n, "%s\x1f", v);
+        if (w < 0) break;
+        n += (size_t)w < cap - n ? (size_t)w : cap - n - 1;
+    }
+}
+static char g_decided_key[SETUP_KEY_MAX];   // setup_key at the last decision
 
 static int decide_settings(const MkwPluginApi *api) {
+    setup_key(api, g_decided_key, sizeof g_decided_key);
     char consent[8] = "", server[256] = "", pin[16] = "", pin_name[64] = "", voice[8] = "";
     api->setting_get("consent18", consent, sizeof consent);
     api->setting_get("server", server, sizeof server);
@@ -302,16 +322,35 @@ static int decide_settings(const MkwPluginApi *api) {
     return 1;
 }
 
-// npln_engage_unconfigured: the player's first Online Play found nothing set up at the start; what the mod's pages set
-// up in the game since. On the game's thread, before the seat or the session is asked for.
+// npln_recheck_at_online: the setup the mod's pages hold differs from the one decided (the player switched the network,
+// the server or the account in the game; it has not gone online yet). On the game's thread.
+static int setup_changed(void) {
+    char now[SETUP_KEY_MAX];
+    setup_key(g_api, now, sizeof now);
+    int changed = strcmp(now, g_decided_key) != 0;
+    memset(now, 0, sizeof now);
+    return changed;
+}
+
+// npln_engage_unconfigured: the player's Online Play found nothing set up at the start, or a setup the player changed
+// in the game since (npln_recheck_at_online); what the mod's pages hold now. On the game's thread, before the seat or
+// the session is asked for.
 static int online_decide(void) {
-    if (!decide_settings(g_api)) return 0;
+    if (g_set_up) {   // what the last decision set up goes first: its seat, its account, its backend
+        mkwmp_log("plugin: the network or account changed in the game since the start: the old setup is let go");
+        seatd_stop();
+        mkwmp_config_forget_account();
+        g_set_up = 0;
+    }
+    if (!(g_set_up = decide_settings(g_api))) return 0;
     // what mkw_plugin_init did after the mode for a network set up from the start
     if (mkwmp_config_nextendo()) {
         friends_set_source(NULL);   // the session's friends (nx_local_request), not the MKWMP friends service's
         camera_set_off_reason("not available on Nextendo Network");
-    } else if (g_mode == MKWMP_MODE_NATIVE) {
-        friends_set_source(friendsvc_local_request);
+    } else {
+        if (g_mode == MKWMP_MODE_NATIVE) friends_set_source(friendsvc_local_request);
+        // the camera goes in before the game loads: started on Nextendo, it stays off for this run
+        if (!g_camera) camera_set_off_reason("the network was switched in the game: start the game again for the camera");
     }
     return 1;
 }
@@ -339,12 +378,17 @@ static void use_settings(const MkwPluginApi *api) {
         api->on_exit(game_exiting, NULL);
     else
         mkwmp_log("plugin: runtime without on_exit: the seat is freed by the server's timeout");
-    if (decide_settings(api) || !g_native_capable) return;
-    // Nothing set up, and the mod's pages can set it up in the game (the runtime's overlay: a console has no start
-    // screen): the overrides go in dormant all the same, and the player's Online Play decides (online_decide).
+    g_set_up = decide_settings(api);
+    if (g_native_capable) {
+        // The mod's pages can change the setup in the game until it goes online (the runtime's overlay: a console has
+        // no start screen). Online Play takes what they hold then: decided anew when it differs (online_decide).
+        npln_engage_unconfigured(online_decide);
+        npln_recheck_at_online(setup_changed);
+    }
+    if (g_set_up || !g_native_capable) return;
+    // Nothing set up: the overrides go in dormant all the same, and the player's Online Play decides (online_decide).
     g_needs_setup = 0;
     g_undecided = 1;
-    npln_engage_unconfigured(online_decide);
     mkwmp_log("plugin: online play is not set up yet: it can be in the game (the Online tab); Online Play decides");
 }
 
@@ -627,9 +671,11 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
         nnssl_register();   // ghost data: the game's HTTPS transfers of document attachments (nnssl.h)
     } else if (g_active) {
         use_camera(api, api_version);   // the GameChat camera: 1.8.0 on plugin API 3, else off (logged)
-        // not decided yet (Online Play decides): Nextendo's ghost transfers too, which only go in before the game loads;
-        // online_decide turns the camera off if it is Nextendo
-        if (g_undecided) nnssl_register();
+        g_camera = 1;
+        // Online Play may still decide on Nextendo (nothing set up yet, or the network switched in the mod's pages):
+        // Nextendo's ghost transfers too, which only go in before the game loads; online_decide turns the camera off
+        // if it is Nextendo. MKWMP servers issue no attachment links: the overrides stay unused there.
+        if (g_undecided || g_native_capable) nnssl_register();
     }
     else {
         mkwmp_log("camera: off: online play is not set up");

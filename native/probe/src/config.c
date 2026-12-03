@@ -196,6 +196,15 @@ void mkwmp_config_use_direct(const char *name) {
     loaded = 0;
 }
 
+void mkwmp_config_forget_account(void) {
+    g_direct = g_direct_voice_port = 0;
+    g_direct_name[0] = 0;
+    g_own_nextendo = 0;
+    g_own_nextendo_name[0] = 0;
+    g_backend = -1;   // the next read takes the backend the next mkwmp_config_use_* names
+    loaded = 0;
+}
+
 void mkwmp_config_set_voice_port(int port) {
     g_direct_voice_port = port;
     if (cfg.direct) cfg.voice_port = port;

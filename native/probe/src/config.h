@@ -52,6 +52,10 @@ void mkwmp_config_use_direct(const char *name);
 // nextendo.c's source, the friends by online/nx_friends.c), named name, and its backend is Nextendo whatever a
 // mkwmp.toml says, with no server, ticket or voice. A mkwmp.toml with a `launcher` key still wins.
 void mkwmp_config_use_nextendo(const char *name);
+// Undoes mkwmp_config_use_direct and mkwmp_config_use_nextendo, and the backend the first read kept: the player changed
+// the network or the account in the game before it went online (a console has no start screen), and the next
+// mkwmp_config_use_* sets it up anew. What mkwmp.toml says (and mkwmp_config_ignore_launcher) stays.
+void mkwmp_config_forget_account(void);
 // The mod, when the launcher a leftover mkwmp.toml names is not running: forget that launcher (and the file).
 void mkwmp_config_ignore_launcher(void);
 // The voice relay's port as the seat server announced it (direct mode; 0 = voice off).

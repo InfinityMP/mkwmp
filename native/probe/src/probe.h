@@ -25,6 +25,11 @@ void npln_on_online_requested(void (*fn)(void));
 // beginning would, 0 keeps the game offline (the runtime's no-network) until a later Online Play. Without a name the
 // game's nickname stays the runtime's (the player's profile).
 void npln_engage_unconfigured(int (*decide)(void));
+// With npln_engage_unconfigured also for a start that was set up: at each Online Play until the game first went online,
+// changed() says whether the setup the mod's pages hold now (network, server, account, consent) differs from the one
+// decided; 1 has decide() run again on it. The player may switch the network in the game before going online (a
+// console has no start screen). On the game's thread, must not wait on the network. NULL: none.
+void npln_recheck_at_online(int (*changed)(void));
 // fn(active) at each Online Play the player picks (the game's network request; not the boot sign-in), on the game's
 // thread, after the probe tried to go online: active 1 when the game is online now (or was already). It must not
 // wait. NULL: none. Set before the game runs.
