@@ -188,6 +188,16 @@ async fn stream<B: Backend>(req: Request<RecvStream>, mut respond: SendResponse<
     let path = req.uri().path().to_string();
     let authority = req.uri().authority().map(|a| a.to_string()).unwrap_or_default();
     let token = bearer(req.headers()).map(str::to_string);
+    if dump_filter().is_some_and(|f| path.contains(f)) {
+        // The request headers too (user-agent and the like tell game builds apart), never the token.
+        let shown: Vec<String> = req
+            .headers()
+            .iter()
+            .filter(|(k, _)| *k != http::header::AUTHORIZATION && *k != http::header::COOKIE)
+            .map(|(k, v)| format!("{k}={}", String::from_utf8_lossy(v.as_bytes())))
+            .collect();
+        line(format!("dump conn {conn} stream {sid} {path} headers: {}", shown.join(" ")));
+    }
     let (tx, mut rx) = mpsc::unbounded_channel();
 
     let mut head = Response::new(());

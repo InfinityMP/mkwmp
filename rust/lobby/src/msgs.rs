@@ -136,29 +136,75 @@ pub fn latency_servers(spec: Option<&str>) -> Vec<u8> {
     Msg::new().msg(1, &server).into_bytes()
 }
 
-/// Game versions the lobby keeps apart: Pia's header version byte differs (0x0F vs 0x10)
-/// and each drops the other's packets, so they can never share a mesh
-/// (research/docs/GAME-1.8.0-PROTOCOL.md 3, 5).
+/// Game versions the lobby keeps apart. 1.0.0 and 1.8.0: Pia's header version byte differs
+/// (0x0F vs 0x10) and each drops the other's packets (research/docs/GAME-1.8.0-PROTOCOL.md 3,
+/// 5). 1.8.0 and 1.9.0 share Pia's bytes but not the game's (research GAME-1.9.0-ADDRESSES.md
+/// 6): kept apart too, as the game's own matchmaking does (its `batching_key` starts with the
+/// rom id).
 pub const GAME_100: &str = "1.0.0";
 pub const GAME_180: &str = "1.8.0";
+pub const GAME_190: &str = "1.9.0";
 
-/// The game version a Player (field 2 = attributes, `{1: entry{1 key, 2 Value}}`) belongs to:
-/// 1.8.0 adds `npln_user_id` and `clutch_id` (builder 0x20ffc50); 1.0.0 sends `rom_id`,
-/// `batching_key`, `course_id`. None when the Player carries no attributes. Also returns
-/// `rom_id` ("cv<N>": cv1 on 1.0.0, cv13 on 1.8.0, live T1 2026-11-18), for the logs.
+/// The rom ids ("cv<N>", the Player's `rom_id`) seen live, and their versions.
+const ROMS: &[(&str, &str)] = &[("cv1", GAME_100), ("cv13", GAME_180)];
+
+/// A rom id with no row in `ROMS` is its own version key (a newer game meets only its own),
+/// interned here; past this many distinct ids, the rest share one key.
+const MAX_UNKNOWN_ROMS: usize = 32;
+const UNKNOWN_ROM: &str = "unknown-rom";
+
+fn rom_key(rom: &str) -> &'static str {
+    if let Some((_, game)) = ROMS.iter().find(|(r, _)| *r == rom) {
+        return game;
+    }
+    if rom.is_empty() || rom.len() > 16 || !rom.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+        return UNKNOWN_ROM;
+    }
+    static SEEN: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
+    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(k) = seen.iter().find(|k| **k == rom) {
+        return k;
+    }
+    if seen.len() >= MAX_UNKNOWN_ROMS {
+        return UNKNOWN_ROM;
+    }
+    let k: &'static str = Box::leak(rom.to_owned().into_boxed_str());
+    seen.push(k);
+    k
+}
+
+/// Whether a version has 1.8.0's protocol additions (GameSession size fields, the extra
+/// rating keys, user session counts in results): every version but 1.0.0.
+pub fn npln_147(game: Option<&str>) -> bool {
+    game.is_some_and(|g| g != GAME_100)
+}
+
+/// The game version a Player (field 2 = attributes, `{1: entry{1 key, 2 Value}}`) belongs to,
+/// keyed by `rom_id` ("cv<N>": cv1 on 1.0.0, cv13 on 1.8.0, live T1 2026-11-18; an id not in
+/// `ROMS` is a version of its own). Without a rom id, 1.8.0's `npln_user_id` (builder
+/// 0x20ffc50) still says 1.8.0. None when the Player carries no attributes. Also returns the
+/// rom id, for the logs.
 pub fn player_game(player: &[u8]) -> (Option<&'static str>, Option<String>) {
     let Some(attrs) = wire::bytes_field(player, 2).ok().flatten().and_then(|a| Fields::decode(a).ok()) else {
         return (None, None);
     };
     let rom = attrs.get("rom_id").and_then(Value::as_str).map(str::to_owned);
-    let game = if attrs.contains("npln_user_id") {
-        Some(GAME_180)
-    } else if attrs.contains("rom_id") {
-        Some(GAME_100)
-    } else {
-        None
+    let game = match rom.as_deref() {
+        Some(r) => Some(rom_key(r)),
+        None if attrs.contains("npln_user_id") => Some(GAME_180),
+        None => None,
     };
     (game, rom)
+}
+
+/// A Player's attributes as `key=value` pairs, for the logs (what a new game version adds).
+pub fn player_attrs(player: &[u8]) -> String {
+    wire::bytes_field(player, 2)
+        .ok()
+        .flatten()
+        .and_then(|a| Fields::decode(a).ok())
+        .map(|f| f.0.iter().map(|(k, v)| format!("{k}={v:?}")).collect::<Vec<_>>().join(" "))
+        .unwrap_or_default()
 }
 
 /// Matchmaking configs 1.8.0 added (mode 7) whose capacity and referee rules are not known yet.
@@ -379,7 +425,7 @@ pub fn bulk_get_names(buf: &[u8]) -> Result<Vec<String>> {
 /// unguarded; a missing RatingCoefficient would read 0.0. 1.0.0 gets exactly what it always did.
 pub fn bulk_get_result(name: &str, game: Option<&str>) -> Vec<u8> {
     let mut fields = Fields::new().with("Rating", Value::Double(1500.0));
-    if game == Some(GAME_180) {
+    if npln_147(game) {
         fields = fields
             .with("RaceCount", Value::Int(0))
             .with("RatingDisplay", Value::Int(1500))
@@ -566,8 +612,18 @@ mod tests {
         let p = |attrs: Fields| Msg::new().bytes(1, "u").msg(2, &attrs.encode()).into_bytes();
         let v100 = Fields::new().with("rom_id", Value::str("cv1")).with("batching_key", Value::str("cv1_world0")).with("course_id", Value::Int(3));
         assert_eq!(player_game(&p(v100.clone())), (Some(GAME_100), Some("cv1".into())));
-        let v180 = v100.with("npln_user_id", Value::str("abc")).with("clutch_id", Value::str(""));
-        assert_eq!(player_game(&p(v180)).0, Some(GAME_180));
+        let v180 = v100.clone().with("rom_id", Value::str("cv13")).with("npln_user_id", Value::str("abc")).with("clutch_id", Value::str(""));
+        assert_eq!(player_game(&p(v180.clone())), (Some(GAME_180), Some("cv13".into())));
+        // A rom id with no row is a version of its own: never 1.8.0's, the same key every time.
+        let v_next = v180.clone().with("rom_id", Value::str("cv99"));
+        assert_eq!(player_game(&p(v_next.clone())).0, Some("cv99"));
+        assert!(std::ptr::eq(player_game(&p(v_next.clone())).0.unwrap(), player_game(&p(v_next)).0.unwrap()));
+        assert!(npln_147(Some("cv99")) && npln_147(Some(GAME_180)) && !npln_147(Some(GAME_100)) && !npln_147(None));
+        assert_eq!(player_game(&p(v180.clone().with("rom_id", Value::str("bad id!")))).0, Some(UNKNOWN_ROM));
+        // No rom id: npln_user_id still says 1.8.0.
+        let mut no_rom = v180;
+        no_rom.remove("rom_id");
+        assert_eq!(player_game(&p(no_rom)), (Some(GAME_180), None));
         assert_eq!(player_game(&Msg::new().bytes(1, "u").into_bytes()), (None, None));
         assert_eq!(player_game(b""), (None, None));
         assert!(unsupported_mode("Clutch24") && unsupported_mode("ClutchSurvival24") && !unsupported_mode("Normal24"));

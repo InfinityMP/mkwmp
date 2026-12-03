@@ -215,7 +215,7 @@ impl Lobby {
     fn new(mode: &str, game: Option<&'static str>, capacity: usize, now: f64) -> Self {
         let id = Uuid::new_v4();
         let mut referee = Referee::new(id.to_string());
-        referee.session_count = game == Some(crate::msgs::GAME_180);
+        referee.session_count = crate::msgs::npln_147(game);
         Self {
             id,
             mode: mode.to_owned(),

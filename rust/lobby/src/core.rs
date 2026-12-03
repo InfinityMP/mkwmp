@@ -1115,8 +1115,9 @@ impl State {
         let player = req.players.first().cloned().unwrap_or_default();
         let (game, rom) = msgs::player_game(&player);
         self.note_game(&uid, game);
+        let player_log = player.clone();
         let id = self.mm.create(&user, &req.mode, player, req.players.len());
-        info!(user = %uid, mode = %req.mode, ticket = %id, game = game.unwrap_or("unknown"), rom_id = rom.as_deref().unwrap_or("-"), "ticket created");
+        info!(user = %uid, mode = %req.mode, ticket = %id, game = game.unwrap_or("unknown"), rom_id = rom.as_deref().unwrap_or("-"), attrs = %msgs::player_attrs(&player_log), "ticket created");
         Ok(ticket_name(&tenant, &id.to_string()))
     }
 
@@ -1176,7 +1177,7 @@ impl State {
             .collect();
         let member_refs: Vec<Member<'_>> = members.iter().map(|(u, p)| Member { user: u, player: p }).collect();
         let gamesync = (self.cfg.gamesync_host.as_str(), self.cfg.gamesync_port);
-        let size = (lobby.game == Some(msgs::GAME_180)).then(|| (lobby.maxu(&self.mm.policy), members.len()));
+        let size = msgs::npln_147(lobby.game).then(|| (lobby.maxu(&self.mm.policy), members.len()));
         let mut done = Vec::new();
         for tid in &a.recipients {
             let Some(t) = self.mm.tickets.get(tid) else { continue };

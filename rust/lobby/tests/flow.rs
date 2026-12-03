@@ -674,19 +674,28 @@ fn room_id_scanning_and_sign_in_floods_are_rate_limited() {
 
 /// A Player as game 1.0.0 (rom_id, batching_key, course_id) or 1.8.0 (+ npln_user_id, clutch_id) sends it.
 fn versioned_player(game_180: bool) -> Msg {
+    rom_player(if game_180 { "cv13" } else { "cv1" })
+}
+
+/// A Player of the game whose rom id is `rom`: cv1 = 1.0.0, any other with 1.8.0's attributes.
+fn rom_player(rom: &str) -> Msg {
     let mut attrs = Fields::new()
-        .with("rom_id", Value::str("cv1"))
-        .with("batching_key", Value::str("cv1_world0"))
+        .with("rom_id", Value::str(rom))
+        .with("batching_key", Value::str(&format!("{rom}_world0")))
         .with("course_id", Value::Int(0));
-    if game_180 {
+    if rom != "cv1" {
         attrs = attrs.with("npln_user_id", Value::str("0123456789abcdef")).with("clutch_id", Value::str(""));
     }
     Msg::new().bytes(1, "tenants/current/users/current").msg(2, &attrs.encode())
 }
 
 fn search_as(w: &World, p: &mut Player, mode: &str, game_180: bool) -> Result<(), u32> {
+    search_rom(w, p, mode, if game_180 { "cv13" } else { "cv1" })
+}
+
+fn search_rom(w: &World, p: &mut Player, mode: &str, rom: &str) -> Result<(), u32> {
     let body = Msg::new()
-        .msg(2, &Msg::new().bytes(2, format!("tenants/current/matchmakingConfigs/{mode}")).msg(4, &versioned_player(game_180)))
+        .msg(2, &Msg::new().bytes(2, format!("tenants/current/matchmakingConfigs/{mode}")).msg(4, &rom_player(rom)))
         .into_bytes();
     let reply = w.unary(p.conn, CREATE, Some(&p.token), &body)?;
     let name = wire::str_field(&reply, 1).unwrap().unwrap();
@@ -733,6 +742,27 @@ fn game_versions_never_meet() {
     let new = rating(&ps[1]);
     assert_eq!(new.get("RatingCoefficient"), Some(&Value::Double(1.0)));
     assert!(new.contains("RaceCount") && new.contains("RatingDisplay") && new.contains("DriverId") && new.contains("StickerId"));
+}
+
+#[test]
+fn a_newer_rom_meets_only_its_own() {
+    // 1.8.0 (cv13) and a newer game (its own rom id) share Pia but not the game: never one lobby. The newer one still
+    // gets 1.8.0's protocol additions (GameSession size, rating keys).
+    let mut policy = Policy::default();
+    policy.capacity.insert("Normal24".into(), 2);
+    let w = World::new(policy);
+    let mut ps: Vec<Player> = ["ana", "bia", "caio", "duda"].iter().map(|n| sign_in(&w, &dev_ticket(n))).collect();
+    for (i, p) in ps.iter_mut().enumerate() {
+        search_rom(&w, p, "Normal24", if i % 2 == 0 { "cv13" } else { "cv14" }).unwrap();
+    }
+    let s: Vec<String> = ps.iter_mut().map(|p| assignment(p).expect("full lobby assigns").0).collect();
+    assert_eq!(s[0], s[2], "the two 1.8.0 players");
+    assert_eq!(s[1], s[3], "the two newer players");
+    assert_ne!(s[0], s[1]);
+    let bulk = Msg::new().bytes(2, "docs/Rating/x").into_bytes();
+    let r = w.unary(ps[1].conn, "/nn.npln.ugcstore.v1.Ugcstore/BulkGetDocuments", Some(&ps[1].token), &bulk).unwrap();
+    let doc = Fields::decode(wire::bytes_field(wire::bytes_field(&r, 1).unwrap().unwrap(), 2).unwrap().unwrap()).unwrap();
+    assert_eq!(doc.get("RatingCoefficient"), Some(&Value::Double(1.0)));
 }
 
 #[test]
