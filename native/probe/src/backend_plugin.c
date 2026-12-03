@@ -407,13 +407,16 @@ static void crash_on(void *arg) {
 }
 static void on_online(void) {
     if (!plat_thread_start(crash_on, NULL)) mkwmp_log("plugin: online: no thread for the crash records: they stay off");
-    // "Your PC can't keep up" in online races (plugin API 7's game clock; the runtime's toasts: native mode)
+    // "Your PC can't keep up" in online races (plugin API 7's game clock; the runtime's toasts: native mode). Not in a
+    // host that builds the mod in: its advice (mkw-recomp's graphics settings, other programs) is a PC's.
+#ifndef MKWMP_BUILTIN
     if (g_mode == MKWMP_MODE_NATIVE) {
         if (g_api->size >= offsetof(MkwPluginApi, game_clock) + sizeof(void *) && g_api->game_clock)
             pacewatch_start(g_api->game_clock, npln_race_seen);
         else
             mkwmp_log("plugin: online: this mkw-recomp has no game clock (plugin API 7): the race speed is not watched");
     }
+#endif
 }
 
 static int refuse(const char **message, const char *reason) {
