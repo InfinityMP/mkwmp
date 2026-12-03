@@ -157,6 +157,8 @@
  "online.unavailable": "Serveur injoignable",
  "online.unavailable_text": "Tu joues hors ligne jusqu'à ce qu'il réponde de nouveau.",
  "online.voice_text": "Le chat vocal dans un salon entre amis : qui parle, et les joueurs que tu as mis en sourdine.",
+ "pace.text": "Cette course a tourné à %d%% de sa vitesse normale pendant %d secondes : pour les autres joueurs, c'était du lag. Baisse la résolution ou les réglages graphiques dans les Paramètres de mkw-recomp, et ferme les autres programmes.",
+ "pace.title": "Ton PC n'arrive pas à suivre",
  "privacy.consent_section": "Ton consentement",
  "privacy.cut": "La politique est trop longue pour cette page. Lis-la dans ton navigateur : {host}/privacy",
  "privacy.loading": "Lecture de la politique de {host}…",

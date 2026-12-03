@@ -159,6 +159,8 @@
  "online.unavailable": "서버에 연결할 수 없습니다",
  "online.unavailable_text": "서버가 다시 응답할 때까지 오프라인으로 플레이합니다.",
  "online.voice_text": "친구 룸의 음성 채팅: 누가 말하는지, 내가 음소거한 플레이어.",
+ "pace.text": "이 레이스가 정상 속도의 %d%%로 %d초 동안 진행되어 다른 플레이어에게는 랙처럼 보였습니다. mkw-recomp 설정에서 해상도나 그래픽 설정을 낮추고 다른 프로그램을 닫아 주세요.",
+ "pace.title": "PC가 따라가지 못하고 있습니다",
  "privacy.consent_section": "내 동의",
  "privacy.cut": "방침이 길어 이 페이지에 모두 표시할 수 없습니다. 브라우저에서 읽으세요: {host}/privacy",
  "privacy.loading": "{host}의 방침을 불러오는 중…",

@@ -321,6 +321,8 @@
  "online.unavailable_text": "サーバーから応答があるまで、オフラインでプレイします。",
  "online.voice": "ボイス",
  "online.voice_text": "フレンドルームのボイスチャット：話している人と、ミュート中のプレイヤー。",
+ "pace.text": "このレースは通常の%d%%の速度で%d秒間動作し、ほかのプレイヤーにはラグのように見えました。mkw-recompの設定で解像度やグラフィック設定を下げ、ほかのプログラムを閉じてください。",
+ "pace.title": "PCの処理が追いついていません",
  "pages.online": "オンライン",
  "privacy.accepted": "同意済み",
  "privacy.busy": "サーバーに問い合わせ中…",

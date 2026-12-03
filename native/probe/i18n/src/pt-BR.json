@@ -157,6 +157,8 @@
  "online.unavailable": "O servidor não está respondendo",
  "online.unavailable_text": "Você joga offline até ele responder de novo.",
  "online.voice_text": "Chat de voz em uma sala de amigos: quem está falando e os jogadores que você silenciou.",
+ "pace.text": "Esta corrida rodou a %d%% da velocidade normal por %d segundos e pareceu lag para os outros jogadores. Diminua a resolução ou as configurações gráficas nas Configurações do mkw-recomp e feche outros programas.",
+ "pace.title": "Seu PC não está dando conta",
  "privacy.consent_section": "Seu aceite",
  "privacy.cut": "A política é mais longa do que esta página consegue mostrar. Leia no seu navegador: {host}/privacy",
  "privacy.loading": "Lendo a política de {host}…",

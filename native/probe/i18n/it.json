@@ -321,6 +321,8 @@
  "online.unavailable_text": "Giochi offline finché non risponde di nuovo.",
  "online.voice": "Voce",
  "online.voice_text": "Chat vocale in una stanza tra amici: chi parla e i giocatori che hai silenziato.",
+ "pace.text": "Questa gara è andata al %d%% della sua velocità normale per %d secondi, e agli altri giocatori è sembrato lag. Abbassa la risoluzione o le impostazioni grafiche nelle Impostazioni di mkw-recomp e chiudi gli altri programmi.",
+ "pace.title": "Il tuo PC non riesce a stare al passo",
  "pages.online": "Online",
  "privacy.accepted": "Accettata",
  "privacy.busy": "Contatto il server…",

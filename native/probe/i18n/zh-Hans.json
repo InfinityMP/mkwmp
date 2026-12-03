@@ -321,6 +321,8 @@
  "online.unavailable_text": "在它恢复响应之前，你将离线游玩。",
  "online.voice": "语音",
  "online.voice_text": "好友房间中的语音聊天：谁在说话，以及你已静音的玩家。",
+ "pace.text": "这场比赛以正常速度的 %d%% 运行了 %d 秒，在其他玩家看来就是卡顿。请在 mkw-recomp 的设置中降低分辨率或画质设置，并关闭其他程序。",
+ "pace.title": "你的电脑跟不上",
  "pages.online": "在线",
  "privacy.accepted": "已接受",
  "privacy.busy": "正在询问服务器…",

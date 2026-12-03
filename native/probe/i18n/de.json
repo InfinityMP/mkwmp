@@ -321,6 +321,8 @@
  "online.unavailable_text": "Du spielst offline, bis er wieder antwortet.",
  "online.voice": "Sprachchat",
  "online.voice_text": "Sprachchat in einem Freundesraum: wer spricht und wen du stummgeschaltet hast.",
+ "pace.text": "Dieses Rennen lief mit %d%% seiner normalen Geschwindigkeit, %d Sekunden lang: Für die anderen Spieler sah das wie Lag aus. Senke die Auflösung oder die Grafikeinstellungen in den Einstellungen von mkw-recomp und schließe andere Programme.",
+ "pace.title": "Dein PC kommt nicht hinterher",
  "pages.online": "Online",
  "privacy.accepted": "Akzeptiert",
  "privacy.busy": "Server wird gefragt…",

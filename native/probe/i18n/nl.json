@@ -321,6 +321,8 @@
  "online.unavailable_text": "Je speelt offline totdat hij weer antwoordt.",
  "online.voice": "Spraak",
  "online.voice_text": "Voicechat in een vriendenkamer: wie er praat, en de spelers die je hebt gedempt.",
+ "pace.text": "Deze race liep op %d%% van zijn normale snelheid, %d seconden lang, wat er voor de andere spelers uitzag als lag. Verlaag de resolutie of de grafische instellingen in de Instellingen van mkw-recomp en sluit andere programma's.",
+ "pace.title": "Je pc kan het niet bijhouden",
  "pages.online": "Online",
  "privacy.accepted": "Geaccepteerd",
  "privacy.busy": "De server wordt gevraagd…",

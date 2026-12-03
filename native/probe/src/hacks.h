@@ -25,6 +25,9 @@ enum {
     HACK_SEED = 8,
     HACK_LOGIC_HZ = 32,
     HACKS_BLOCKING = HACK_TURBO | HACK_FREEZE | HACK_INPUT_SCRIPT | HACK_SEED | HACK_LOGIC_HZ,
+    // Plugin API 7: a mod's exefs code (.ips, .pchtxt) was built into the game. Not blocking: logged once when going
+    // online, for a report (a 30 FPS patch changes how the game paces itself).
+    HACK_CODE_MODS = 512,
 };
 
 // ---- the parsing (pure)

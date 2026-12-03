@@ -157,6 +157,8 @@
  "online.unavailable": "De server is niet bereikbaar",
  "online.unavailable_text": "Je speelt offline totdat hij weer antwoordt.",
  "online.voice_text": "Voicechat in een vriendenkamer: wie er praat, en de spelers die je hebt gedempt.",
+ "pace.text": "Deze race liep op %d%% van zijn normale snelheid, %d seconden lang, wat er voor de andere spelers uitzag als lag. Verlaag de resolutie of de grafische instellingen in de Instellingen van mkw-recomp en sluit andere programma's.",
+ "pace.title": "Je pc kan het niet bijhouden",
  "privacy.consent_section": "Je toestemming",
  "privacy.cut": "Het beleid is langer dan deze pagina kan tonen. Lees het in je browser: {host}/privacy",
  "privacy.loading": "Het beleid van {host} wordt gelezen…",

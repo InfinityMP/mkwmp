@@ -321,6 +321,8 @@
  "online.unavailable_text": "Jogas offline até ele voltar a responder.",
  "online.voice": "Voz",
  "online.voice_text": "Chat de voz numa sala de amigos: quem está a falar e os jogadores que silenciaste.",
+ "pace.text": "Esta corrida correu a %d%% da velocidade normal durante %d segundos e pareceu lag aos outros jogadores. Baixa a resolução ou as definições gráficas nas Definições do mkw-recomp e fecha outros programas.",
+ "pace.title": "O teu PC não está a conseguir acompanhar",
  "pages.online": "Online",
  "privacy.accepted": "Aceite",
  "privacy.busy": "A perguntar ao servidor…",

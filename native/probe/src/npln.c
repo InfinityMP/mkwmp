@@ -1930,6 +1930,9 @@ static void kart_post_traced(uint64_t ctrl) {
     kart_unlock();
 }
 
+static volatile int32_t g_race_seen;   // a racing update ran (npln_race_seen takes it)
+int npln_race_seen(void) { return plat_xchg(&g_race_seen, 0) && plat_load(&g_online_now); }
+
 static void profile_dispatch(Cpu *c) {
     if (g_trace_kart < 0) {
         const char *e = getenv("MKWMP_TRACE_KART"), *k = getenv("MKWMP_NO_IDLE_KICK");
@@ -1947,6 +1950,7 @@ static void profile_dispatch(Cpu *c) {
     if (A.kart_dispatch && (g_trace_kart || ac_active()) && (at(c->pc, A.kart_dispatch) || at(c->pc, A.kart_racing))) {
         uint64_t entry = c->x[0];
         int racing = at(c->pc, A.kart_racing);
+        if (racing && !plat_load(&g_race_seen)) plat_xchg(&g_race_seen, 1);   // npln_race_seen: one write per second
         if (g_trace_kart) kart_dispatch_traced(c);
         else original_dispatch(c);
         ac_kart(entry, racing);

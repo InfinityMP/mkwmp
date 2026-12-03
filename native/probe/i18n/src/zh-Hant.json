@@ -158,6 +158,8 @@
  "online.unavailable": "無法連上伺服器",
  "online.unavailable_text": "在它恢復回應之前，你會離線遊玩。",
  "online.voice_text": "好友房間中的語音聊天：誰在說話，以及你已靜音的玩家。",
+ "pace.text": "這場比賽以正常速度的 %d%% 執行了 %d 秒，在其他玩家看來就是延遲。請在 mkw-recomp 的設定中降低解析度或畫質設定，並關閉其他程式。",
+ "pace.title": "你的電腦跟不上",
  "privacy.consent_section": "你的同意",
  "privacy.cut": "政策太長，這個頁面無法完整顯示。請在瀏覽器中閱讀：{host}/privacy",
  "privacy.loading": "正在讀取 {host} 的政策…",

@@ -140,6 +140,11 @@ static unsigned decide_now(void) {
     if (g_lock) {
         const int mask = g_lock(1);
         g_locked = 1;
+        static volatile int code_said;
+        if ((mask & HACK_CODE_MODS) && !code_said) {
+            code_said = 1;
+            mkwmp_log("hacks: the game runs with a mod's exefs code built in (allowed online; it may change the game's pacing)");
+        }
         return hacks_decide(scanned, 1, mask);
     }
     return hacks_decide(scanned, 0, 0);

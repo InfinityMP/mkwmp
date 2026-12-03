@@ -157,6 +157,8 @@
  "online.unavailable": "Serwer nie odpowiada",
  "online.unavailable_text": "Grasz offline, dopóki znów nie odpowie.",
  "online.voice_text": "Czat głosowy w pokoju znajomych: kto mówi oraz wyciszeni przez ciebie gracze.",
+ "pace.text": "Ten wyścig działał z prędkością %d%% normalnej przez %d s, co dla innych graczy wyglądało jak lag. Obniż rozdzielczość lub ustawienia grafiki w Ustawieniach mkw-recomp i zamknij inne programy.",
+ "pace.title": "Twój komputer nie nadąża",
  "privacy.consent_section": "Twoja zgoda",
  "privacy.cut": "Polityka jest dłuższa, niż mieści ta strona. Przeczytaj ją w przeglądarce: {host}/privacy",
  "privacy.loading": "Wczytywanie polityki serwera {host}…",

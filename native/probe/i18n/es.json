@@ -321,6 +321,8 @@
  "online.unavailable_text": "Juegas sin conexión hasta que vuelva a responder.",
  "online.voice": "Voz",
  "online.voice_text": "Chat de voz en una sala de amigos: quién habla y los jugadores que silenciaste.",
+ "pace.text": "Esta carrera fue al %d%% de su velocidad normal durante %d segundos, y a los demás jugadores les pareció lag. Baja la resolución o los ajustes gráficos en los Ajustes de mkw-recomp y cierra otros programas.",
+ "pace.title": "Tu PC no da abasto",
  "pages.online": "En línea",
  "privacy.accepted": "Aceptada",
  "privacy.busy": "Preguntando al servidor…",

@@ -32,4 +32,7 @@ void npln_on_online_click(void (*fn)(int active));
 // fn() once, when the game first goes online in this run (the game's thread, at the Online Play that took; called at
 // once if that already happened): what the mod only sets up for online play (the crash records). NULL: none.
 void npln_on_active(void (*fn)(void));
+// Whether a kart ran its racing update since the last call while online (and clears it): a race is running. Needs the
+// cheat checks' kart hook (game 1.8.0); 0 without it. Any thread.
+int npln_race_seen(void);
 #endif

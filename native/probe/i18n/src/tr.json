@@ -158,6 +158,8 @@
  "online.unavailable": "Sunucuya ulaşılamıyor",
  "online.unavailable_text": "Sunucu yeniden yanıt verene kadar çevrimdışı oynarsın.",
  "online.voice_text": "Arkadaş odasında sesli sohbet: kim konuşuyor ve susturduğun oyuncular.",
+ "pace.text": "Bu yarış, normal hızının %%%d kadarıyla %d saniye boyunca çalıştı ve diğer oyunculara gecikme gibi göründü. mkw-recomp Ayarları'nda çözünürlüğü veya grafik ayarlarını düşür ve diğer programları kapat.",
+ "pace.title": "Bilgisayarın yetişemiyor",
  "privacy.consent_section": "Onayın",
  "privacy.cut": "Politika bu sayfanın gösterebileceğinden uzun. Tarayıcında oku: {host}/privacy",
  "privacy.loading": "{host} sunucusunun politikası okunuyor…",

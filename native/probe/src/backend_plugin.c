@@ -66,6 +66,7 @@
 #include "ui/page_lobby.h"       // native mode: the lobby and the cheat flags kept by the mod (brings achook.h, rosterhook.h)
 #include "ui/page_anticheat.h"     // the switch of the real-time cheat checks (achook.h)
 #include "ui/page_online.h"
+#include "ui/pacewatch.h"        // "Your PC can't keep up" (plugin API 7's game clock)
 #include "ui/page_support.h"     // Debug Mode's setting (Options > Support)
 #ifndef MKWMP_BUILTIN
 #include "online/bugreport.h"    // the performance log's state (mkw.ini)
@@ -110,6 +111,17 @@ static int recomp_supported(const char *version) {
         if (!rest[m] || rest[m] == '.') return 1;                 // "-mkwmp", "-mkwmp.1"
     }
     return 0;
+#endif
+}
+
+// The game's display versions (MkwPluginApi.game_version) with an address table here (gameaddrs.c). A host that
+// builds the mod in (MKWMP_BUILTIN) runs the game it was built for.
+static int game_version_supported(const char *v) {
+#ifdef MKWMP_BUILTIN
+    (void)v;
+    return 1;
+#else
+    return !strcmp(v, "1.8.0") || !strcmp(v, "1.0.0");
 #endif
 }
 
@@ -395,6 +407,13 @@ static void crash_on(void *arg) {
 }
 static void on_online(void) {
     if (!plat_thread_start(crash_on, NULL)) mkwmp_log("plugin: online: no thread for the crash records: they stay off");
+    // "Your PC can't keep up" in online races (plugin API 7's game clock; the runtime's toasts: native mode)
+    if (g_mode == MKWMP_MODE_NATIVE) {
+        if (g_api->size >= offsetof(MkwPluginApi, game_clock) + sizeof(void *) && g_api->game_clock)
+            pacewatch_start(g_api->game_clock, npln_race_seen);
+        else
+            mkwmp_log("plugin: online: this mkw-recomp has no game clock (plugin API 7): the race speed is not watched");
+    }
 }
 
 static int refuse(const char **message, const char *reason) {
@@ -430,6 +449,15 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
                      kRecompVersions[0], api->port_version ? api->port_version : "unknown");
             return refuse(message, reason);
         }
+    }
+    // The game versions the mod has addresses for (gameaddrs.c, the guest hooks). Any other (1.9.0 from mkw-recomp
+    // 0.1.22 on) is refused: the hooks by address would land in moved code, and its players must never share a session
+    // with 1.8.0's. A runtime too old to say (NULL) is left to game_build()'s check.
+    if (api->game_version && !game_version_supported(api->game_version)) {
+        char reason[160];
+        snprintf(reason, sizeof reason, "MKWMP does not support Mario Kart World %s yet: play version 1.8.0 to play online",
+                 api->game_version);
+        return refuse(message, reason);
     }
     // Crash records (crash.h): <game folder>\mkwmp-crash.log and a minidump, for a report. Installed when the game first
     // goes online, not here: offline play has none of the mod's handlers in the way of the game's faults (the runtime's

@@ -157,6 +157,8 @@
  "online.unavailable": "Der Server ist nicht erreichbar",
  "online.unavailable_text": "Du spielst offline, bis er wieder antwortet.",
  "online.voice_text": "Sprachchat in einem Freundesraum: wer spricht und wen du stummgeschaltet hast.",
+ "pace.text": "Dieses Rennen lief mit %d%% seiner normalen Geschwindigkeit, %d Sekunden lang: Für die anderen Spieler sah das wie Lag aus. Senke die Auflösung oder die Grafikeinstellungen in den Einstellungen von mkw-recomp und schließe andere Programme.",
+ "pace.title": "Dein PC kommt nicht hinterher",
  "privacy.consent_section": "Deine Einwilligung",
  "privacy.cut": "Die Datenschutzerklärung ist länger, als diese Seite zeigen kann. Lies sie in deinem Browser: {host}/privacy",
  "privacy.loading": "Die Datenschutzerklärung von {host} wird gelesen…",
