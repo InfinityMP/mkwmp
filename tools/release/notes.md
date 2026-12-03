@@ -1,3 +1,13 @@
+**mkwmp 1.8.0**: Mario Kart World 1.9.0, alongside 1.8.0.
+
+- **Mario Kart World 1.9.0** (mkw-recomp 0.1.22) plays online, on MKWMP servers and on Nextendo Network. 1.8.0 keeps working. Players meet only players on the same version: 1.9.0 changed the courses, so mixed races cannot work.
+- **Any mkw-recomp from 0.1.20 on**: a newer mkw-recomp release no longer needs a new mod.
+- **Hosting a server?** Update it to this version so 1.9.0 players are kept apart from 1.8.0 ones.
+- **"Your PC can't keep up"**: online, a toast tells you when the race runs slower than real time on your PC (mkw-recomp 0.1.22).
+- **Options › Support**: Found a Bug? makes a zip with everything a report needs (private details removed) and opens the bug form; Debug Mode and the Performance log are here too.
+- **Offline play is untouched**: nothing of the mod runs in the game until you choose Online Play.
+
+---
 **mkwmp 1.7.2**: no freeze the first time a new area loads, and What's New in the mod's options.
 
 - **No more freeze the first time a new area loads** (Windows). With the mod on, even offline, the game could freeze for a moment once per boot when a new area loaded, typically at the first item boxes of a race with many karts around. The mod's crash reporter slowed down the way mkw-recomp loads the game's memory. It no longer does; real crashes are still recorded.

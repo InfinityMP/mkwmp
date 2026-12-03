@@ -2,6 +2,15 @@
 
 What changed in each MKWMP release, newest first.
 
+## 1.8.0 — 2026-12-03
+
+- **Mario Kart World 1.9.0.** The mod runs on game 1.9.0 (mkw-recomp 0.1.22) as well as 1.8.0: every address the mod uses was ported to 1.9.0's code and is checked against the running game before anything is hooked. A matchmade race between two 1.9.0 games on an MKWMP server ran from matchmaking to the final result. Each version plays only with its own: 1.9.0 changed the courses' collision and layouts, so mixed races cannot work. On Nextendo Network the mod tells the server which version you run.
+- **Any mkw-recomp from 0.1.20 on.** The mod no longer refuses a newer mkw-recomp release: what it uses is read from the runtime itself.
+- **Servers keep game versions apart.** The server recognises each player's game version from the game's own matchmaking data (1.8.0 and 1.9.0 today; a newer one gets a pool of its own until it is named), for matchmaking, friend rooms and Room IDs. Self-hosted servers need this version for 1.9.0 players.
+- **"Your PC can't keep up" in online races.** When a race runs slower than real time for 10 seconds, a toast says so (once per race, at most every 5 minutes) and `mkwmp.log` notes it. Needs mkw-recomp 0.1.22.
+- **Options › Support**: Found a Bug? (a zip with everything a report needs, private details removed, and the bug form filled in), Debug Mode and the Performance log, as the old launcher had them.
+- **Offline play is the game's alone.** Nothing of the mod runs in the game's code until you choose Online Play: crash records and every hook wait for it.
+
 ## 1.7.2 — 2026-12-02
 
 - **No more freeze the first time a new area loads (Windows).** The mod's crash reporter looked at every memory fault of the game before mkw-recomp did, and mkw-recomp uses such faults to load the game's memory as it is first touched. For each one the reporter asked Windows about the memory, and those questions waited on the same lock mkw-recomp holds while it loads. A new area loading is thousands of faults at once: offline too, a freeze of up to a third of a second once per boot, at the first item boxes of a race among 20 karts. The reporter now answers these by itself; real crashes are still recorded.
