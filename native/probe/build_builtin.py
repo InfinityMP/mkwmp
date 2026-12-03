@@ -49,8 +49,12 @@ MBEDTLS = ("3.6.8", "https://github.com/Mbed-TLS/mbedtls/releases/download/mbedt
 CACERT = ("2026-11-05", "https://curl.se/ca/cacert-2026-11-05.pem",
           "427c064216761a1e72a8b30f0d954d08cb6e4435a82091fb865afd20c8497285")
 
-# PLUGIN_ONLY files the console build leaves out, and why (none today: winepad.c stays, a no-op outside Wine)
-NOT_BUILT_IN = {}
+# PLUGIN_ONLY files the console build leaves out, and why (winepad.c stays, a no-op outside Wine)
+NOT_BUILT_IN = {
+    # Options > Support's bug report (a zip on the Desktop, opened in its folder): a PC's; page_support.c and
+    # backend_plugin.c leave it out under MKWMP_BUILTIN, and the console has no plat_files_*.c
+    "online/bugreport.c": "the bug report is a PC's",
+}
 COMMON = ["plat_net_posix.c", "ingame_none.c"]
 PS5 = ["plat_ps5.c", "plat_secret_ps5.c", "plat_http_ps5.c", "http_parse.c", "plat_tls_mbedtls.c"]
 LINUX = ["plat_posix.c", "plat_http_posix.c", "plat_tls_posix.c", "plat_secret_posix.c"]
