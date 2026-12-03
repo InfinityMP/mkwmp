@@ -219,6 +219,20 @@ static void pid_hex(const char *what, uint64_t pid, char out[17]) {
     snprintf(out, 17, "%02x%02x%02x%02x%02x%02x%02x%02x", u[0], u[1], u[2], u[3], u[4], u[5], u[6], u[7]);
 }
 
+// A display version as the runtime gives it: 1 to 15 digits and dots, so it can go into the JSON as it is.
+static int game_version_ok(const char *v) {
+    if (!v || !*v || strlen(v) > 15) return 0;
+    for (; *v; v++)
+        if ((*v < '0' || *v > '9') && *v != '.') return 0;
+    return 1;
+}
+
+static char g_game_version[16];   // set once at plugin init, before any token is asked for
+
+void nextendo_set_game_version(const char *v) {
+    if (game_version_ok(v)) snprintf(g_game_version, sizeof g_game_version, "%s", v);
+}
+
 size_t nextendo_jwt(const NxJwt *in, char *out, size_t cap) {
     static const char kHeader[] = "{\"alg\":\"RS256\",\"typ\":\"JWT\"}";
     if (!in->nex_token || !token_ok(in->nex_token) || strlen(in->nex_token) >= NX_TOKEN_MAX) return 0;
@@ -231,14 +245,16 @@ size_t nextendo_jwt(const NxJwt *in, char *out, size_t cap) {
     j[8] = (uint8_t)((j[8] & 0x3f) | 0x80);   // RFC 4122 variant
     snprintf(jti, sizeof jti, "%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x", j[0], j[1], j[2], j[3],
              j[4], j[5], j[6], j[7], j[8], j[9], j[10], j[11], j[12], j[13], j[14], j[15]);
-    // Nextendo's reference claims (wiki.nextendo.network/developers, "Game login"). The server reads nnex and tv; the
-    // rest is there so the token looks like the console's. No app_id: the reference has it only for a few other titles.
+    // Nextendo's reference claims (wiki.nextendo.network/developers, "Game login"). The server reads nnex and tv (the
+    // game's version: each version plays with its own); the rest is there so the token looks like the console's. No
+    // app_id: the reference has it only for a few other titles.
+    const char *tv = game_version_ok(in->game_version) ? in->game_version : "1.8.0";
     char claims[NX_TOKEN_MAX + 512];
     int n = snprintf(claims, sizeof claims,
                      "{\"iss\":\"https://e0d67c509fb203858ebcb2fe3f88c2aa.baas.nintendo.com\",\"aud\":\"ed9e2f05d286f7b8\","
                      "\"typ\":\"id_token\",\"sub\":\"%s\",\"jti\":\"%s\",\"di\":\"%s\",\"bs:did\":\"%s\","
-                     "\"sn\":\"XAW10000000000\",\"hm\":true,\"tv\":\"1.8.0\",\"iat\":%lld,\"exp\":%lld,\"nnex\":\"%s\"}",
-                     sub, jti, di, di, (long long)in->iat, (long long)in->iat + 3 * 60 * 60, in->nex_token);
+                     "\"sn\":\"XAW10000000000\",\"hm\":true,\"tv\":\"%s\",\"iat\":%lld,\"exp\":%lld,\"nnex\":\"%s\"}",
+                     sub, jti, di, di, tv, (long long)in->iat, (long long)in->iat + 3 * 60 * 60, in->nex_token);
     size_t total = 0;
     if (n > 0 && (size_t)n < sizeof claims) {
         size_t need = b64url_len(sizeof kHeader - 1) + 1 + b64url_len((size_t)n) + 1 + b64url_len(sizeof in->sig);
@@ -390,7 +406,7 @@ static void scramble(uint8_t *out, size_t n) {
 size_t nextendo_token(char *out, size_t cap) {
     static char token[NX_TOKEN_MAX];
     static PlatLock token_lock = PLAT_LOCK_INIT;
-    NxJwt j = {.nex_token = token};
+    NxJwt j = {.nex_token = token, .game_version = g_game_version[0] ? g_game_version : NULL};
     plat_lock(&token_lock);
     plat_lock_shared(&g_lock);
     int have = g_have;

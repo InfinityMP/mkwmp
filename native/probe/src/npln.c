@@ -1277,7 +1277,7 @@ int npln_curl_socket_overrides(void) {
 
 // Pia's separate datagram path. Keep it loopback-only; gRPC still uses TCP.
 //
-// Socket(AF_INET, SOCK_RAW = 3, IPPROTO_ICMP = 1) is Pia 7.3's ping socket (game 1.8.0 only; 1.0.0's Pia opens only
+// Socket(AF_INET, SOCK_RAW = 3, IPPROTO_ICMP = 1) is Pia 7.3's ping socket (games 1.8.0 and 1.9.0; 1.0.0's Pia opens only
 // UDP). It is refused with EPROTONOSUPPORT: no socket, nothing sent. Read in the 1.8.0 main (capstone, 2026-11-17):
 //   - main+0x1655b20 (socket open, reached from +0x1656db0 `mov w1,#2; mov w2,#3; mov w3,#1`): Socket() < 0 ->
 //     GetLastError -> +0x1655dd0 maps the errno (a jump table over 1..110, Linux numbering) to a pia::Result; 93 and
@@ -2172,7 +2172,7 @@ static void install_profile_dispatch_trace(void) {
     if (g_nextendo) nxfriends_install(row);
     // Previous races: the lobby's members, for the launcher (rosterhook.h; its own guards; both backends)
     roster_install(row);
-    // The cheat checks of online races (achook.h; its own guards; game 1.8.0 only): before the kart hooks below
+    // The cheat checks of online races (achook.h; its own guards; games 1.8.0 and 1.9.0): before the kart hooks below
     ac_install(row);
     // The game's online calls: the failed ones in the log for everyone, all of them in Debug mode (grpchook.h; own guards)
     grpc_install(row);
@@ -2511,7 +2511,7 @@ static const Reg kRegs[] = {
     {"_ZN2nn4nifm18IsNetworkAvailableEv", ov_nifm_is_network_available},
     {"_ZN2nn4nifm27SubmitNetworkRequestAndWaitEv", ov_nifm_submit_wait},
     {"_ZN2nn4nifm22GetCurrentIpConfigInfoEP7in_addrS2_S2_S2_S2_", ov_nifm_ip_config},
-    // Game 1.8.0 only (Pia 7.3's transport start, main+0x1661d90; no stock handler in the runtime). It took the slot
+    // Games 1.8.0 and 1.9.0 (Pia 7.3's transport start, 1.8.0 main+0x1661d90; no stock handler in the runtime). It took the slot
     // of nn::socket::FreeAddrInfo(AddrInfo *), which the runtime's stock handler now serves (kStockFreeAddrInfo).
     {"_ZN2nn4nifm22GetCurrentIpConfigInfoEPNS_6socket6InAddrES3_S3_S3_S3_", ov_nifm_ip_config_inaddr},
     {"_ZN2nn7account32IsNetworkServiceAccountAvailableEPbRKNS0_10UserHandleE", ov_nsa_available},

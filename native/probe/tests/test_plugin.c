@@ -187,7 +187,8 @@ int main(int argc, char **argv) {
     assert(ui_init);
 
     MkwPluginApi api = {
-        .size = sizeof api, .version = MKW_PLUGIN_API_VERSION, .port_version = "0.1.21", .game_version = "1.8.0",
+        // a release after the last one the mod was checked on, as git describe names a build between tags: accepted
+        .size = sizeof api, .version = MKW_PLUGIN_API_VERSION, .port_version = "0.1.23-4-gabcdef0", .game_version = "1.8.0",
         .game_id = "00", .mod_dir = dir, .mod_name = "mkwmp",
         .log = fake_log, .cfg_get = fake_cfg_get, .guest_modules = fake_guest_modules,
         .guest_symbol = fake_guest_symbol, .module_base = fake_module_base,
@@ -211,18 +212,23 @@ int main(int argc, char **argv) {
     older.port_version = "0.1.19";
     message = NULL;
     unsetenv("MKWMP_DEV_RECOMP");
-    assert(init(&older, MKW_PLUGIN_API_VERSION, &message) != 0 && message && strstr(message, "0.1.21") && g_n_overrides == 0);
+    assert(init(&older, MKW_PLUGIN_API_VERSION, &message) != 0 && message && strstr(message, "0.1.20 or newer") &&
+           g_n_overrides == 0);
     printf("older mkw-recomp declined: %s\n", message);
-    // a release after the ones the mod knows, and look-alikes of a known one: declined too
-    const char *unknown[] = {"0.1.22", "0.1.210", "0.1.21-other", "0.1.2"};
-    for (size_t i = 0; i < sizeof unknown / sizeof *unknown; i++) {
-        older.port_version = unknown[i];
+    // every release before 0.1.20, whatever follows its number: declined too
+    const char *old_ones[] = {"0.1.2", "0.1.19-mkwmp.1", "0.0.99", "0.1.9-3-gabcdef0"};
+    for (size_t i = 0; i < sizeof old_ones / sizeof *old_ones; i++) {
+        older.port_version = old_ones[i];
         message = NULL;
         assert(init(&older, MKW_PLUGIN_API_VERSION, &message) != 0 && message && g_n_overrides == 0);
     }
-    older.port_version = NULL;
+    // a game version without an address table here: declined, naming the ones that play online
+    MkwPluginApi other_game = api;
+    other_game.game_version = "1.10.0";
     message = NULL;
-    assert(init(&older, MKW_PLUGIN_API_VERSION, &message) != 0 && message && g_n_overrides == 0);
+    assert(init(&other_game, MKW_PLUGIN_API_VERSION, &message) != 0 && message && strstr(message, "1.9.0") &&
+           g_n_overrides == 0);
+    printf("unknown game declined: %s\n", message);
 
     // the real thing, as a version 1 runtime gives it (no mod settings: the table ends with the overlay)
     MkwPluginApi v1 = api;
@@ -262,6 +268,7 @@ int main(int argc, char **argv) {
     assert(strstr(text, "runtime resolved from the plugin API"));
     assert(strstr(text, "overrides registered"));
     assert(strstr(text, "plugin: game 1.8.0 loaded"));
+    assert(strstr(text, "mkw-recomp 0.1.23-4-gabcdef0 is newer than 0.1.22"));   // accepted, and said
     printf("mkwmp.log written in mod_dir (%zu bytes), mkwmp.env applied:\n%s", strlen(text), text);
 
     assert(strstr(text, "runtime without mod settings (plugin API 1)"));

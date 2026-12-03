@@ -123,7 +123,9 @@ static void test_gate(void) {
     CHECK(camera_unavailable(2, 1, "1.8.0", 1, NULL) != NULL);    // plugin API 2
     CHECK(camera_unavailable(1, 0, "1.8.0", 0, NULL) != NULL);
     CHECK(camera_unavailable(3, 0, "1.8.0", 1, NULL) != NULL);    // version 3 said, the entries missing
+    CHECK(camera_unavailable(3, 1, "1.9.0", 1, NULL) == NULL);
     CHECK(camera_unavailable(3, 1, "1.0.0", 1, NULL) != NULL);    // no GameChat in 1.0.0
+    CHECK(camera_unavailable(3, 1, "1.10.0", 1, NULL) != NULL);   // a version without the camera's addresses
     CHECK(camera_unavailable(3, 1, NULL, 1, NULL) != NULL);
     CHECK(camera_unavailable(3, 1, "1.8.0", 0, NULL) != NULL);    // no settings: nothing could turn it on
     CHECK(camera_unavailable(3, 1, "1.8.0", 1, "0") != NULL);     // MKWMP_CAMERA=0

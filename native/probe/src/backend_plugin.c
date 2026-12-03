@@ -80,19 +80,43 @@
 #include <stdio.h>
 #include <string.h>
 
-// The mkw-recomp releases the mod runs on: their plugin API's port_version, exactly; or MKWMP's own build of one (the
-// fork's tags: "0.1.20-mkwmp", "0.1.20-mkwmp.1", as 0.1.15-mkwmp and 0.1.16-mkwmp.1 were). 0.1.21 is the first
-// official release with plugin API 6 and the "ui" extension (the native interface, merged from MKWMP's fork): from it
-// on the mod runs on mkw-recomp itself, without the MKWMP launcher (docs/MKW-RECOMP.md). 0.1.20 stays for the
-// installs the MKWMP launcher made. What the runtime can do is never read from this string: every entry is taken by
-// the size of its table (overlay.c, ingame.h, camera.c).
-static const char *const kRecompVersions[] = {"0.1.21", "0.1.20"};
-#define MKWMP_RECOMP_FORK "-mkwmp"
+// The mkw-recomp releases the mod runs on: MKWMP_RECOMP_MIN or any later one, whatever follows the version number
+// (MKWMP's fork "0.1.20-mkwmp.1", git describe's "0.1.22-3-gabcdef", "-dirty"). 0.1.20 is the first with the plugin
+// API the mod needs and stays for the installs the MKWMP launcher made; 0.1.21 the first official release with the
+// native interface. A newer release is accepted without a new mod release: what the runtime can do is never read from
+// this string, every entry is taken by the size of its table (overlay.c, ingame.h, camera.c, pace.c), and what the
+// game's code looks like by the build's address row and its guards (gameaddrs.c). MKWMP_RECOMP_TESTED, the newest
+// release the mod was checked on, is only logged.
+#define MKWMP_RECOMP_MIN "0.1.20"
+#define MKWMP_RECOMP_TESTED "0.1.22"
 
 #ifndef MKWMP_VERSION
 #define MKWMP_VERSION "dev"
 #endif
 
+// "major.minor.patch" at the start of v -> 1 and out[3]; 0 when v does not start with three numbers ("dev", a commit).
+static int recomp_parse(const char *v, unsigned out[3]) {
+    for (int i = 0; i < 3; i++) {
+        if (!v || *v < '0' || *v > '9') return 0;
+        unsigned n = 0;
+        while (*v >= '0' && *v <= '9') {
+            if (n > 100000) return 0;
+            n = n * 10 + (unsigned)(*v++ - '0');
+        }
+        out[i] = n;
+        if (i < 2 && *v++ != '.') return 0;
+    }
+    return *v == 0 || *v == '-' || *v == '+';   // "0.1.200" is a number; "0.1.2x" is not a version
+}
+
+static int recomp_cmp(const unsigned a[3], const unsigned b[3]) {
+    for (int i = 0; i < 3; i++)
+        if (a[i] != b[i]) return a[i] < b[i] ? -1 : 1;
+    return 0;
+}
+
+// 1: run on it; 0: older than MKWMP_RECOMP_MIN; -1: no version number to compare (a source build): run on it, the
+// tables decide (logged).
 static int recomp_supported(const char *version) {
 #ifdef MKWMP_BUILTIN
     // a host that builds the mod into its own executable (build_builtin.py): the runtime it runs on is the one it
@@ -100,28 +124,22 @@ static int recomp_supported(const char *version) {
     (void)version;
     return 1;
 #else
-    if (!version) return 0;
-    size_t m = strlen(MKWMP_RECOMP_FORK);
-    for (size_t i = 0; i < sizeof kRecompVersions / sizeof *kRecompVersions; i++) {
-        size_t n = strlen(kRecompVersions[i]);
-        if (strncmp(version, kRecompVersions[i], n) != 0) continue;
-        const char *rest = version + n;
-        if (!*rest) return 1;                                     // the official release
-        if (strncmp(rest, MKWMP_RECOMP_FORK, m) != 0) continue;   // "0.1.200", "0.1.20-other"
-        if (!rest[m] || rest[m] == '.') return 1;                 // "-mkwmp", "-mkwmp.1"
-    }
-    return 0;
+    unsigned v[3], min[3];
+    recomp_parse(MKWMP_RECOMP_MIN, min);
+    if (!recomp_parse(version, v)) return -1;
+    return recomp_cmp(v, min) >= 0;
 #endif
 }
 
-// The game's display versions (MkwPluginApi.game_version) with an address table here (gameaddrs.c). A host that
-// builds the mod in (MKWMP_BUILTIN) runs the game it was built for.
+// The game's display versions (MkwPluginApi.game_version) with an address table here (gameaddrs.c): 1.0.0, 1.8.0 and
+// 1.9.0. Each plays online only with its own version (the servers keep them apart). A host that builds the mod in
+// (MKWMP_BUILTIN) runs the game it was built for.
 static int game_version_supported(const char *v) {
 #ifdef MKWMP_BUILTIN
     (void)v;
     return 1;
 #else
-    return !strcmp(v, "1.8.0") || !strcmp(v, "1.0.0");
+    return !strcmp(v, "1.9.0") || !strcmp(v, "1.8.0") || !strcmp(v, "1.0.0");
 #endif
 }
 
@@ -439,26 +457,35 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
               api->port_version ? api->port_version : "?", (unsigned)api_version, (unsigned)api->size,
               api->game_version ? api->game_version : "?", api->mod_name ? api->mod_name : "?",
               api->mod_dir ? api->mod_dir : "(none)");
-    // MKWMP runs on the mkw-recomp releases above only: another release is refused, so the mod is never online on a
-    // runtime it was not checked on. A developer's build may report another version: MKWMP_DEV_RECOMP=1 accepts it.
-    if (!recomp_supported(api->port_version)) {
+    // MKWMP runs on mkw-recomp MKWMP_RECOMP_MIN and every later release (see recomp_supported). An older one is
+    // refused; a developer's build of one may still be wanted: MKWMP_DEV_RECOMP=1 accepts it.
+    int recomp = recomp_supported(api->port_version);
+    if (recomp < 0) {
+        mkwmp_log("plugin: mkw-recomp \"%s\" has no version number: accepted, its plugin API tables decide",
+                  api->port_version ? api->port_version : "");
+    } else if (!recomp) {
         char dev[8];
         if (plat_getenv("MKWMP_DEV_RECOMP", dev, sizeof dev) && !strcmp(dev, "1")) {
-            mkwmp_log("plugin: mkw-recomp %s is not %s: accepted as a development build (MKWMP_DEV_RECOMP=1)",
-                      api->port_version ? api->port_version : "?", kRecompVersions[0]);
+            mkwmp_log("plugin: mkw-recomp %s is older than %s: accepted as a development build (MKWMP_DEV_RECOMP=1)",
+                      api->port_version, MKWMP_RECOMP_MIN);
         } else {
             char reason[160];
-            snprintf(reason, sizeof reason, "MKWMP needs mkw-recomp %s (this is %s): update mkw-recomp",
-                     kRecompVersions[0], api->port_version ? api->port_version : "unknown");
+            snprintf(reason, sizeof reason, "MKWMP needs mkw-recomp %s or newer (this is %s): update mkw-recomp",
+                     MKWMP_RECOMP_MIN, api->port_version);
             return refuse(message, reason);
         }
+    } else {
+        unsigned v[3], tested[3];
+        if (recomp_parse(api->port_version, v) && recomp_parse(MKWMP_RECOMP_TESTED, tested) && recomp_cmp(v, tested) > 0)
+            mkwmp_log("plugin: mkw-recomp %s is newer than %s, the last one this mod was checked on: its plugin API "
+                      "tables and the game build's guards decide what runs", api->port_version, MKWMP_RECOMP_TESTED);
     }
-    // The game versions the mod has addresses for (gameaddrs.c, the guest hooks). Any other (1.9.0 from mkw-recomp
-    // 0.1.22 on) is refused: the hooks by address would land in moved code, and its players must never share a session
-    // with 1.8.0's. A runtime too old to say (NULL) is left to game_build()'s check.
+    // The game versions the mod has addresses for (gameaddrs.c, the guest hooks). Any other is refused: the hooks by
+    // address would land in moved code. A runtime too old to say (NULL) is left to game_build()'s check.
     if (api->game_version && !game_version_supported(api->game_version)) {
         char reason[160];
-        snprintf(reason, sizeof reason, "MKWMP does not support Mario Kart World %s yet: play version 1.8.0 to play online",
+        snprintf(reason, sizeof reason,
+                 "MKWMP does not support Mario Kart World %s yet: play version 1.9.0 or 1.8.0 to play online",
                  api->game_version);
         return refuse(message, reason);
     }
@@ -469,6 +496,7 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
     crumb_state("loader", "mod");
     crumb_state("recomp", "%s (plugin API %u)", api->port_version ? api->port_version : "?", (unsigned)api_version);
     crumb_state("game", "%s", api->game_version ? api->game_version : "?");
+    nextendo_set_game_version(api->game_version);   // the Nextendo token's tv: each game version plays with its own
     winepad_start();   // under Wine only, before the runtime's input starts SDL's gamepads (at its first poll)
 
     const char *missing = !api->override_symbol ? "override_symbol" : !api->guest_symbol ? "guest_symbol"

@@ -1,5 +1,5 @@
 // Every game-version-specific guest address and struct offset of the probe, one row per game build
-// (research/docs/GAME-1.8.0-ADDRESSES.md; the values are that report's, §3 functional and §4 diagnostic).
+// (research/docs/GAME-1.8.0-ADDRESSES.md, §3 functional and §4 diagnostic; GAME-1.9.0-ADDRESSES.md for 1.9.0's row).
 //
 // Rules:
 //   - game_addrs() is NULL for an unknown build and while main is not mapped: every version-specific hook stays off.
@@ -19,7 +19,7 @@ enum {
 };
 
 struct game_addrs {
-    int build;   // GAME_100 / GAME_180 (guesthook.h)
+    int build;   // GAME_100 / GAME_180 / GAME_190 (guesthook.h)
 
     // ---------------------------------------------------------------- functional
     // npln.c ov_cond_timedwait: return address of gRPC's pthread_cond_timedwait call (its deadline is converted to
@@ -207,7 +207,7 @@ struct game_addrs {
     uint16_t seq_phase;
 };
 
-// The row of a build (GAME_100, GAME_180); NULL for anything else.
+// The row of a build (GAME_100, GAME_180, GAME_190); NULL for anything else.
 const struct game_addrs *game_addrs_for(int build);
 // The row of the running game: game_addrs_for(game_build()). NULL while main is not mapped (ask again later) and for
 // an unknown build.

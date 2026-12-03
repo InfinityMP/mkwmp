@@ -530,7 +530,7 @@ def test(zig, so):
             r = subprocess.run([str(exe), str(so), str(SRC / "npln.c")], env=env)
             if r.returncode:
                 sys.exit(r.returncode)
-            # the GameChat camera's gate: plugin API 3 + game 1.8.0 registers it, anything else leaves it off
+            # the GameChat camera's gate: plugin API 3 + game 1.8.0 or 1.9.0 registers it, anything else leaves it off
             cam = OUT / "linux" / "test_plugin_camera"
             run([zig, "cc", "-target", "x86_64-linux-gnu", "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(cam),
                  str(HERE / "tests" / "test_plugin_camera.c"), "-ldl"])

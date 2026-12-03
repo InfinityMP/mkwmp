@@ -16,7 +16,8 @@
 const char *camera_unavailable(uint32_t api_version, int has_image_api, const char *game_version, int has_settings,
                                const char *env_switch) {
     if (env_switch && !strcmp(env_switch, "0")) return "MKWMP_CAMERA=0";
-    if (!game_version || strcmp(game_version, "1.8.0")) return "the game is not 1.8.0 (older versions have no GameChat camera)";
+    if (!game_version || (strcmp(game_version, "1.8.0") && strcmp(game_version, "1.9.0")))
+        return "the game is not 1.8.0 or 1.9.0 (older versions have no GameChat camera)";
     if (api_version < CAMERA_API_VERSION || !has_image_api)
         return "this mkw-recomp's plugin API is older than version 3 (no native_image_create): it needs a newer mkw-recomp";
     if (!has_settings) return "this mkw-recomp gives mods no settings";
@@ -282,6 +283,28 @@ static int game_code_is(uint64_t off, const uint32_t *words, int n) {
     return n <= 8 && peek(GAME_MAIN(off), got, 4u * (size_t)n) && !memcmp(got, words, 4u * (size_t)n);
 }
 
+// The trace's addresses per game version: the code it checks first (getter, fill, mode, screen guard; their words),
+// the camera poll's return address, the globals G, T, the online manager and the session's, and S's offset in G.
+// 1.9.0 (research/docs/GAME-1.9.0-ADDRESSES.md): the same functions, moved; S is at G + 0xd954 (0x22d6f0's
+// `mov w8, #0xd954`, 1.8.0's 0x259e20 has 0xd944); T's +0x17b8 is unchanged (0x2245ac).
+typedef struct {
+    const char *game;
+    uint64_t getter, fill, mode, guard, poll_lr, g, t, online, net, s_off;
+    uint32_t fill_words[8];
+} TraceLayout;
+static const TraceLayout kTraceLayouts[] = {
+    {"1.8.0", 0x2996b50, 0x1c8e0c, 0x1c8e74, 0x6355f0, 0x2996b24, 0x37b3858, 0x37b84c8, 0x37c9828, 0x37be190, 0xd944,
+     {0xf001af48, 0x91216108, 0xf9400108, 0x91403508, 0x39656109, 0x37000069, 0x39654108, 0x36000268}},
+    {"1.9.0", 0x29c8490, 0x22411c, 0x224184, 0x76b060, 0x29c8464, 0x37e4f70, 0x37e9c28, 0x37faf88, 0x37ef8f0, 0xd954,
+     {0x9001ae08, 0x913dc108, 0xf9400108, 0x91403508, 0x3965a109, 0x37000069, 0x39658108, 0x36000268}},
+};
+
+static const TraceLayout *trace_layout(void) {
+    for (size_t i = 0; i < sizeof kTraceLayouts / sizeof *kTraceLayouts; i++)
+        if (H.game_version && !strcmp(H.game_version, kTraceLayouts[i].game)) return &kTraceLayouts[i];
+    return NULL;
+}
+
 // A line of the game's state, logged when it changes. Each kind of line has its own budget, so one that changes often
 // cannot use up the others' (a camera's line once did, before the sharing key was ever set).
 static void trace_line(int slot, const char *text) {
@@ -297,19 +320,19 @@ static void trace_line(int slot, const char *text) {
 // On the game's thread (IsChatting), types[] the *VideoType objects it gave us (0: none).
 static void trace_game(const uint64_t types[CAMERA_VIDEOS]) {
     static const uint32_t kGetter[8] = {0x39686008, 0x7100051f, 0x540001e1, 0x39686408, 0x7100051f, 0x54000181, 0xb94a0008, 0x37f80148};
-    static const uint32_t kFill[8] = {0xf001af48, 0x91216108, 0xf9400108, 0x91403508, 0x39656109, 0x37000069, 0x39654108, 0x36000268};
     static const uint32_t kMode[2] = {0xb9427808, 0xaa0003f4}, kGuard[4] = {0x39405008, 0x7100051f, 0x540002a0, 0xd503237f};
     static int checked, ok;
+    const TraceLayout *L = trace_layout();
     if (!checked) {
         checked = 1;
-        ok = game_code_is(0x2996b50, kGetter, 8) && game_code_is(0x1c8e0c, kFill, 8) && game_code_is(0x1c8e74, kMode, 2) &&
-             game_code_is(0x6355f0, kGuard, 4);
-        if (!ok) mkwmp_log("camera: trace: the game's own state is not read: this is not the 1.8.0 code its offsets are from");
+        ok = L && game_code_is(L->getter, kGetter, 8) && game_code_is(L->fill, L->fill_words, 8) &&
+             game_code_is(L->mode, kMode, 2) && game_code_is(L->guard, kGuard, 4);
+        if (!ok) mkwmp_log("camera: trace: the game's own state is not read: this is not the code its offsets are from");
     }
     if (!ok || !types[0]) return;
     char text[480];
-    uint64_t m = types[0] - 0xa30 - 0x38, g = peek64(GAME_MAIN(0x37b3858)), t = peek64(GAME_MAIN(0x37b84c8));
-    uint64_t s = g ? g + 0xd944 : 0, online = peek64(GAME_MAIN(0x37c9828)), net = peek64(GAME_MAIN(0x37be190));
+    uint64_t m = types[0] - 0xa30 - 0x38, g = peek64(GAME_MAIN(L->g)), t = peek64(GAME_MAIN(L->t));
+    uint64_t s = g ? g + L->s_off : 0, online = peek64(GAME_MAIN(L->online)), net = peek64(GAME_MAIN(L->net));
     t = t ? t + 0x17b8 : 0;
     online = online ? peek64(online + 0xd8) : 0;
     net = net ? peek64(net + 0x48) : 0;
@@ -920,9 +943,11 @@ static void ov_try_wait_sync(Cpu *c) {
         uint64_t lr = c->x[30], h0 = handle ? handle[0] : 0, h1 = handle ? handle[1] : 0;
         if (g_stock_trywait) g_stock_trywait(c);
         else ret_x(c, 1);
-        // the game's camera poll (1.8.0: it returns to main+0x2996b24) with a handle that is not ours: a camera's first
-        // poll, of the zero handle its image 0 starts with; the movie player's polls come from elsewhere
-        if (g_trace && lr == GAME_MAIN(0x2996b24) && tr(T_FOREIGN))
+        // the game's camera poll (1.8.0: it returns to main+0x2996b24, 1.9.0: +0x29c8464) with a handle that is not
+        // ours: a camera's first poll, of the zero handle its image 0 starts with; the movie player's polls come from
+        // elsewhere
+        const TraceLayout *L = g_trace ? trace_layout() : NULL;
+        if (L && lr == GAME_MAIN(L->poll_lr) && tr(T_FOREIGN))
             mkwmp_log("camera: trace: TryWaitNativeSync(%p = %#llx:%llu) from the game's camera update: not a sync of ours, the "
                       "runtime answers %llu", (void *)handle, (unsigned long long)h0, (unsigned long long)h1, (unsigned long long)c->x[0]);
         return;

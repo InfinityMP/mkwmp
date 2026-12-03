@@ -1,5 +1,5 @@
-// The GameChat camera of MKW 1.8.0, fed by MKWMP (research/docs/CAMERA-RE.md): the player's webcam, or a
-// test pattern, shown above the kart, and the other players' pictures above theirs. Plugin backend only, 1.8.0 only,
+// The GameChat camera of MKW 1.8.0 and 1.9.0, fed by MKWMP (research/docs/CAMERA-RE.md): the player's webcam, or a
+// test pattern, shown above the kart, and the other players' pictures above theirs. Plugin backend only, 1.8.0 and 1.9.0 only,
 // and only on a runtime with plugin API 3 (native_image_create / native_image_touch): anything less and nothing is
 // overridden, so the runtime's own "no chat is ever started" stubs stay.
 //
@@ -80,7 +80,7 @@ typedef ChatMember CameraMember;   // { account, camera }: a member of the chat 
 // What the plugin backend gives the camera (the tests: fakes).
 typedef struct {
     uint32_t api_version;        // the runtime's plugin API version
-    const char *game_version;    // "1.8.0"
+    const char *game_version;    // "1.8.0" or "1.9.0"
     // MkwPluginApi's (version 3); NULL on an older runtime
     uint32_t (*native_image_create)(int width, int height, void **pixels, int *row_bytes);
     int (*native_image_touch)(uint32_t handle);

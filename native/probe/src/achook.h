@@ -9,7 +9,7 @@
 //   - Read only: nothing is written to the game's memory, nothing is drawn, the game never waits (try-locks).
 //   - A race player is named by the lobby member it is (rosterhook.h's roster: race player -> net index -> station ->
 //     member); a flag on this PC's own player, a CPU, or a player not in the roster is logged only, never sent.
-//   - Game 1.8.0 only (gameaddrs.h ac_*; every address and offset guarded); any other build: off, said once.
+//   - Games 1.8.0 and 1.9.0 only (gameaddrs.h ac_*; every address and offset guarded); any other build: off, said once.
 //     MKWMP_NO_ANTICHEAT=1 turns it off.
 //   - Neither a uid nor a name is ever logged: race player indexes and counts only.
 #ifndef MKWMP_ACHOOK_H

@@ -6,7 +6,7 @@ everything the proxy winmm.dll ("probe", native/probe/src) takes from mkw.exe by
 Nothing from the releases is executed: the files are only read and parsed (PE headers, COFF symbol table, sections).
 
 What it prints, for OLD and NEW side by side:
-   1. mkw.exe SHA-256 (and whether the mod's kRecompVersions, backend_plugin.c, lists it), version strings
+   1. mkw.exe SHA-256 (and whether the mod, MKWMP_RECOMP_MIN in backend_plugin.c, accepts it), version strings
    2. PE facts: timestamp, linker, sections, COFF symbol count, imported DLLs (toolchain changes show here)
    3. every COFF name of native/probe/src/coff.c kNames (parsed from that file): count, RVA, section, first bytes
    4. PE exports (mkwgame.dll imports rt_dispatch from mkw.exe: npln.c install_profile_dispatch_trace)
@@ -518,16 +518,32 @@ def main() -> int:
         out(f"  {tag}  version strings in the exe (rt_port_version among them): {' '.join(port_versions(pe)[:12]) or 'none'}")
     if old.sha == new.sha:
         warn("old and new are the same file")
-    # the mod (the launcher is retired, 1.6.5) runs on the mkw-recomp versions of kRecompVersions (backend_plugin.c)
+    # the mod (the launcher is retired, 1.6.5) runs on any mkw-recomp from MKWMP_RECOMP_MIN up (backend_plugin.c), and
+    # says so in its log past MKWMP_RECOMP_TESTED, the newest one it was checked on
     plugin = Path(__file__).resolve().parents[2] / "native/probe/src/backend_plugin.c"
-    m = re.search(r"kRecompVersions\[\]\s*=\s*\{([^}]*)\}", plugin.read_text("utf-8", "replace")) if plugin.is_file() else None
-    accepted = re.findall(r'"([^"]+)"', m.group(1)) if m else []
-    shown = [v for v in port_versions(n) if v in accepted]
-    if shown:
-        ok(f"the mod accepts NEW ({shown[0]}: kRecompVersions in native/probe/src/backend_plugin.c)")
+    text = plugin.read_text("utf-8", "replace") if plugin.is_file() else ""
+
+    def define(name):
+        m = re.search(rf'#define\s+{name}\s+"([^"]+)"', text)
+        return m.group(1) if m else None
+
+    def semver(v):
+        m = re.match(r"v?(\d+)\.(\d+)\.(\d+)", v or "")
+        return tuple(int(x) for x in m.groups()) if m else None
+
+    lo, tested = define("MKWMP_RECOMP_MIN"), define("MKWMP_RECOMP_TESTED")
+    shown = [v for v in port_versions(n) if semver(v)]
+    if not lo or not tested:
+        warn("MKWMP_RECOMP_MIN / MKWMP_RECOMP_TESTED not found in native/probe/src/backend_plugin.c")
+    elif not shown:
+        warn(f"no version string in NEW: the mod accepts it with a log line (MKWMP_RECOMP_MIN {lo})")
+    elif semver(shown[0]) < semver(lo):
+        warn(f"the mod refuses NEW ({shown[0]}): older than MKWMP_RECOMP_MIN {lo} in native/probe/src/backend_plugin.c")
+    elif semver(shown[0]) > semver(tested):
+        ok(f"the mod accepts NEW ({shown[0]}, MKWMP_RECOMP_MIN {lo}); set MKWMP_RECOMP_TESTED (now {tested}) to it "
+           "once it runs on it")
     else:
-        warn("the mod does not accept NEW: add its version to kRecompVersions in native/probe/src/backend_plugin.c "
-             f"(now {', '.join(accepted) or 'none found'}) once it runs on it")
+        ok(f"the mod accepts NEW ({shown[0]}: MKWMP_RECOMP_MIN {lo}, MKWMP_RECOMP_TESTED {tested})")
 
     # 2 ---------------------------------------------------------------------------------------------------------
     out("\n[2] PE facts")

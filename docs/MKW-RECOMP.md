@@ -46,7 +46,8 @@ The MKWMP launcher installed mkw-recomp into a folder of its own, usually **`mkw
 ### B. A new install
 
 Follow **[mkw-recomp's own guide](https://github.com/adriadam10/mkw-recomp#readme)**: unpack it, open **Game files**,
-point it at your Mario Kart World dump and press **Set up**. Use game version **1.8.0**, the one MKWMP plays online.
+point it at your Mario Kart World dump and press **Set up**. Use game version **1.9.0** (mkw-recomp 0.1.22 or newer)
+or **1.8.0**: MKWMP plays both online, and players meet others on the same version only.
 
 On Linux and the Steam Deck use the AppImage (`chmod +x` it first). The MKWMP launcher ran mkw-recomp's Windows build
 under Proton; the AppImage runs natively and needs no Proton. To start it from Steam's Gaming Mode, add the AppImage
@@ -109,9 +110,9 @@ together on a controller, as set in **Settings › Controls › Menu shortcut**)
   mkw-recomp's start screen (Windows) there is nothing to close: the next **Play** runs the new version; from the game
   it restarts the game. **Update channel** there picks **Stable** (finished versions) or **Alpha** (test versions too).
   New versions are also on [MKWMP's releases](https://github.com/anarqz/mkwmp/releases).
-- **mkw-recomp** offers its own updates on its start screen (**Update to vX**). Each MKWMP release names the
-  mkw-recomp releases it runs on: before you update mkw-recomp, check that the mod's latest release supports it, or
-  the mod stays off until it does.
+- **mkw-recomp** offers its own updates on its start screen (**Update to vX**). The mod runs on any mkw-recomp from
+  0.1.20 on, also releases newer than the last one it was checked on (its log says so); a newer game version (after
+  1.9.0) stays offline until a mod release supports it.
 
 ## Removing the MKWMP launcher
 
@@ -123,8 +124,9 @@ folder gone. On Windows, also remove the launcher's shortcuts (Start menu, deskt
 
 - **The mod does not show in Mods**: the folder must be `mods/mkwmp/mod.json`, not `mods/mkwmp-mod-<version>/mkwmp/`
   or `mods/mod.json`.
-- **"MKWMP needs mkw-recomp 0.1.21"**: your mkw-recomp is older (or a newer one the mod does not support yet). Get
-  0.1.21 or the release the mod names.
+- **"MKWMP needs mkw-recomp 0.1.20 or newer"**: your mkw-recomp is older. Update it (0.1.22 or newer for game 1.9.0).
+- **"MKWMP does not support Mario Kart World X yet"**: play game version 1.9.0 or 1.8.0 online; a newer version needs
+  a newer mod release.
 - **No Options or Online pages**: the classic interface is on. Switch to **New (preview)** (step 4).
 - **Wrong PIN**: a PIN belongs to one gamertag on one server: check both. A gamertag unused for a month expires on the
   server and comes back with its PIN.

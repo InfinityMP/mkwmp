@@ -77,9 +77,10 @@ uint64_t nextendo_account_id(uint64_t pid);
 uint64_t nextendo_session_account(const NxSession *s);
 
 // LoadNetworkServiceAccountIdTokenCache: b64url(header).b64url(claims).b64url(64 bytes), no padding. Claims as
-// Nextendo's reference table: iss, aud, typ, sub, jti, di, bs:did, sn, hm, tv "1.8.0", iat, exp (3 h), nnex.
+// Nextendo's reference table: iss, aud, typ, sub, jti, di, bs:did, sn, hm, tv (the game's version), iat, exp (3 h), nnex.
 typedef struct {
     const char *nex_token;   // plain printable text without quotes or backslashes (nextendo_session_parse checked)
+    const char *game_version;   // tv: "1.8.0", "1.9.0"; NULL or anything but digits and dots: "1.8.0"
     uint64_t pid;            // sub and di are derived from it: the same for every token of the account
     int64_t iat;             // seconds since 1970
     uint8_t jti[16];         // random; written as a version 4 UUID
@@ -87,6 +88,8 @@ typedef struct {
 } NxJwt;
 // Returns the token's length (out is NUL-terminated), 0 when it does not fit in cap.
 size_t nextendo_jwt(const NxJwt *in, char *out, size_t cap);
+// The running game's display version for the tokens' tv (plugin init; "1.8.0" until then or for a bad value).
+void nextendo_set_game_version(const char *v);
 
 // ---- the running session ------------------------------------------------------------------------------------------
 // Native mode (no launcher; the runtime draws the mod's own pages, which hold the account): fn answers in the process

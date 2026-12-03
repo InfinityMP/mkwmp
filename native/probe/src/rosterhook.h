@@ -5,7 +5,7 @@
 //     wins); "match" once per match, with the referee key, when the game sends its referee request; "left" when the
 //     player leaves online. Nothing while offline.
 //   - The game's thread only reads and copies; a worker thread talks to the launcher.
-//   - Game 1.8.0 only (gameaddrs.h ro_*; every address and offset is guarded), both backends. MKWMP_NO_ROSTER=1 turns
+//   - Games 1.8.0 and 1.9.0 only (gameaddrs.h ro_*; every address and offset is guarded), both backends. MKWMP_NO_ROSTER=1 turns
 //     it off. Nothing is written to the game's memory and nothing is drawn.
 //   - Neither a uid nor a name is logged: counts only.
 #ifndef MKWMP_ROSTERHOOK_H

@@ -306,6 +306,15 @@ static void test_account(void) {
     assert(nextendo_jwt(&in, other, sizeof other) && split_jwt(other, header, claims2, sizeof claims2, sig, &sig_len));
     assert(memcmp(strstr(claims2, "\"sub\":\""), sub, 7 + 16) && memcmp(strstr(claims2, "\"di\":\""), di, 6 + 16));
 
+    // tv is the running game's version; anything that is not one stays 1.8.0's
+    in.game_version = "1.9.0";
+    assert(nextendo_jwt(&in, other, sizeof other) && split_jwt(other, header, claims2, sizeof claims2, sig, &sig_len));
+    assert(strstr(claims2, "\"tv\":\"1.9.0\""));
+    in.game_version = "1.9.0\",\"hm\":false";
+    assert(nextendo_jwt(&in, other, sizeof other) && split_jwt(other, header, claims2, sizeof claims2, sig, &sig_len));
+    assert(strstr(claims2, "\"tv\":\"1.8.0\"") && !strstr(claims2, "\"hm\":false"));
+    in.game_version = NULL;
+
     // a buffer one byte short gets nothing; exactly enough gets it
     static char tight[8192];
     assert(nextendo_jwt(&in, tight, len) == 0);

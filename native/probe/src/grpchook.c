@@ -51,7 +51,7 @@ int grpc_install(const struct game_addrs *a) {
     if (tried) return 0;
     tried = 1;
     if (!a || !a->tsi_vtable) {
-        mkwmp_log("grpc: this game build has no addresses for the online-call log (1.8.0 only)");
+        mkwmp_log("grpc: this game build has no addresses for the online-call log (1.8.0 and 1.9.0 only)");
         return 0;
     }
     if (!game_guard_grpc(a)) {

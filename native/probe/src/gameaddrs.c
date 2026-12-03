@@ -251,6 +251,164 @@ static const struct game_addrs kRows[] = {
         .ctl_next_lr = M(0x297bc60), .ctl_prepare_lr = M(0x297b1c0), .ctl_mode = 0x4c8, .ctl_phase = 0x4cc,
         .seq_wait = M(0x1d0f940), .seq_start = M(0x1ceea90), .seq_phase = 0x28,
     },
+    {
+        // 1.9.0: every 1.8.0 value ported by masked signatures and the function matcher, the moved ones read again in
+        // the disassembly (research/docs/GAME-1.9.0-ADDRESSES.md; static, 2026-12-03, not proven live yet). Struct
+        // offsets are 1.8.0's: every function they were read from is the same code in 1.9.0, but for the ones named.
+        .build = GAME_190,
+        // ---- functional
+        .grpc_timedwait_lr = M(0x115382c), .grpc_timedwait_bl = 0x946a37d2,
+        // the sdk module is byte-identical to 1.8.0's, but main grew past a 2 MiB step: sdk at 0x7004600000, subsdk0
+        // at 0x7003a00000 (recomp layout.py on 1.9.0's exefs)
+        .sdk_mono_source_slot = 0x7004600000ull + 0xe40020, .sdk_tick_source = 0x7004600000ull + 0xaf300,
+        .sdk_tick_source_words = {0xd503237f, 0xa9be7bfd, 0xf9000bf3, 0x910003fd, 0xaa0003f3, 0x941db677, 0x941db67a,
+                                  0xd2929668},
+        .errsvc_post = M(0x2595cb0), .errsvc_vtable = M(0x36699c8), .errsvc_words = {0xd503237f, 0xa9be7bfd},
+        .err_referee_timeout = 0x606314c9,
+        .stock_lo = 0x7003a00000ull, .stock_hi = 0x7003a00000ull + 0xe0000,   // subsdk0 "movie"
+        .boot_signin = 0,   // as 1.8.0 (the boot path is the same code)
+        .cam_check_slot = M(0x3567740), .cam_check_fn = M(0x1cdfaa0),
+        .cam_check_words = {0xf9401668, 0xb000d109, 0x39400108, 0xf945d129},
+        .cam_check_at = 0x50, .cam_check_online = 0x28, .cam_check_result = 0x18,
+        .cam_service = M(0x37becf8), .cam_query_at = M(0x22df7c),
+        .cam_query_words = {0xf9400008, 0xf9406d08, 0xd63f0100}, .cam_query_slot = 0xd8 / 8,
+        .cam_ret0 = M(0x1cc6070), .cam_ret0_words = {0x2a1f03e0, 0xd65f03c0},
+        .g_flags4 = 0x12c, .cam_setup_bit = 11,   // 0x1cf5ca4: add x8, x8, #0x12c; ldset (as 1.8.0's 0x1cb64f4)
+        .fr_vtables = {M(0x36693b0), M(0x35e1f80), M(0x36b5d90)},
+        .fr_slot_changed = 9, .fr_slot_tick = 11, .fr_slot_reload = 15, .fr_slot_remap = 19,
+        .fr_changed = M(0x25900c0), .fr_tick = M(0x616650), .fr_reload = M(0x616a40), .fr_remap = M(0x25908a0),
+        .fr_reinit = M(0x95d2b0), .fr_users_copy = M(0x1336110), .fr_users_free = M(0x2591dc0),
+        .fr_guard = {
+            {M(0x616668), 0x91412014}, {M(0x616670), 0x396ce688},
+            {M(0x6166d8), 0xb9408a68},
+            {M(0x616738), 0xf9401660}, {M(0x616744), 0xf9401108},
+            {M(0x25900c0), 0x52916728}, {M(0x25900c4), 0x72a00088}, {M(0x25900c8), 0x38686808},
+            {M(0x95d2b0), 0xd00174e8}, {M(0x95d2b4), 0x9116c108}, {M(0x95d2b8), 0xf9400108},
+            {M(0x133611c), 0xaa0003f3}, {M(0x1336120), 0x9101c000}, {M(0x1336124), 0xaa0803f4},
+            {M(0x1336134), 0xa9490a61}, {M(0x1336138), 0xb202e7e9},
+            {M(0x2591dd4), 0xf9400014}, {M(0x2591dd8), 0xf9400295}, {M(0x2591df4), 0x385d8ec9},
+            {M(0x25908d8), 0xf9400400},
+            {M(0x2590938), 0x394f4288},
+            {M(0x259097c), 0xf94012a8},
+        },
+        .fr_client = 8, .fr_op = 0x28, .fr_op_done = 0x20, .fr_state = 0x88, .fr_count = 0x98, .fr_items = 0xa0,
+        .fr_mapped = 0x3d0, .fr_user_size = 0x28, .fr_user_account = 0x20,
+        // The context update 0x70cd40 differs from 1.8.0's only in register allocation; the node offsets are the same.
+        .ro_vtable = M(0x35e2190), .ro_slot = 38, .ro_update = M(0x70cc30),
+        .ro_ctrl_g = M(0x37faf90), .ro_mgr_g = M(0x37ef8f0),
+        .ro_ctx = 0xa0, .ro_mgr = 0x80, .ro_cur = 0x12d0,
+        .rl = {.root = 0x30, .count = 0x48, .left = 0, .right = 8, .key = 0x18, .local = 0x20, .ussid = 0x28,
+               .uid = 0x50, .st = 0x874, .name = 0x878, .sid = 0x8c8, .lid = 0x8d0},
+        .ro_match = {M(0x243e7b0), M(0x24463d0)}, .ro_match_key = 0xb8,
+        .ro_match_slots = {{M(0x363aa38), M(0x363abd8), M(0x363adc8), M(0x363af08), M(0x363b048), M(0x363b3c0)},
+                           {M(0x363b208)}},
+        .ro_guard = {
+            {M(0x70cc30), 0xd503237f}, {M(0x70cc34), 0xa9bd7bfd}, {M(0x70cc38), 0xf9000bf5}, {M(0x70cc3c), 0xa9024ff4},
+            {M(0x70cd40), 0xd503237f}, {M(0x70cd44), 0xfc190fe8}, {M(0x70cd48), 0xa9017bfd}, {M(0x70cd4c), 0xa9026ffc},
+            {M(0x70db84), 0x943321e7},                                 // bl: the "uid" key getter
+            {M(0x70dba0), 0xf9401afb},                                 // ldr x27, [x23, #0x30]: the uid buffer
+            {M(0x70dd5c), 0xf9442efc},                                 // ldr x28, [x23, #0x858]: the name buffer
+            {M(0x70d894), 0xf90456e0},                                 // str x0, [x23, #0x8a8]: p2p_sid
+            {M(0x2135f98), 0x91028108},                                // context getter: add x8, x8, #0xa0
+            {M(0xcce194), 0xf9443ec8},                                 // player list: ldr x8, [x22, #0x878] (the name;
+                                                                       // 1.9.0 kept one of 1.8.0's two such reads)
+            {M(0x243e7b0), 0xd503237f}, {M(0x243e7b4), 0xd10183ff}, {M(0x243e7b8), 0xa9017bfd}, {M(0x243e7bc), 0xa90267fa},
+            {M(0x24463d0), 0xd503237f}, {M(0x24463d4), 0xd10203ff}, {M(0x24463d8), 0xa9027bfd}, {M(0x24463dc), 0xa9036ffc},
+        },
+        // The item-use handler 0x9a9a80 keeps 1.8.0's shape (the kart at comp+0x48, the vehicle's handler 0x9aaa00
+        // first, the hash at event+4) with another frame; the ItemUse store is the same code at 0x9ab484. The racing
+        // update moved to 0x23da570 (part of it outlined) and the dispatcher compares the delegate with adrp + add.
+        .ac_use_slot = M(0x3662ac8), .ac_use_fn = M(0x9a9a80),
+        .ac_owner_slot = M(0x35dc7e8), .ac_owner_fn = M(0xaecd30),
+        .ac_net_g = M(0x37faf90), .ac_st_g = M(0x37ef8f0),
+        .ac_ev_item_use = 0x23e1ee3f, .ac_ev_get_item = 0x76b26562, .ac_ev_slot_decide = 0x3859aa22,
+        .ac_ev_use = 0x7bad8d20, .ac_ev_thunder_use = 0x409beac3,
+        .al = {
+            .ev_hash = 4, .c_kart = 0x48, .k_player = 0x10, .k_evflags = 0x240, .k_item = 0x48c, .k_vm = 0x88,
+            .vm_pos = 0x50, .vm_vel = 0x58, .vm_flags = 0x190, .vm_action = 0x158, .vm_cc = 0x1f0, .vm_top = 0x3f8,
+            .vm_top_mul = 0x220,
+            .act_flags = 0x40, .act_star = 0x190, .act_dash = 0x38, .dash_frames = 0x24, .dash_level = 0x30,
+            .t_net = 0x50, .net_tab = 0x98, .net_tab2 = 0x10, .net_count = 8, .net_items = 0x10, .net_size = 0x10,
+            .st_a = 0x50, .st_list = 0xe8, .st_count = 0x58, .st_items = 0x60, .st_sid = 0x10, .st_lid = 0x20,
+            .st_aid = 0x28,
+            .own_actor = 0x38, .own_comp = 0x248, .own_info = 0xc8, .own_player = 0x3c,
+        },
+        .ac_guard = {
+            {M(0x9a9a80), 0xd503237f}, {M(0x9a9a84), 0xd10283ff}, {M(0x9a9a88), 0xa9077bfd}, {M(0x9a9a8c), 0xa90857f6},
+            {M(0x9a9a9c), 0xf9402400},                                 // ldr x0, [x0, #0x48]: the kart
+            {M(0x9a9aa4), 0x940003d7},                                 // bl 0x9aaa00: the vehicle's handler first
+            {M(0x9a9aa8), 0xb94006a8},                                 // ldr w8, [x21, #4]: the event's hash
+            {M(0x9ab484), 0xb9424268}, {M(0x9ab488), 0x32120108},     // kart+0x240 |= 0x4000
+            {M(0x9ab494), 0xb9048e68},                                 // str w8, [x19, #0x48c]: the kind used
+            {M(0xbda24), 0xf9402ac1}, {M(0xbdaa0), 0x910162c1},       // vm+0x50 position, vm+0x58 velocity
+            {M(0xbe2cc), 0xf940aec0}, {M(0xbe3d8), 0xb9419108},       // vm+0x158 action, act+0x190 star
+            {M(0x256cac0), 0xf9401c08}, {M(0x256cac4), 0xb9402508},   // act+0x38 dash, dash+0x24 frames
+            {M(0x256cad4), 0xb9403100},                                // dash+0x30 level
+            {M(0x2569e30), 0xf940ac08}, {M(0x2569e34), 0x39410108}, {M(0x2569e38), 0x53041100},   // Bullet Bill
+            {M(0x639b60), 0x39464008}, {M(0x639b64), 0x37080b68},     // vm+0x190 bit 1: gliding
+            {M(0x639b80), 0xb9404109}, {M(0x639c34), 0xbd03f800},     // act+0x40, vm+0x3f8
+            {M(0xaaf5f8), 0xb901f269},                                 // vm+0x1f0: the cc index
+            {M(0x2135a64), 0xf9404d29}, {M(0x2135a68), 0xf9400929}, {M(0x2135a6c), 0xb940092a},
+            {M(0x2135a70), 0xf9400929}, {M(0x2135a80), 0x8b285128}, {M(0x2135a84), 0x39400109},   // net table
+            {M(0x212322c), 0xf9402908}, {M(0x2123230), 0xf9407508}, {M(0x2123234), 0xb980590b},
+            {M(0x212323c), 0xf9403108}, {M(0x2123250), 0xf940098d}, {M(0x2123254), 0x3940818e},
+            {M(0x2123278), 0x3940a180},                                // stations
+            {M(0x60c3e0), 0xd503237f}, {M(0x60c404), 0xa9422401},     // kart dispatch
+            {M(0x60c420), 0xd000ee68}, {M(0x60c424), 0x9115c108},     // ... adrp + add 0x23da570: the racing update
+            {M(0x23da570), 0xd503237f}, {M(0x23da574), 0xd10183ff},   // the racing update
+        },
+        .ac_owner_guard = {
+            {M(0xaecd30), 0xd503237f}, {M(0xaecd34), 0xa9ba7bfd}, {M(0xaece8c), 0xb9400668},   // ldr w8, [x19, #4]
+            {M(0xaed048), 0xf9401e88}, {M(0xaed04c), 0xf9412508}, {M(0xaed050), 0xf9406509}, {M(0xaed058), 0xb9403d29},
+        },
+        .tsi_vtable = M(0x34b2528), .tsi_protect = M(0x10c5df0), .tsi_unprotect = M(0x10c60a0),
+        .tsi_slot_protect = 0, .tsi_slot_unprotect = 2,
+        .tsi_protect_words = {0xd503237f, 0xf81c0ffe, 0xa9015ff8, 0xa90257f6, 0xa9034ff4, 0xaa0003f4, 0xf9400800},
+        .tsi_unprotect_words = {0xd503237f, 0xa9bc67fe, 0xa9015ff8, 0xa90257f6, 0xa9034ff4, 0xaa0003f6, 0xf9400400},
+        // ---- diagnostic
+        .pia_join_step = {M(0x16ea730), M(0x16ea890), M(0x16ea9b0), M(0x16eb1f0), M(0x16eb510), M(0x16eb5f0),
+                          M(0x16ebd00)},
+        .join_step = 0x38, .join_label = 0x48, .join_error = 0xe0,
+        .trace_ranges = {
+            {M(0x130e500), M(0x15b1500)},   // NPLN matchmaking / gamesync
+            {M(0x1676500), M(0x18ab500)},   // Pia
+            {M(0x1cb0fe0), M(0x1dc53b0)},   // game matchmaking sequence
+            {M(0x2597fe0), M(0x25bafe0)},   // online-session manager + dispatcher
+            {M(0x2118a50), M(0x2130b10)},   // online race controller
+            {M(0x24331b0), M(0x244a900)},   // race comm-error raisers
+        },
+        .watch = {M(0x259f8e0), M(0x13c2a30), M(0x13a8c90), M(0x25a6d20), M(0x17d0fb0), M(0x17d2c10)},
+        .us_job_dump = 0x128,
+        .mgr_count = 0x12c0, .mgr_slots = 0x12c8, .mgr_cur = 0x12d0, .mgr_slot_size = 0x148,
+        .game_global = M(0x37e4f70), .g_flags = 0x120, .g_flags2 = 0x124, .g_flags3 = 0x128,
+        .room_start_event = 0x9d424b78,
+        .kart_idle_kick = 0,
+        .kart_dispatch = M(0x60c3e0), .kart_racing = M(0x23da570), .kart_post = M(0x23dace0),
+        .kart_path_g = M(0x37fb190), .kart_ptable_g = M(0x37e24d0), .kart_pos_g = M(0x37f8790),
+        .kl = {
+            .c_obj = 0x20, .c_info = 0x28, .c_lap = 0x30, .c_state = 0x40, .c_frames = 0xc0, .c_size = 0x240,
+            .i_player = 0x3c, .c_off = 0x222, .c_skip = 0x21f,
+            .w_error = 0x1e4, .w_strikes = 0x1e8, .w_xy = 0x1ec, .w_nomove = 0x1f4, .w_target = 0x1f8, .w_slow = 0x1fc,
+            .w_behind = 0x200, .w_grace = 0x204, .w_best = 0x208, .w_moves = 0x20c, .w_rescued = 0x210,
+            .w_window = 0x214,
+            .l_flags = 0x14, .l_p = 0x28, .l_best = 0x2c, .l_lap = 0x30, .l_cp = 0x32, .l_path = 0x307c,
+            .g_paths = 0x70, .p_scale = 0x68,
+            .t_count = 8, .t_items = 0x10, .t_mode = 0x1c, .t_size = 0xd8,      // 0x23da6e0..0x23da794
+            .t_local = 0xc4, .t_a = 0x50, .t_b = 0x54, .t_flags = 0xd0,
+            .o_comp = 0x248, .o_map = 0xc8, .m_root = 0x200, .m_n1 = 0x210, .m_n2 = 0x218,
+            .n_key = 0x18, .n_handle = 0x20, .h_ptr = 8, .h_gen = 0x10,
+            .a_actor = 0x80, .a_gen = 0x88, .a_state = 0x2c, .a_comp = 0x248, .a_comp2 = 0x100, .a_kart = 0x48,
+            .k_obj = 0x88, .ko_flags = 0x191, .k_idle = 0x5b8, .k_posref = 0x70, .r_idx = 0x18, .k_flags = 0x110,
+            .k_btn = 0x120, .k_stick = 0x128, .k_mode = 0x518,
+            .q_count = 0x70, .q_items = 0x78, .q_default = 0xc0, .q_pos = 0x120,
+            .d_idle = 0x110, .d_held = 0x114, .d_rstick = 0x128, .d_src = 0x158, .d_on = 0x170, .d_conn = 0x198,
+            .d_size = 0x1a0,
+        },
+        .bulkget_lr = M(0x2135818), .bulkget_fn = M(0x15d5130),
+        .ctl_event_sink = M(0x212d570),
+        .ctl_next_lr = M(0x29ad640), .ctl_prepare_lr = M(0x29acba0), .ctl_mode = 0x4c8, .ctl_phase = 0x4cc,
+        .seq_wait = M(0x1d4f970), .seq_start = M(0x1d2eac0), .seq_phase = 0x28,
+    },
 };
 
 const struct game_addrs *game_addrs_for(int build) {

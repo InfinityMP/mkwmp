@@ -6,7 +6,7 @@
 //   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -o scratch\test_gameaddrs.exe `
 //       native\probe\tests\test_gameaddrs.c native\probe\tests\stub_coff.c native\probe\src\gameaddrs.c `
 //       native\probe\src\guesthook.c native\probe\src\log.c native\probe\src\plat_win.c
-//   foreach ($b in "none", "100", "180", "other", "badid") { scratch\test_gameaddrs.exe $b }
+//   foreach ($b in "none", "100", "180", "190", "other", "badid") { scratch\test_gameaddrs.exe $b }
 #include "../src/gameaddrs.h"
 #include "../src/guesthook.h"
 
@@ -21,6 +21,7 @@ static int failures;
 
 static const uint8_t kId100[16] = {0x9e, 0x24, 0x44, 0x38, 0xc3, 0xd8, 0xef, 0x1c, 0x70, 0x3a, 0x6a, 0x85, 0xef, 0x99, 0xc4, 0xf0};
 static const uint8_t kId180[16] = {0xd0, 0x0e, 0x4f, 0x39, 0x9e, 0x41, 0x1d, 0x06, 0x13, 0xaa, 0x8d, 0x26, 0xb1, 0xc0, 0x2f, 0xef};
+static const uint8_t kId190[16] = {0xf5, 0xd2, 0xaa, 0xbb, 0xe3, 0x1e, 0x63, 0x9e, 0x38, 0x13, 0x2f, 0x8d, 0x23, 0xaa, 0x5e, 0x3d};
 
 static uint8_t *commit(uint64_t addr, size_t n) {
     uint64_t page = addr & ~0xffffull;   // allocation granularity
@@ -83,7 +84,7 @@ int main(int argc, char **argv) {
             ranges += r180->trace_ranges[i][1] != 0;
         }
         CHECK(ranges == 6);   // three 1.0.0 ranges have no 1.8.0 counterpart (two merged, one unresolved, one gone)
-        // the friend manager (nxfriends.c): 1.8.0 only
+        // the friend manager (nxfriends.c): not on 1.0.0
         CHECK(!r100->fr_tick && !r100->fr_vtables[0] && !game_guard_friends(r100) && !game_guard_friends(NULL));
         CHECK(r180->fr_tick == 0x70005faef0ull && r180->fr_users_copy == 0x70012f4c10ull && r180->fr_slot_tick == 11);
         CHECK(r180->fr_vtables[0] && r180->fr_vtables[1] && r180->fr_vtables[2] && r180->fr_guard[0].at);
@@ -91,6 +92,32 @@ int main(int argc, char **argv) {
         // no 1.0.0 address leaked into the 1.8.0 row
         CHECK(r180->grpc_timedwait_lr != r100->grpc_timedwait_lr && r180->errsvc_post != r100->errsvc_post &&
               r180->game_global != r100->game_global && r180->bulkget_lr != r100->bulkget_lr);
+    }
+    // 1.9.0: every feature of 1.8.0's row, at its own addresses (GAME-1.9.0-ADDRESSES.md)
+    const struct game_addrs *r190 = game_addrs_for(GAME_190);
+    CHECK(r190 && r190->build == GAME_190 && r190 != r180);
+    if (r190 && r180) {
+        check_functional(r190);
+        CHECK(r190->grpc_timedwait_lr == 0x700115382cull && r190->errsvc_post == 0x7002595cb0ull);
+        // main grew past a 2 MiB step: subsdk0 and sdk moved up by 0x200000, their bytes did not change
+        CHECK(r190->stock_lo == r180->stock_lo + 0x200000 && r190->stock_hi == r180->stock_hi + 0x200000);
+        CHECK(r190->sdk_mono_source_slot == r180->sdk_mono_source_slot + 0x200000 &&
+              r190->sdk_tick_source == r180->sdk_tick_source + 0x200000 &&
+              !memcmp(r190->sdk_tick_source_words, r180->sdk_tick_source_words, sizeof r180->sdk_tick_source_words));
+        CHECK(r190->tsi_vtable && r190->fr_tick && r190->ro_update && r190->ac_use_slot && r190->cam_check_slot &&
+              r190->kart_dispatch && r190->kart_racing);
+        int g180 = 0, g190 = 0, f180 = 0, f190 = 0;
+        for (; g180 < 48 && r180->ac_guard[g180].at; g180++) {}
+        for (; g190 < 48 && r190->ac_guard[g190].at; g190++) {}
+        for (; f180 < 24 && r180->fr_guard[f180].at; f180++) {}
+        for (; f190 < 24 && r190->fr_guard[f190].at; f190++) {}
+        CHECK(g190 == g180 + 1 && f190 == f180);   // + the racing update's adrp (1.8.0 had one adr)
+        // the struct layouts are 1.8.0's
+        CHECK(!memcmp(&r190->kl, &r180->kl, sizeof r180->kl) && !memcmp(&r190->al, &r180->al, sizeof r180->al) &&
+              !memcmp(&r190->rl, &r180->rl, sizeof r180->rl));
+        // no 1.8.0 address leaked into the 1.9.0 row
+        CHECK(r190->grpc_timedwait_lr != r180->grpc_timedwait_lr && r190->game_global != r180->game_global &&
+              r190->ac_use_fn != r180->ac_use_fn && r190->fr_tick != r180->fr_tick && r190->bulkget_lr != r180->bulkget_lr);
     }
 
     // ---- guards (any readable memory will do)
@@ -152,6 +179,15 @@ int main(int argc, char **argv) {
         put32(r180->fr_guard[19].at, r180->fr_guard[19].word);
         put64(r180->fr_vtables[2] + 8u * r180->fr_slot_tick, r180->fr_reload);
         CHECK(!game_guard_friends(r180));
+    } else if (!strcmp(mode, "190")) {
+        map_main(0x02be5060u, 0x349d3ecu, kId190);
+        CHECK(game_build() == GAME_190 && game_addrs() == r190);
+        CHECK(!strcmp(game_build_name(GAME_190), "1.9.0"));
+        put32(r190->grpc_timedwait_lr - 4, r190->grpc_timedwait_bl);
+        for (int i = 0; i < 2; i++) put32(r190->errsvc_post + 4u * (unsigned)i, r190->errsvc_words[i]);
+        put64(r190->errsvc_vtable + 6 * 8, r190->errsvc_post);
+        CHECK(game_addrs_selfcheck() == 0);
+        CHECK(!game_guard_slot("errsvc (expected mismatch)", r190->errsvc_vtable, 6, r180->errsvc_post));
     } else if (!strcmp(mode, "other")) {
         map_main(0x02c00000u, 0x346ba64u, kId180);   // a MOD0 offset of no known build
         CHECK(game_build() == GAME_OTHER && game_addrs() == NULL);
@@ -160,7 +196,7 @@ int main(int argc, char **argv) {
         map_main(0x02bb3060u, 0x346ba64u, kId100);   // 1.8.0's MOD0 offset with another build id
         CHECK(game_build() == GAME_OTHER && game_addrs() == NULL);
     } else {
-        printf("usage: test_gameaddrs [none|100|180|other|badid]\n");
+        printf("usage: test_gameaddrs [none|100|180|190|other|badid]\n");
         return 2;
     }
     printf("test_gameaddrs %s: %s\n", mode, failures ? "FAIL" : "PASS");

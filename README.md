@@ -88,7 +88,7 @@ The mod updates itself from GitHub releases, on the Stable or the Alpha channel 
 
 ## Get started
 
-You need your own copy of **MKW** for the handheld console, **version 1.8.0**, and **[mkw-recomp](https://github.com/adriadam10/mkw-recomp/releases/latest) 0.1.21 or newer** set up with it.
+You need your own copy of **MKW** for the handheld console, **version 1.9.0 or 1.8.0**, and **[mkw-recomp](https://github.com/adriadam10/mkw-recomp/releases/latest) 0.1.21 or newer** set up with it (0.1.22 or newer for 1.9.0). Players meet others on the same game version only.
 
 1. Download **`mkwmp-mod-<version>.zip`** from the [latest release](https://github.com/anarqz/mkwmp/releases/latest).
 2. Extract it into mkw-recomp's **`mods`** folder, so you get `mods/mkwmp/mod.json`. (Or use mkw-recomp's **Mods › Installed › Import zip**.)

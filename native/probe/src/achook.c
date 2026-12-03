@@ -537,7 +537,7 @@ int ac_install(const struct game_addrs *a) {
         return 0;
     }
     if (!a || !a->ac_use_slot) {
-        mkwmp_log("anticheat: off: this game build has no addresses for the cheat checks (1.8.0 only)");
+        mkwmp_log("anticheat: off: this game build has no addresses for the cheat checks (1.8.0 and 1.9.0 only)");
         return 0;
     }
     if (!g_rt.call || (!g_rt.host_fn_at && !g_rt.call_original) || !game_guard_anticheat(a, 0)) {

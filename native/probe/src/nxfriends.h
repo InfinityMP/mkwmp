@@ -6,7 +6,7 @@
 // has started, and gives them to friends.c, which serves them as the console's list; the game is then asked, by its
 // own "the list changed" routine, to read that list again. Nothing here is written to the game's memory.
 //
-// Game 1.8.0 only (gameaddrs.h fr_*; every address and offset is guarded), Nextendo mode only. MKWMP_NX_FRIENDS=0
+// Games 1.8.0 and 1.9.0 only (gameaddrs.h fr_*; every address and offset is guarded), Nextendo mode only. MKWMP_NX_FRIENDS=0
 // turns it off; =2 asks the game to read its list again at every new account, not just the first ones of a sign-in.
 // Neither an id nor a name is logged: counts only.
 #ifndef MKWMP_NXFRIENDS_H
