@@ -14,6 +14,7 @@ with friends, voice chat and camera.
 
 <br>
 
+[![Discord](https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/gDuReeg3TG)
 [![Latest release](https://img.shields.io/github/v/release/anarqz/mkwmp?style=for-the-badge&logo=github&label=release&color=1553FA)](https://github.com/anarqz/mkwmp/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/anarqz/mkwmp/total?style=for-the-badge&color=00B4D8)](https://github.com/anarqz/mkwmp/releases)
 [![License: GPL-3.0](https://img.shields.io/github/license/anarqz/mkwmp?style=for-the-badge&color=7B61FF)](LICENSE)
@@ -28,7 +29,12 @@ with friends, voice chat and camera.
 **[Install guide](docs/MKW-RECOMP.md)** ·
 **[Host a server](docs/HOSTING.md)** ·
 **[What's new](CHANGELOG.md)** ·
-**[Report a bug](https://github.com/anarqz/mkwmp/issues/new/choose)**
+**[Report a bug](https://github.com/anarqz/mkwmp/issues/new/choose)** ·
+**[Discord](https://discord.gg/gDuReeg3TG)**
+
+<br>
+
+💬 **Find players, get help and hear about new releases first: [join us on Discord](https://discord.gg/gDuReeg3TG).**
 
 </div>
 
