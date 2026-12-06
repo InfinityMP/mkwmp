@@ -16,6 +16,9 @@ Control, on the beholder's port (all answer 200 "ok"):
     /ctl/mode?m=ok|503|junk|big   what the listing answers: the list, a 503, a body that is not a list, 70 KB of it
     /ctl/extras?on=1|0   list the four extra servers too
     /ctl/reverse?on=1|0  the latency order of the servers turned around (S1 farthest)
+    /ctl/v1only?on=1|0   an older beholder: /v2/mkwmp/listings answers 404, only /beholder/v1/servers lists
+
+The listing is served both ways: GET /v2/mkwmp/listings (v2: players, meta.queued) and GET /beholder/v1/servers (v1).
 
 Not the real servers (rust/seat, rust/beholder): only what the mod's client asks for.
 """
@@ -29,7 +32,7 @@ from urllib.parse import parse_qs, urlparse
 
 LOCK = threading.Lock()
 LOG = []
-STATE = {"mode": "ok", "extras": False, "reverse": False}
+STATE = {"mode": "ok", "extras": False, "reverse": False, "v1only": False}
 N = 0
 GAP = 0.0
 PORTS = {}
@@ -95,23 +98,31 @@ class Beholder(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def listing(self):
+    def listing(self, v2):
+        def item(key, name, endpoint, **more):
+            body = {"publicKey": key, "name": name, "endpoint": endpoint, "capacity": 32, **more}
+            if v2:
+                body.update({"id": key, "players": 0, "meta": {"queued": 0}})
+            else:
+                body.update({"seated": 0, "queued": 0})
+            return body
         items = []
         for i in range(1, N + 1):
-            items.append({"publicKey": f"key-{i}", "name": f"S{i}", "endpoint": f"http://127.0.0.1:{PORTS[f's{i}']}",
-                          "region": "test", "version": "1.4.0", "capacity": 32, "seated": 0, "queued": 0,
-                          "firstSeen": "2026-11-20T14:00:00Z", "lastSeen": "2026-11-29T10:00:00Z"})
+            items.append(item(f"key-{i}", f"S{i}", f"http://127.0.0.1:{PORTS[f's{i}']}", region="test", version="1.4.0",
+                              firstSeen="2026-11-20T14:00:00Z", lastSeen="2026-11-29T10:00:00Z"))
         if STATE["extras"]:
             for name in ("plain", "old", "noping", "gone"):
-                items.append({"publicKey": f"key-{name}", "name": name.title(),
-                              "endpoint": f"http://127.0.0.1:{PORTS[name]}", "capacity": 32, "seated": 0, "queued": 0})
-        return {"items": items}
+                items.append(item(f"key-{name}", name.title(), f"http://127.0.0.1:{PORTS[name]}"))
+        return {"game": "mkwmp", "kind": "server", "items": items} if v2 else {"items": items}
 
     def do_GET(self):
         url = urlparse(self.path)
         query = parse_qs(url.query)
-        if url.path == "/beholder/v1/servers":
+        if url.path in ("/beholder/v1/servers", "/v2/mkwmp/listings"):
             note(self.server.server_port, url.path)
+            v2 = url.path.startswith("/v2/")
+            if v2 and STATE["v1only"]:
+                return self.reply(404, json.dumps({"error": {"code": "NOT_FOUND"}}), "application/json")
             mode = STATE["mode"]
             if mode == "503":
                 return self.reply(503, json.dumps({"error": {"code": "UNAVAILABLE"}}), "application/json")
@@ -119,7 +130,7 @@ class Beholder(BaseHTTPRequestHandler):
                 return self.reply(200, "this is not a server list", "text/plain")
             if mode == "big":
                 return self.reply(200, json.dumps({"items": [], "pad": "x" * 70000}), "application/json")
-            return self.reply(200, json.dumps(self.listing()), "application/json")
+            return self.reply(200, json.dumps(self.listing(v2)), "application/json")
         if url.path == "/ctl/log":
             with LOCK:
                 return self.reply(200, "\n".join(LOG) + "\n")
@@ -132,6 +143,9 @@ class Beholder(BaseHTTPRequestHandler):
             return self.reply(200, "ok")
         if url.path == "/ctl/extras":
             STATE["extras"] = query.get("on", ["0"])[0] == "1"
+            return self.reply(200, "ok")
+        if url.path == "/ctl/v1only":
+            STATE["v1only"] = query.get("on", ["0"])[0] == "1"
             return self.reply(200, "ok")
         if url.path == "/ctl/reverse":
             STATE["reverse"] = query.get("on", ["0"])[0] == "1"

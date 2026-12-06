@@ -203,6 +203,14 @@ static void test_parse(void) {
     assert(!strcmp(out[1].name, "Evil \xF0\x9F\x98\x80") && !strcmp(out[1].address, "http://Moon.example.org:8080") && out[1].capacity == 0);
     assert(!strcmp(out[2].name, "http://noname.example.org") && out[2].capacity == 100000 && out[2].seated == 0);   // clamped; 1.5 is not a count
 
+    // a v2 item (/v2/mkwmp/listings): players and meta.queued
+    const char *v2 = "{\"game\":\"mkwmp\",\"kind\":\"server\",\"items\":[{\"id\":\"k9\",\"publicKey\":\"k9\",\"name\":\"V2\","
+                     "\"endpoint\":\"https://v2.example.org\",\"region\":\"eu\",\"version\":\"1.8.0\",\"players\":5,\"capacity\":32,"
+                     "\"meta\":{\"queued\":2},\"firstSeen\":\"2026-12-06T10:00:00Z\",\"lastSeen\":\"2026-12-06T10:00:30Z\"}]}";
+    ServerEntry one;
+    assert(servers_parse(v2, strlen(v2), &one, 1) == 1 && !strcmp(one.key, "k9") && one.seated == 5 && one.queued == 2 &&
+           one.capacity == 32 && !strcmp(one.version, "1.8.0"));
+
     // not a list
     const char *notlist[] = {"", "[]", "{}", "{\"items\":{}}", "{\"items\":[1,", "{\"items\":[{\"a\":}]}", "not json"};
     for (size_t i = 0; i < sizeof notlist / sizeof notlist[0]; i++) assert(servers_parse(notlist[i], strlen(notlist[i]), out, SERVERS_MAX_LIST) == -1);
@@ -304,6 +312,14 @@ static int contacted(const Ports *p, int *ports, int max) {
 }
 
 static int listings(const Ports *p) {
+    static char log[1 << 18];
+    snprintf(log, sizeof log, "%s", ctl(p, "/ctl/log"));
+    int n = 0;
+    for (char *line = strtok(log, "\n"); line; line = strtok(NULL, "\n")) n += strstr(line, "/v2/mkwmp/listings") != NULL;
+    return n;
+}
+
+static int v1_listings(const Ports *p) {
     static char log[1 << 18];
     snprintf(log, sizeof log, "%s", ctl(p, "/ctl/log"));
     int n = 0;
@@ -409,7 +425,7 @@ static void test_module(const Ports *a) {
     assert(V.rows[0].latency_ms < V.rows[3].latency_ms && V.rows[3].latency_ms < V.rows[6].latency_ms && V.rows[6].latency_ms >= 3 * 60);
     assert(V.rows[2].seated == 3 && V.rows[2].capacity == 32);   // what the server itself answered, not the listing
     assert(!strcmp(V.rows[0].region, "test") && !strcmp(V.rows[0].version, "1.4.0"));
-    assert(contacted(a, ports, 80) == 7 && listings(a) == 1);
+    assert(contacted(a, ports, 80) == 7 && listings(a) == 1 && v1_listings(a) == 0);   // v2 answered: v1 not asked
     // the last good list is kept in a file
     char file[600], *body = malloc(1 << 16);
     snprintf(file, sizeof file, "%s/beholder-cache.json", dir);
@@ -519,6 +535,14 @@ static void test_module(const Ports *a) {
     assert(servers_refresh());
     WAIT(idle());
     assert(V.state == SERVERS_READY && V.note == SERVERS_NOTE_NONE);
+    // a beholder that only knows v1 (rust/beholder): the v2 404 falls back to /beholder/v1/servers, the same list
+    ctl(a, "/ctl/v1only?on=1");
+    ctl(a, "/ctl/clear");
+    assert(servers_refresh());
+    WAIT(idle());
+    assert(V.state == SERVERS_READY && V.note == SERVERS_NOTE_NONE && V.total == 7);
+    assert(listings(a) == 1 && v1_listings(a) == 1);
+    ctl(a, "/ctl/v1only?on=0");
     // no earlier list: failed
     servers_reset();
     snprintf(dir, sizeof dir, "%s/empty", g_dir);

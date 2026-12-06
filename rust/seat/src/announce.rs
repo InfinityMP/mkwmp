@@ -1,15 +1,19 @@
-//! Announcing this seat server to a beholder (docs/contracts/BEHOLDER_API.md §5): a signed
-//! announce at start, then every 30 s ± 3 s. A 429 waits its Retry-After (default 60 s, at most
+//! Announcing this seat server to a beholder: a signed announce at start, then every 30 s ± 3 s.
+//! Beholder v2 first (`POST /v2/mkwmp/announce`, InfinityMP/beholder: the one directory for every
+//! Infinity game, docs/API.md there); a beholder that answers 404 only knows v1
+//! (`/beholder/v1/announce`, docs/contracts/BEHOLDER_API.md §5, rust/beholder), which is used from
+//! then on. A 429 waits its Retry-After (default 60 s, at most
 //! 300 s); any other answer or a network failure keeps the cadence. Logs the outcome when it
 //! changes, never the key.
 
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
+use base64::engine::general_purpose::{STANDARD as B64STD, URL_SAFE_NO_PAD as B64};
 use base64::Engine;
 use beholder::wire::{check_fields, Announce, Fields, Reject};
-use ed25519_dalek::SigningKey;
+use ed25519_dalek::{Signer, SigningKey};
 use rand::Rng;
 
 use crate::http::AppState;
@@ -20,13 +24,15 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Everything an announce needs but the live counts.
 pub struct Settings {
-    /// `<beholder>/beholder/v1/announce`.
-    pub url: String,
+    /// The beholder's base URL, no trailing `/`.
+    pub beholder: String,
     pub endpoint: String,
     pub name: String,
     pub region: String,
     pub capacity: u32,
     pub key: SigningKey,
+    /// Set once the beholder answered 404 to v2: it only knows v1.
+    pub v1_only: AtomicBool,
 }
 
 impl Settings {
@@ -48,12 +54,13 @@ impl Settings {
         };
         let name = if a.name.trim().is_empty() { cfg.server.name.trim() } else { a.name.trim() };
         let s = Self {
-            url: format!("{base}/beholder/v1/announce"),
+            beholder: base.to_string(),
             endpoint: a.endpoint.trim().trim_end_matches('/').to_string(),
             name: name.to_string(),
             region: a.region.trim().to_string(),
             capacity: u32::try_from(cfg.seats.capacity).unwrap_or(u32::MAX),
             key: load_or_create_key(&key_file)?,
+            v1_only: AtomicBool::new(false),
         };
         if let Err(Reject::Invalid(field)) = check_fields(&s.fields(0, 0)) {
             let setting = match field {
@@ -84,7 +91,30 @@ impl Settings {
     pub fn public_key(&self) -> String {
         beholder::wire::public_key_b64(&self.key)
     }
+
+    /// The v2 announce: its body and the `Beholder-Signature` over
+    /// "beholder-v2\nannounce\nmkwmp\n\n" + body (the key is standard base64 there).
+    pub fn v2(&self, seated: usize, queued: usize, issued_at: u64) -> (Vec<u8>, String) {
+        let f = self.fields(seated, queued);
+        let body = serde_json::to_vec(&serde_json::json!({
+            "publicKey": B64STD.encode(self.key.verifying_key().as_bytes()),
+            "issuedAt": issued_at,
+            "name": f.name,
+            "region": f.region,
+            "version": f.version,
+            "players": f.seated,
+            "capacity": f.capacity,
+            "meta": {"queued": f.queued},
+            "endpoint": f.endpoint,
+        }))
+        .expect("plain JSON");
+        let mut msg = b"beholder-v2\nannounce\nmkwmp\n\n".to_vec();
+        msg.extend_from_slice(&body);
+        let sig = B64STD.encode(self.key.sign(&msg).to_bytes());
+        (body, sig)
+    }
 }
+
 
 /// The announce key: read the base64url seed, or make one (0600) on first start.
 pub fn load_or_create_key(path: &Path) -> Result<SigningKey, String> {
@@ -127,9 +157,35 @@ pub async fn once(http: &reqwest::Client, s: &Settings, state: &AppState) -> (St
         let st = state.roster().lock().unwrap().status(state.now());
         (st.seated, st.queued)
     };
-    let body = Announce::sign(&s.key, &s.fields(seated, queued), state.now() / 1000);
+    let now = state.now() / 1000;
     let normal = Duration::from_secs(INTERVAL_SECS - JITTER_SECS + rand::thread_rng().gen_range(0..=2 * JITTER_SECS));
-    match http.post(&s.url).json(&body).timeout(TIMEOUT).send().await {
+    let mut sent = None;
+    if !s.v1_only.load(Ordering::Relaxed) {
+        let (body, sig) = s.v2(seated, queued, now);
+        let r = http
+            .post(format!("{}/v2/mkwmp/announce", s.beholder))
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .header("Beholder-Signature", sig)
+            .body(body)
+            .timeout(TIMEOUT)
+            .send()
+            .await;
+        match r {
+            Ok(r) if r.status() == reqwest::StatusCode::NOT_FOUND => {
+                println!("announce: the beholder has no v2 API, announcing over v1");
+                s.v1_only.store(true, Ordering::Relaxed);
+            }
+            other => sent = Some(other),
+        }
+    }
+    let sent = match sent {
+        Some(r) => r,
+        None => {
+            let body = Announce::sign(&s.key, &s.fields(seated, queued), now);
+            http.post(format!("{}/beholder/v1/announce", s.beholder)).json(&body).timeout(TIMEOUT).send().await
+        }
+    };
+    match sent {
         Ok(r) if r.status() == reqwest::StatusCode::TOO_MANY_REQUESTS => {
             let wait = r
                 .headers()

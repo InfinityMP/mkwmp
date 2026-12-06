@@ -227,16 +227,19 @@ async fn announcer_lists_this_server_in_a_real_beholder() {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
     let seat = state(Policy::default(), Arc::new(AtomicU64::new(now)));
     let settings = seat::announce::Settings {
-        url: format!("http://{addr}/beholder/v1/announce"),
+        beholder: format!("http://{addr}"),
         endpoint: "https://mkw.example.net".into(),
         name: "Example".into(),
         region: "sa-east".into(),
         capacity: 5,
         key: SigningKey::from_bytes(&[9; 32]),
+        v1_only: Default::default(),
     };
     let http = reqwest::Client::new();
     let (outcome, wait) = seat::announce::once(&http, &settings, &seat).await;
     assert_eq!(outcome, "listed");
+    // this beholder (rust/beholder) only knows v1: the v2 404 switched the announcer over
+    assert!(settings.v1_only.load(std::sync::atomic::Ordering::Relaxed));
     assert!((27..=33).contains(&wait.as_secs()), "{wait:?}");
 
     let list: Value = http.get(format!("http://{addr}/beholder/v1/servers")).send().await.unwrap().json().await.unwrap();
@@ -252,4 +255,34 @@ async fn announcer_lists_this_server_in_a_real_beholder() {
         last = seat::announce::once(&http, &settings, &seat).await.0;
     }
     assert_eq!(last, "429");
+}
+
+/// Against a Beholder v2 (InfinityMP/beholder) on BEHOLDER_V2_URL, e.g. `beholder` run with
+/// BEHOLDER_BIND=127.0.0.1:7199: `BEHOLDER_V2_URL=http://127.0.0.1:7199 cargo test -p seat -- --ignored`.
+#[tokio::test]
+#[ignore]
+async fn announcer_lists_this_server_in_beholder_v2() {
+    let base = std::env::var("BEHOLDER_V2_URL").expect("BEHOLDER_V2_URL");
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
+    let seat = state(Policy::default(), Arc::new(AtomicU64::new(now)));
+    let settings = seat::announce::Settings {
+        beholder: base.clone(),
+        endpoint: "https://mkw.example.net".into(),
+        name: "Example v2".into(),
+        region: "sa-east".into(),
+        capacity: 5,
+        key: SigningKey::from_bytes(&[7; 32]),
+        v1_only: Default::default(),
+    };
+    let http = reqwest::Client::new();
+    let (outcome, _) = seat::announce::once(&http, &settings, &seat).await;
+    assert_eq!(outcome, "listed");
+    assert!(!settings.v1_only.load(std::sync::atomic::Ordering::Relaxed));
+    let list: Value = http.get(format!("{base}/v2/mkwmp/listings")).send().await.unwrap().json().await.unwrap();
+    let item = list["items"].as_array().unwrap().iter().find(|i| i["name"] == "Example v2").expect("listed");
+    assert_eq!(item["endpoint"], "https://mkw.example.net");
+    assert_eq!((item["capacity"].as_u64(), item["players"].as_u64(), item["meta"]["queued"].as_u64()), (Some(5), Some(0), Some(0)));
+    // and the v1 list of the same beholder shows it too (what released mods read)
+    let v1: Value = http.get(format!("{base}/beholder/v1/servers")).send().await.unwrap().json().await.unwrap();
+    assert!(v1["items"].as_array().unwrap().iter().any(|i| i["name"] == "Example v2" && i["seated"] == 0));
 }

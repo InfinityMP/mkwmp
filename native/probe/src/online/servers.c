@@ -398,8 +398,13 @@ int servers_parse(const char *json, size_t len, ServerEntry *out, int max) {
         if (js_member(eb, ee, "version", &fb, &fe)) js_str(fb, fe, e.version, sizeof e.version, 1, 32);
         long long v;
         if (js_member(eb, ee, "capacity", &fb, &fe) && js_int(fb, fe, &v)) e.capacity = clamp100k(v);
-        if (js_member(eb, ee, "seated", &fb, &fe) && js_int(fb, fe, &v)) e.seated = clamp100k(v);
+        // v1 (and the cache file): seated, queued; v2 (/v2/mkwmp/listings): players, meta.queued
+        if ((js_member(eb, ee, "seated", &fb, &fe) || js_member(eb, ee, "players", &fb, &fe)) && js_int(fb, fe, &v))
+            e.seated = clamp100k(v);
+        const char *mb, *me;
         if (js_member(eb, ee, "queued", &fb, &fe) && js_int(fb, fe, &v)) e.queued = clamp100k(v);
+        else if (js_member(eb, ee, "meta", &mb, &me) && *mb == '{' && js_member(mb, me, "queued", &fb, &fe) && js_int(fb, fe, &v))
+            e.queued = clamp100k(v);
         out[n++] = e;
     }
     return n;
@@ -1028,7 +1033,9 @@ static void do_refresh(void) {
     if (!body || !fresh) {
         note = SERVERS_NOTE_UNREACHABLE;
     } else {
-        PlatHttpResult h = get(base, "/beholder/v1/servers", body, SERVERS_MAX_BYTES + 2, SERVERS_LIST_TIMEOUT_MS);
+        // Beholder v2 (InfinityMP/beholder, every Infinity game); a beholder that only knows v1 (rust/beholder) says 404
+        PlatHttpResult h = get(base, "/v2/mkwmp/listings", body, SERVERS_MAX_BYTES + 2, SERVERS_LIST_TIMEOUT_MS);
+        if (h.status == 404) h = get(base, "/beholder/v1/servers", body, SERVERS_MAX_BYTES + 2, SERVERS_LIST_TIMEOUT_MS);
         if (h.status == 0) {
             note = SERVERS_NOTE_UNREACHABLE;
             snprintf(detail, sizeof detail, "%s", plat_http_error());

@@ -1,6 +1,7 @@
 // The server list in the mod (docs/native-ui/PHASE3-MOD-ONLINE.md, section 4.5): a port of the launcher's
 // Beholder.cs, Launcher.Servers.cs and ServerRanking. The beholder's list (the small public directory MKWMP servers
-// announce themselves to, docs/contracts/BEHOLDER_API.md), the last good list kept in a file, each server's latency
+// announce themselves to: GET /v2/mkwmp/listings of InfinityMP/beholder, else
+// /beholder/v1/servers, docs/contracts/BEHOLDER_API.md), the last good list kept in a file, each server's latency
 // measured to the server itself (median of 3 timed GET /ping after one status request), the ranking (nearest first,
 // the first 5 shown, more on request), the servers the player hid, and an address the player typed.
 //
