@@ -14,7 +14,8 @@ typedef struct {
 
 // One request. url: http:// or https://. bearer: the Authorization token, or NULL. json: a request body sent as
 // application/json, or NULL for none. The answer's body goes into out, NUL-terminated. Blocks for at most timeout_ms.
-// Any thread; requests on several threads run in parallel.
+// Any thread; requests on several threads run in parallel. Redirects are followed on both systems (at most 10 on Linux,
+// never from https to http).
 PlatHttpResult plat_http(const char *method, const char *url, const char *bearer, const char *json, char *out,
                          size_t cap, int timeout_ms);
 

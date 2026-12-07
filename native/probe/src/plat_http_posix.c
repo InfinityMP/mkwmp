@@ -14,6 +14,8 @@ enum {
     OPT_WRITEDATA = 10001, OPT_URL = 10002, OPT_POSTFIELDS = 10015, OPT_USERAGENT = 10018, OPT_HTTPHEADER = 10023,
     OPT_HEADERDATA = 10029, OPT_CUSTOMREQUEST = 10036, OPT_WRITEFUNCTION = 20011, OPT_HEADERFUNCTION = 20079,
     OPT_POSTFIELDSIZE = 60, OPT_NOSIGNAL = 99, OPT_TIMEOUT_MS = 155, OPT_CONNECTTIMEOUT_MS = 156,
+    OPT_FOLLOWLOCATION = 52, OPT_MAXREDIRS = 68, OPT_REDIR_PROTOCOLS = 182,
+    PROTO_HTTP = 1, PROTO_HTTPS = 2,
     INFO_RESPONSE_CODE = 0x200002,
     GLOBAL_DEFAULT = 3,
 };
@@ -83,6 +85,15 @@ static size_t on_header(char *data, size_t size, size_t n, void *user) {
     return len;
 }
 
+// Redirects as WinHTTP's default policy follows them (plat_http_win.c): followed, at most 10, never from https down to
+// http. GitHub answers the old anarqz/mkwmp addresses with 301 (the update check of 1.8.0 and older).
+static void follow(void *h, const char *url, int on) {
+    C.easy_setopt(h, OPT_FOLLOWLOCATION, on ? 1L : 0L);
+    if (!on) return;
+    C.easy_setopt(h, OPT_MAXREDIRS, 10L);
+    C.easy_setopt(h, OPT_REDIR_PROTOCOLS, !strncasecmp(url, "https:", 6) ? (long)PROTO_HTTPS : (long)(PROTO_HTTP | PROTO_HTTPS));
+}
+
 PlatHttpResult plat_http(const char *method, const char *url, const char *bearer, const char *json, char *out,
                          size_t cap, int timeout_ms) {
     PlatHttpResult r = {0};
@@ -112,6 +123,7 @@ PlatHttpResult plat_http(const char *method, const char *url, const char *bearer
     C.easy_setopt(h, OPT_NOSIGNAL, 1L);
     C.easy_setopt(h, OPT_TIMEOUT_MS, (long)timeout_ms);
     C.easy_setopt(h, OPT_CONNECTTIMEOUT_MS, (long)timeout_ms);
+    follow(h, url, 1);
     C.easy_setopt(h, OPT_WRITEFUNCTION, on_body);
     C.easy_setopt(h, OPT_WRITEDATA, &sink);
     C.easy_setopt(h, OPT_HEADERFUNCTION, on_header);
@@ -139,7 +151,6 @@ PlatHttpResult plat_http(const char *method, const char *url, const char *bearer
 
 // ---- plat_http_ex: as above, with the request's own headers
 PlatHttpResult plat_http_ex(const PlatHttpRequest *rq, char *out, size_t cap) {
-    enum { OPT_FOLLOWLOCATION = 52 };
     PlatHttpResult r = {0};
     if (cap) out[0] = 0;
     g_error[0] = 0;
@@ -179,7 +190,7 @@ PlatHttpResult plat_http_ex(const PlatHttpRequest *rq, char *out, size_t cap) {
     C.easy_setopt(h, OPT_NOSIGNAL, 1L);
     C.easy_setopt(h, OPT_TIMEOUT_MS, (long)rq->timeout_ms);
     C.easy_setopt(h, OPT_CONNECTTIMEOUT_MS, (long)rq->timeout_ms);
-    C.easy_setopt(h, OPT_FOLLOWLOCATION, rq->no_redirect ? 0L : 1L);
+    follow(h, rq->url, !rq->no_redirect);
     C.easy_setopt(h, OPT_WRITEFUNCTION, on_body);
     C.easy_setopt(h, OPT_WRITEDATA, &sink);
     C.easy_setopt(h, OPT_HEADERFUNCTION, on_header);
