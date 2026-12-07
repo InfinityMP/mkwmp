@@ -282,6 +282,8 @@
  "nx_friends.wants_to_be_your_friend": "%s 님이 친구가 되고 싶어 합니다",
  "nx_friends.you_and_are_friends_now": "%s 님과 친구가 되었습니다.",
  "nx_friends.your_friends_list_is_full": "친구 목록이 가득 찼습니다(최대 300명).",
+ "nxversion.text": "Nextendo Network가 Mario Kart World %s을(를) 거부했습니다(“game version mismatch”). Nextendo가 이 버전을 받을 때까지 MKWMP 서버(모드 > MKWMP > 옵션 > 서버)에서 플레이하세요.",
+ "nxversion.title": "Nextendo가 이 게임 버전을 받지 않습니다",
  "online.coming": "아직 준비되지 않았습니다. 모드의 이후 버전에서 제공됩니다.",
  "online.gamertag": "게이머태그: %s",
  "online.hacks": "온라인 꺼짐",

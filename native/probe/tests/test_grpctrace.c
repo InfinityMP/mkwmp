@@ -138,8 +138,56 @@ static void fix_alias(void) {
     CHECK(grpctrace_fix_alias(NULL, 10) == 0);
 }
 
+// One HEADERS frame (END_STREAM | END_HEADERS) of HPACK literals without indexing, plain strings (RFC 7541 6.2.2).
+static size_t headers(uint8_t *f, uint32_t stream, const char *const *kv, int pairs) {
+    size_t n = 9;
+    for (int i = 0; i < pairs * 2; i++) {
+        if (i % 2 == 0) f[n++] = 0x00;
+        size_t k = strlen(kv[i]);
+        f[n++] = (uint8_t)k;
+        memcpy(f + n, kv[i], k);
+        n += k;
+    }
+    const size_t len = n - 9;
+    const uint8_t h[9] = {0, (uint8_t)(len >> 8), (uint8_t)len, 1, 5, 0, 0, 0, (uint8_t)stream};
+    memcpy(f, h, 9);
+    return n;
+}
+
+// Nextendo refusing the game's version (issue #36): flagged once, whether the call was seen or not
+static void version_refused(void) {
+    grpctrace_reset();
+    g_count = 0;
+    grpctrace_init(sink, 0);
+    int conn;
+    uint8_t f[256];
+    static const char *const req[] = {":path", "/nn.npln.matchmaking.v1.Matchmaker/CreateMatchmakingTicket"};
+    feed(&conn, 1, f, headers(f, 1, req, 1), 1, 1000);
+    CHECK(!grpctrace_version_refused());
+    static const char *const refused[] = {"grpc-status", "9", "grpc-message", "game%20version%20mismatch"};
+    feed(&conn, 0, f, headers(f, 1, refused, 2), 1, 1094);
+    CHECK(has("CreateMatchmakingTicket failed: status 9 (FAILED_PRECONDITION) \"game version mismatch\" after 94 ms"));
+    CHECK(grpctrace_version_refused() == 1);
+    CHECK(grpctrace_version_refused() == 0);
+    // a stream the trace never saw start still counts
+    feed(&conn, 0, f, headers(f, 7, refused, 2), 5, 2000);
+    CHECK(has("a call on stream 7 failed: status 9"));
+    CHECK(grpctrace_version_refused() == 1);
+    // another status 9, or the same words with another status, does not
+    static const char *const other[] = {"grpc-status", "9", "grpc-message", "not in a room"};
+    static const char *const other2[] = {"grpc-status", "3", "grpc-message", "game version mismatch"};
+    feed(&conn, 0, f, headers(f, 9, other, 2), 64, 3000);
+    feed(&conn, 0, f, headers(f, 11, other2, 2), 64, 3000);
+    CHECK(!grpctrace_version_refused());
+    // reset forgets it
+    feed(&conn, 0, f, headers(f, 13, refused, 2), 64, 4000);
+    grpctrace_reset();
+    CHECK(!grpctrace_version_refused());
+}
+
 int main(void) {
     huffman();
+    version_refused();
     fix_alias();
     alias_body("tenants/t-e96531c6-lp1/gameSessionShortAliases/2AL01P", 7,
                "answered name=\"tenants/t-e96531c6-lp1/gameSessionShortAliases/2AL01P\"");

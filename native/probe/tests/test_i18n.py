@@ -29,7 +29,11 @@ LOCALES = ["en", "de", "es", "fr", "it", "nl", "pl", "pt-BR", "pt-PT", "tr", "ru
 NAMES = ["MKWMP", "mkw-recomp", "MKW"]
 # what a mod text keeps as it is, whatever the language
 MOD_NAMES = NAMES + ["Nextendo", "nextendo.network", "mkwmp-voice", "mkwmp-camera", "Discord", "PIN", "SW-1234-5678-9012"]
+# texts that name the game's version, which say its full name in Latin letters ("Mario Kart World %s"; issue #36):
+# the only exception = {"nxversion.text"}
 # never spelled, in any script: the console maker's name and the game's full name
+# the only exception: the toast that names the game's version Nextendo refused, "Mario Kart World %s" (issue #36)
+GAME_NAMED = {"nxversion.text"}
 NEVER = ["nintendo", "mario kart", "任天堂", "マリオカート", "ニンテンドー",
          "닌텐도", "마리오", "нинтендо", "марио",
          "玛利欧", "瑪利歐", "馬力歐", "马力欧"]
@@ -153,7 +157,9 @@ class ModCatalogs(unittest.TestCase):
     def test_the_two_names_the_project_never_spells_are_nowhere(self):
         for code, cat in self.cat.items():
             with self.subTest(code):
-                bad = [k for k, v in cat.items() if any(n in v.lower() for n in NEVER)]
+                said = {k: v.lower().replace("mario kart world %s", "") if k in GAME_NAMED else v.lower()
+                        for k, v in cat.items()}
+                bad = [k for k, v in said.items() if any(n in v for n in NEVER)]
                 self.assertEqual([], bad)
 
     def test_a_language_is_really_translated(self):

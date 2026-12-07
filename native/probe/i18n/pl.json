@@ -282,6 +282,8 @@
  "nx_friends.wants_to_be_your_friend": "%s zaprasza cię do znajomych",
  "nx_friends.you_and_are_friends_now": "Ty i %s jesteście teraz znajomymi.",
  "nx_friends.your_friends_list_is_full": "Lista znajomych jest pełna (najwyżej 300 znajomych).",
+ "nxversion.text": "Nextendo Network odrzuciło Mario Kart World %s („game version mismatch”). Graj na serwerach MKWMP (Mody > MKWMP > Opcje > Serwery), dopóki Nextendo nie zaakceptuje tej wersji.",
+ "nxversion.title": "Nextendo nie akceptuje tej wersji gry",
  "online.coming": "Jeszcze niedostępne: pojawi się w późniejszej wersji moda.",
  "online.gamertag": "Gamertag: %s",
  "online.hacks": "Online jest wyłączone",

@@ -282,6 +282,8 @@
  "nx_friends.wants_to_be_your_friend": "%s 想加你为好友",
  "nx_friends.you_and_are_friends_now": "你和 %s 现在是好友了。",
  "nx_friends.your_friends_list_is_full": "好友列表已满（最多 300 位好友）。",
+ "nxversion.text": "Nextendo Network 拒绝了 Mario Kart World %s（“game version mismatch”）。在 Nextendo 接受此版本之前，请在 MKWMP 服务器上游玩（模组 > MKWMP > 选项 > 服务器）。",
+ "nxversion.title": "Nextendo 不接受此游戏版本",
  "online.coming": "暂未提供：会随模组的后续版本推出。",
  "online.gamertag": "玩家代号：%s",
  "online.hacks": "联机已关闭",

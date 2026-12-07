@@ -127,7 +127,7 @@ NATIVE_UI_NEEDS_POSIX = NATIVE_UI_NEEDS_POSIX + ["plat_files_posix.c"]
 WIN_PLAT = WIN_PLAT + ["plat_files_win.c"]
 # "Your PC can't keep up": the game clock (plugin API 7) watched in online races (pace.c the measure, ui/pacewatch.c
 # the thread and the toast)
-NATIVE_UI = NATIVE_UI + ["pace.c", "ui/pacewatch.c"]
+NATIVE_UI = NATIVE_UI + ["pace.c", "ui/pacewatch.c", "ui/versionwatch.c"]
 POSIX_HTTP = POSIX_HTTP + ["plat_files_posix.c"]
 # M9, the texts in the menu language: ui/strings.c asks the runtime, which reads the mod's catalogs (i18n/<lang>.json,
 # written by tools/i18n/mod_catalog.py, copied into the mod's folder by --package). No translation is compiled in.

@@ -27,6 +27,12 @@ void grpctrace_data(const void *conn, int out, const uint8_t *buf, size_t n, uin
 // it changed. A name split across two buffers is not seen (the answer is a ~100-byte message in one TLS record).
 int grpctrace_fix_alias(uint8_t *buf, size_t n);
 
+// Nextendo refused the running game's version: a call failed with grpc-status 9 (FAILED_PRECONDITION) and the message
+// "game version mismatch" (issues #36, #44; the game only shows 2321-3072). Returns 1
+// once after such an answer, then 0 until the next one: a mod thread polls it, since grpctrace_data runs on the
+// game's thread. Thread-safe.
+int grpctrace_version_refused(void);
+
 // The calls still waiting for an answer: logged once each when the server has not answered in 10 s. Called by
 // grpctrace_data too (at most once a second); thread-safe.
 void grpctrace_tick(uint64_t now_ms);

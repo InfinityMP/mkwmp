@@ -363,6 +363,7 @@ static atomic_flag g_lock = ATOMIC_FLAG_INIT;
 static GrpcTraceLog g_log;
 static int g_every;
 static uint64_t g_last_tick;
+static int g_version_refused;   // grpctrace_version_refused
 
 static void lock(void) { while (atomic_flag_test_and_set_explicit(&g_lock, memory_order_acquire)) {} }
 static void unlock(void) { atomic_flag_clear_explicit(&g_lock, memory_order_release); }
@@ -503,6 +504,7 @@ static void on_block(Conn *c, int out, Dir *d, uint64_t now) {
         if (h.grpc == 0) {
             call_end(c, stream, 1, "", now);
         } else {
+            if (h.grpc == 9 && strstr(h.message, "game version mismatch")) g_version_refused = 1;
             snprintf(what, sizeof what, "status %d (%s)%s%s%s", h.grpc, grpc_name(h.grpc), h.message[0] ? " \"" : "",
                      h.message, h.message[0] ? "\"" : "");
             call_end(c, stream, 0, what, now);
@@ -758,6 +760,14 @@ int grpctrace_fix_alias(uint8_t *buf, size_t n) {
     return fixed;
 }
 
+int grpctrace_version_refused(void) {
+    lock();
+    int r = g_version_refused;
+    g_version_refused = 0;
+    unlock();
+    return r;
+}
+
 void grpctrace_tick(uint64_t now_ms) {
     lock();
     tick_locked(now_ms);
@@ -773,5 +783,6 @@ void grpctrace_reset(void) {
         g_conns[i].dir[0].hp.max = g_conns[i].dir[1].hp.max = 4096;
     }
     g_last_tick = 0;
+    g_version_refused = 0;
     unlock();
 }

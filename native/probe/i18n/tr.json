@@ -282,6 +282,8 @@
  "nx_friends.wants_to_be_your_friend": "%s arkadaşın olmak istiyor",
  "nx_friends.you_and_are_friends_now": "%s ile artık arkadaşsınız.",
  "nx_friends.your_friends_list_is_full": "Bir arkadaş listesi dolu (en fazla 300 arkadaş).",
+ "nxversion.text": "Nextendo Network, Mario Kart World %s sürümünü reddetti (“game version mismatch”). Nextendo bu sürümü kabul edene kadar MKWMP sunucularında oyna (Modlar > MKWMP > Seçenekler > Sunucular).",
+ "nxversion.title": "Nextendo bu oyun sürümünü kabul etmiyor",
  "online.coming": "Henüz burada değil: modun sonraki bir sürümüyle gelecek.",
  "online.gamertag": "Oyuncu etiketi: %s",
  "online.hacks": "Çevrimiçi kapalı",

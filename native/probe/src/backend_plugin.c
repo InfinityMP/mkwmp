@@ -68,6 +68,8 @@
 #include "ui/page_community.h"     // the Discord invitation over the game (the runtime's menu_open)
 #include "ui/page_online.h"
 #include "ui/pacewatch.h"        // "Your PC can't keep up" (plugin API 7's game clock)
+#include "ui/versionwatch.h"     // "Nextendo doesn't accept this game version" (grpctrace.h)
+#include "grpctrace.h"
 #include "ui/page_support.h"     // Debug Mode's setting (Options > Support)
 #ifndef MKWMP_BUILTIN
 #include "online/bugreport.h"    // the performance log's state (mkw.ini)
@@ -482,6 +484,7 @@ static void on_online(void) {
             pacewatch_start(g_api->game_clock, npln_race_seen);
         else
             mkwmp_log("plugin: online: this mkw-recomp has no game clock (plugin API 7): the race speed is not watched");
+        versionwatch_start(grpctrace_version_refused, g_api->game_version);   // issue #36
     }
 #endif
 }
