@@ -63,7 +63,7 @@ Outbound traffic must stay open: the VM downloads the release, and the server an
 Log in and run it as root:
 
     ssh root@<public IPv4>
-    curl -fsSL https://raw.githubusercontent.com/anarqz/mkwmp/main/deploy/deploy-mkwmp-server.sh | sudo bash
+    curl -fsSL https://raw.githubusercontent.com/InfinityMP/mkwmp/main/deploy/deploy-mkwmp-server.sh | sudo bash
 
 It asks for the server name and region, then:
 
@@ -78,7 +78,7 @@ At the end it prints the address players use: `http://<public IPv4>:7000`.
 
 Without questions (all optional):
 
-    curl -fsSL https://raw.githubusercontent.com/anarqz/mkwmp/main/deploy/deploy-mkwmp-server.sh | sudo bash -s -- \
+    curl -fsSL https://raw.githubusercontent.com/InfinityMP/mkwmp/main/deploy/deploy-mkwmp-server.sh | sudo bash -s -- \
       --name "Friday kart" --region eu-west --capacity 24 --yes
 
 | Option | |
@@ -126,7 +126,7 @@ Players then use `https://mkw.example.net`. The game's own ports (8905, 8906 and
 
 ## 2. On your PC: `server host`
 
-Download `mkwmp-server-<version>.zip` from the [latest release](https://github.com/anarqz/mkwmp/releases/latest) and unzip it into a folder of its own, or build it yourself (see the README). It holds `server.exe` (Windows) and `server` (Linux). Run it with no arguments; on Windows you can double-click `server.exe`. It runs the same as `server host`:
+Download `mkwmp-server-<version>.zip` from the [latest release](https://github.com/InfinityMP/mkwmp/releases/latest) and unzip it into a folder of its own, or build it yourself (see the README). It holds `server.exe` (Windows) and `server` (Linux). Run it with no arguments; on Windows you can double-click `server.exe`. It runs the same as `server host`:
 
 1. **First run:** it asks for the IPv4 address players reach this machine at.
    - **Friends over the internet:** your public IP. Also forward the ports below on your router to this PC.
@@ -148,7 +148,7 @@ Ports: TCP 7000, 8905, 8906 and UDP 3478, 8907, 10025, 49152–49407.
 ## 3. Linux server: Docker Compose
 
 Docker runs the same `server host`. Use any Linux machine with Docker, for example a small VM (1 vCPU, 1 GB). Host networking is required, so the lobby sees each player's real address. Docker Desktop on macOS or Windows can't provide that; on those systems, use the program from section 2 instead.
-    git clone https://github.com/anarqz/mkwmp && cd mkwmp
+    git clone https://github.com/InfinityMP/mkwmp && cd mkwmp
     cp .env.example .env              # set MKWMP_PUBLIC_IP (and the name / seat count)
     docker compose up -d --build
 

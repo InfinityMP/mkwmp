@@ -51,6 +51,10 @@ int account_server_key(const char *server, char out[17]) {
     char base[300];
     out[0] = 0;
     if (!server || !*server || !seatapi_base(server, base, sizeof base)) return 0;
+    // the official server keeps the key of its retired address, so the gamertags and PINs kept for it stay found
+    char official[300];
+    if (seatapi_base(SEATAPI_DEFAULT_SERVER, official, sizeof official) && !strcmp(base, official))
+        snprintf(base, sizeof base, "%s", SEATAPI_RETIRED_SERVER);
     uint64_t h = 1469598103934665603ull;   // FNV-1a
     for (const char *p = base; *p; p++) h = (h ^ (uint64_t)(unsigned char)tolower((unsigned char)*p)) * 1099511628211ull;
     snprintf(out, 17, "%016llx", (unsigned long long)h);
@@ -114,6 +118,30 @@ static void list_set(const char *slot, int on) {
     if (on && count < ACCOUNT_SERVERS_MAX) snprintf(next + n, sizeof next - n, "%s%s", n ? "," : "", slot);
     put("acct.list", next);
 }
+
+// The official server moved to SEATAPI_DEFAULT_SERVER: the settings that still name SEATAPI_RETIRED_SERVER (the
+// player's server, and each kept profile's) are rewritten once. Their keys stay (account_server_key). The worker's.
+static void migrate_retired(void *arg) {
+    (void)arg;
+    char v[256];
+    int moved = 0;
+    get("server", v, sizeof v);
+    if (seatapi_retired(v)) put("server", SEATAPI_DEFAULT_SERVER), moved++;
+    char list[ACCOUNT_SERVERS_MAX * 17 + 1];
+    get("acct.list", list, sizeof list);
+    for (char *t = list, *end; t && *t; t = end) {
+        end = strchr(t, ',');
+        if (end) *end++ = 0;
+        if (strlen(t) != 16) continue;
+        slot_get(t, "server", v, sizeof v);
+        if (seatapi_retired(v)) slot_put(t, "server", SEATAPI_DEFAULT_SERVER), moved++;
+    }
+    if (moved)
+        online_core_log("account: the official server moved: %d setting(s) changed from %s to %s", moved, SEATAPI_RETIRED_SERVER,
+                        SEATAPI_DEFAULT_SERVER);
+}
+
+int account_migrate_retired(void) { return online_core_post(migrate_retired, NULL); }
 
 int account_servers(char (*out)[256], int max) {
     char list[ACCOUNT_SERVERS_MAX * 17 + 1];

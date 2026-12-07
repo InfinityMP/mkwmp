@@ -9,7 +9,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define SEATAPI_DEFAULT_SERVER "https://mkw.anarqz.dev"
+// The official MKWMP server (InfinityMP), on a plain address since 2026-12-06.
+#define SEATAPI_DEFAULT_SERVER "http://216.238.102.237:7000"
+// Its old address, whose name no longer resolves: seatapi_base reads it as SEATAPI_DEFAULT_SERVER, and the settings that
+// still hold it are rewritten once (online/account.c account_migrate_retired).
+#define SEATAPI_RETIRED_SERVER "https://mkw.anarqz.dev"
+// 1 when a setting names the retired official address (trimmed, any case, with or without a trailing '/').
+int seatapi_retired(const char *setting);
 
 enum { SEATAPI_NAME_MAX = 16, SEATAPI_PIN_LEN = 6 };
 

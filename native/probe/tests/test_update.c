@@ -97,7 +97,8 @@ static const char *update_part(void) {
     return g_text;
 }
 #define ABOUT_HEAD(version) "section \"About\"\ncard about.mod \"MKWMP " version "\" \"The MKWMP mod: online play for MKW in mkw-recomp, on " \
-                            "Nextendo Network or on a community MKWMP server, with friends, voice and camera.\" icon=info normal\n"
+                            "Nextendo Network or on a community MKWMP server, with friends, voice and camera.\" icon=info normal\n" \
+                            "text dim \"MKWMP is part of InfinityMP, an initiative that brings online play to games through mods.\"\n"
 // The registrations hold line (want 1) or do not (want 0), now or within a moment: the home card is registered by
 // the thread that finished the check, just after the view changed.
 static int registered(const char *line, int want) {
@@ -207,11 +208,11 @@ int main(int argc, char **argv) {
     // the rest of About: the license, its creator, the repository (opened in the player's browser by the runtime)
     assert(has("section \"License\"\ntext normal \"Free software under the GNU General Public License, version 3 or later (GPL-3.0-or-later)") &&
            has("text normal \"Created by Alexandre (anarqz) and contributors.\"\n") &&
-           has("section \"Links\"\nrow_action about.github \"MKWMP on GitHub\" \"github.com/anarqz/mkwmp\"\n") &&
+           has("section \"Links\"\nrow_action about.github \"MKWMP on GitHub\" \"github.com/InfinityMP/mkwmp\"\n") &&
            has("text dim \"Runs on mkw-recomp 0.2.0-mkwmp (\"ui\" extension, version 1).\"\n"));
     fake_ui_press("about.github");
     page();
-    assert(!strcmp(fake_ui_opened_url(), "https://github.com/anarqz/mkwmp"));
+    assert(!strcmp(fake_ui_opened_url(), "https://github.com/InfinityMP/mkwmp"));
     assert(fake_ui_close() == 1);
     // the answer is kept: the next start, and the game, ask nothing
     start(MKW_UI_HOST_LAUNCHER, "1.0.0");

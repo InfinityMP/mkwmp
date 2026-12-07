@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Install guide
-    url: https://github.com/anarqz/mkwmp/blob/main/docs/MKW-RECOMP.md
+    url: https://github.com/InfinityMP/mkwmp/blob/main/docs/MKW-RECOMP.md
     about: How to install the MKWMP mod in mkw-recomp, and what to try when something does not work.

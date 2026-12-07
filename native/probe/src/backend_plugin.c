@@ -65,6 +65,7 @@
 #include "swkbdhook.h"
 #include "ui/page_lobby.h"       // native mode: the lobby and the cheat flags kept by the mod (brings achook.h, rosterhook.h)
 #include "ui/page_anticheat.h"     // the switch of the real-time cheat checks (achook.h)
+#include "ui/page_community.h"     // the Discord invitation over the game (the runtime's menu_open)
 #include "ui/page_online.h"
 #include "ui/pacewatch.h"        // "Your PC can't keep up" (plugin API 7's game clock)
 #include "ui/page_support.h"     // Debug Mode's setting (Options > Support)
@@ -453,6 +454,10 @@ static void online_requested(void) { update_check_once(); }
 // npln.c: the player picked Online Play (the game's thread; never waits): the toast "Playing as ...", or the overlay's
 // Online tab while online play is not set up (ui/page_online.h)
 static void online_click(int active) {
+    // the runtime's menu (plugin API 4), which the Discord invitation opens over the game: a page a mod asks for while
+    // the game has the screen is dropped (ui/page_community.c)
+    if (g_mode == MKWMP_MODE_NATIVE && g_api->size >= offsetof(MkwPluginApi, menu_open) + sizeof(void *) && g_api->menu_open)
+        mkwmp_community_set_menu_open(g_api->menu_open);
     const int nextendo = mkwmp_config_nextendo();
     char name[64] = "";
     if (nextendo) nextendo_username(name, sizeof name);   // the session's (or the linked account's) username

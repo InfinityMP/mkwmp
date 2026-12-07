@@ -373,5 +373,12 @@
  "welcome.srv_pick": "プレイしたいサーバーを選んでください。",
  "welcome.srv_section": "2. サーバーを選ぶ",
  "welcome.title": "MKWMPへようこそ",
- "welcome.wait": "サーバーの応答を待ってください。"
+ "welcome.wait": "サーバーの応答を待ってください。",
+ "community.title": "DiscordのMKWMP",
+ "community.heading": "公式サーバーに参加しよう",
+ "community.text": "MKWMPに新しい拠点ができました。これからの新機能もここで届きます。アップデートを見逃さないよう、公式サーバーに参加して、MKWMPやほかのマルチプレイMODをフォローしよう。",
+ "community.join": "Discordサーバーに参加",
+ "community.later": "あとで",
+ "about.infinitymp": "MKWMPは、MODでゲームにオンラインプレイを届けるプロジェクト「InfinityMP」の一部です。",
+ "community.invited": "次のサーバーに招待されました"
 }

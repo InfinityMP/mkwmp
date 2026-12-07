@@ -116,6 +116,9 @@ NATIVE_UI = NATIVE_UI + ["online/update.c", "ui/page_about.c", "updater/upd_semv
 NATIVE_UI = NATIVE_UI + ["ui/page_anticheat.c"]
 # Options > What's New: CHANGELOG.md (put in the mod's folder by --package), a card per release (ui/page_whatsnew.c)
 NATIVE_UI = NATIVE_UI + ["ui/page_whatsnew.c"]
+# the Discord invitation, once per player from the overlay's tab Online, with the banner from assets/ (ui/page_community.c)
+NATIVE_UI = NATIVE_UI + ["ui/page_community.c"]
+ASSETS = HERE / "assets"
 # Options > Support: Found a Bug? (the logs as a zip: online/bugreport.c, zipw.c), Debug Mode, Performance log
 # (mkw.ini lines); plat_files_*.c: the Desktop, folders, a file shown in its folder
 NATIVE_UI = NATIVE_UI + ["ui/page_support.c", "online/bugreport.c", "zipw.c"]
@@ -582,6 +585,9 @@ def package(version):
     changelog = HERE.parent.parent / "CHANGELOG.md"
     (mod / "CHANGELOG.md").write_bytes(changelog.read_bytes().replace(b"\r\n", b"\n"))
     print("package:", (mod / "CHANGELOG.md").relative_to(root), flush=True)
+    # the pictures the pages read from the mod's folder (ui/page_community.c: assets/community-*.{jpg,png})
+    shutil.copytree(ASSETS, mod / "assets")
+    print("package:", (mod / "assets").relative_to(root), flush=True)
     meta = {"title": "MKWMP online play", "version": version, "has_plugin": True}
     (mod / "mod.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     z = OUT / "mkwmp-mod.zip"

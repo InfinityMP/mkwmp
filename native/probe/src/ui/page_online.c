@@ -7,6 +7,7 @@
 #include "../online/account.h"
 #include "../online/core.h"
 #include "../online/nextendo_auth.h"
+#include "page_community.h"
 #include "page_welcome.h"
 #include "../plat.h"
 
@@ -241,9 +242,13 @@ void mkwmp_online_play_clicked(int online, const char *name, int nextendo) {
         snprintf(title, sizeof title, TR("online.playing_as", "Playing as %s on %s"), name && name[0] ? name : "?",
                  nextendo ? "Nextendo" : "MKWMP");
         ui_toast(MKW_UI_TONE_INFO, "playing-as", title, "");
+        mkwmp_community_invite_once();   // the first time: the Discord invitation (ui/page_community.c)
         return;
     }
-    if (mkwmp_welcome_ready()) return;   // set up, but the server or the session did not answer: their notices say why
+    if (mkwmp_welcome_ready()) {   // set up, but the server or the session did not answer: their notices say why
+        mkwmp_community_invite_once();   // the invitation goes with the click itself, whatever the server answered
+        return;
+    }
     ui_toast(MKW_UI_TONE_WARN, "setup-needed", TR("online.setup_first", "Set up online play first"),
              TR("online.setup_first_text", "Choose MKWMP servers or Nextendo Network and your account here, then pick "
                                            "Online Play again."));

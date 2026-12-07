@@ -21,6 +21,7 @@ typedef struct Reg {
     int32_t order, badge;
     char id[ID_MAX], parent[ID_MAX], page[ID_MAX], icon[ID_MAX], title[TITLE_MAX], text[TEXT_MAX];
     char title_key[ID_MAX], text_key[ID_MAX];   // the *_key of the title and of a home item's subtitle ("": none)
+    char start[ID_MAX];                          // a page's start_entry, on a runtime with popups ("": none)
     MkwUiBuildFn build;
     void (*activate)(void *user);
     void *user;
@@ -363,19 +364,24 @@ static int refuse(void) {
 }
 
 // ---- the table's entries
-static int g_no_drawers;
+static int g_no_drawers, g_with_popup;
 void fake_ui_no_drawers(int on) { g_no_drawers = on; }
+void fake_ui_with_popup(int on) { g_with_popup = on; }
 
 static int api_page(void *ctx, const MkwUiPage *src) {
     MkwUiPage p = {0};
     (void)ctx;
-    // a runtime from before drawers: its struct ends with title_key, so what lies behind is never read
-    size_t cap = g_no_drawers ? offsetof(MkwUiPage, title_key) + sizeof p.title_key : sizeof p;
+    // a runtime from before drawers: its struct ends with title_key, so what lies behind is never read; one from
+    // before popups ends with subtitle_key
+    size_t cap = g_no_drawers  ? offsetof(MkwUiPage, title_key) + sizeof p.title_key
+                 : !g_with_popup ? offsetof(MkwUiPage, subtitle_key) + sizeof p.subtitle_key
+                                 : sizeof p;
     if (!take(&p, cap, src, offsetof(MkwUiPage, user) + sizeof p.user)) return refuse();
     int sidebar = p.layout == MKW_UI_LAYOUT_SIDEBAR_CONTENT;
     if ((!sidebar && p.layout != MKW_UI_LAYOUT_CONTENT) || (!sidebar && !p.build)) return refuse();
-    if (p.present > MKW_UI_PRESENT_DRAWER) return refuse();   // another value is refused
+    if (p.present > (g_with_popup ? MKW_UI_PRESENT_POPUP : MKW_UI_PRESENT_DRAWER)) return refuse();   // another value is refused
     Reg r = {.kind = MKW_UI_PAGE, .variant = p.layout, .flags = p.flags, .present = p.present, .build = p.build, .user = p.user};
+    copy(r.start, sizeof r.start, id_ok(p.start_entry) ? p.start_entry : "");
     copy(r.id, sizeof r.id, id_ok(p.id) ? p.id : "");
     copy(r.title, sizeof r.title, p.title);
     copy(r.title_key, sizeof r.title_key, id_ok(p.title_key) ? p.title_key : "");
@@ -574,6 +580,20 @@ static int api_open(void *ctx, const char *page_id) {
     return 1;
 }
 
+static char g_popup[ID_MAX];
+static int g_popup_asked, g_popup_calls;
+static int api_popup(void *ctx, const char *page_id) {
+    (void)ctx;
+    if (page_id && !id_ok(page_id)) return 0;
+    plat_lock(&g_lock);
+    copy(g_popup, sizeof g_popup, page_id);
+    g_popup_asked = 1, g_popup_calls++;
+    plat_unlock(&g_lock);
+    return 1;
+}
+const char *fake_ui_popup_shown(void) { return g_popup_asked ? g_popup : NULL; }
+int fake_ui_popup_calls(void) { return g_popup_calls; }
+
 static void api_log(void *ctx, const char *fmt, ...) {
     char line[1024];
     va_list ap;
@@ -663,8 +683,10 @@ void fake_ui_reset(uint32_t host, const char *mod_dir) {
         .invalidate = api_invalidate, .open = api_open, .texture_create = api_texture_create,
         .texture_update = api_texture_update, .texture_destroy = api_texture_destroy, .on_fault = api_on_fault,
         .on_close = api_on_close, .welcome = api_welcome, .document_set = g_no_documents ? NULL : api_document_set,
-        .text = api_text, .format = api_format, .open_url = g_with_open_url ? api_open_url : NULL};
-    g_url[0] = 0;
+        .text = api_text, .format = api_format, .open_url = g_with_open_url ? api_open_url : NULL,
+        .popup = g_with_popup ? api_popup : NULL};
+    if (!g_with_popup) F.api.size = offsetof(MkwUiApi, popup);   // a runtime whose table ends at format
+    g_url[0] = 0, g_popup[0] = 0, g_popup_asked = 0, g_popup_calls = 0;
     if (g_no_catalogs) F.api.size = offsetof(MkwUiApi, text), F.api.text = NULL, F.api.format = NULL;
     plat_unlock(&g_lock);
     // the player of the tests chose MKWMP servers, which most pages here are about; Nextendo is the mod's default
@@ -720,6 +742,8 @@ static void put_reg(Text *t, const Reg *r) {
     case MKW_UI_PAGE:
         put(t, "page %s %s \"%s\"", r->id, r->variant == MKW_UI_LAYOUT_SIDEBAR_CONTENT ? "sidebar" : "content", shown(r->title_key, r->title));
         if (r->present == MKW_UI_PRESENT_DRAWER) put(t, " drawer");
+        if (r->present == MKW_UI_PRESENT_POPUP) put(t, " popup");
+        if (r->start[0]) put(t, " start=%s", r->start);
         if (r->icon[0]) put(t, " icon=%s", r->icon);
         if (r->text[0] || r->text_key[0]) put(t, " \"%s\"", shown(r->text_key, r->text));
         break;
@@ -1039,6 +1063,30 @@ static void b_progress(const MkwUiBuilder *b, const char *label, float fraction,
     put(&pass_of(b)->t, "progress \"%s\" %.2f \"%s\" %s\n", s(label), (double)fraction, s(text), tone_name(tone));
 }
 
+// MkwUiBuilder.column / columns_end / heading (a runtime with columns: fake_ui_with_columns)
+static int g_with_columns;
+void fake_ui_with_columns(int on) { g_with_columns = on; }
+static void b_column(const MkwUiBuilder *b, const MkwUiColumn *c) {
+    MkwUiColumn k = {0};
+    if (c) memcpy(&k, c, c->size < sizeof k ? c->size : sizeof k);
+    if (k.background && g_ncanvas < 8) {   // a background is one of the build's canvases
+        copy(g_canvas[g_ncanvas].id, sizeof g_canvas[0].id, "column");
+        g_canvas[g_ncanvas].draw = k.background, g_canvas[g_ncanvas].user = k.user;
+        g_ncanvas++;
+    }
+    pass_of(b)->n++;
+    put(&pass_of(b)->t, "column %g %s inset=%g%s%s\n", (double)k.weight, k.align == MKW_UI_ALIGN_CENTER ? "center" : "start",
+        (double)k.inset, k.background ? " background" : "", k.flags & MKW_UI_COLUMN_DARK ? " dark" : "");
+}
+static void b_columns_end(const MkwUiBuilder *b) {
+    pass_of(b)->n++;
+    put(&pass_of(b)->t, "columns_end\n");
+}
+static void b_heading(const MkwUiBuilder *b, const char *text) {
+    pass_of(b)->n++;
+    put(&pass_of(b)->t, "heading \"%s\"\n", s(text));
+}
+
 static int b_was_activated(const MkwUiBuilder *b, const char *id) { return event_of(b, id, EV_ACTIVATE) != NULL; }
 
 static int b_row_text2(const MkwUiBuilder *b, const char *id, const char *label, const char *hint, char *buf, int cap,
@@ -1107,7 +1155,9 @@ int fake_ui_build(uint32_t kind, const char *id, int opened, char *out, size_t c
         .row_range = b_row_range, .row_text = b_row_text, .row_action = b_row_action, .button = b_button,
         .card = b_card, .list_begin = b_list_begin, .list_item = b_list_item, .list_end = b_list_end,
         .canvas = b_canvas, .was_activated = b_was_activated, .progress = g_no_progress ? NULL : b_progress,
-        .row_text2 = b_row_text2, .list_item2 = b_list_item2, .ask = b_ask, .document = g_no_documents ? NULL : b_document, .tr = b_tr, .trf = b_trf};
+        .row_text2 = b_row_text2, .list_item2 = b_list_item2, .ask = b_ask, .document = g_no_documents ? NULL : b_document, .tr = b_tr, .trf = b_trf,
+        .column = b_column, .columns_end = b_columns_end, .heading = b_heading};
+    if (!g_with_columns) p.b.size = offsetof(MkwUiBuilder, column), p.b.column = NULL, p.b.columns_end = NULL, p.b.heading = NULL;
     if (g_no_catalogs) p.b.size = offsetof(MkwUiBuilder, tr), p.b.tr = NULL, p.b.trf = NULL;
     build(&p.b, user);
     return p.n;

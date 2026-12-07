@@ -28,8 +28,20 @@ int seatapi_pin_ok(const char *pin) {
     return 1;
 }
 
+int seatapi_retired(const char *setting) {
+    if (!setting) return 0;
+    const char *s = setting;
+    while (*s == ' ' || *s == '\t') s++;
+    size_t n = strlen(s), m = strlen(SEATAPI_RETIRED_SERVER);
+    while (n && (s[n - 1] == ' ' || s[n - 1] == '\t' || s[n - 1] == '/')) n--;
+    if (n != m) return 0;
+    for (size_t i = 0; i < n; i++)
+        if (tolower((unsigned char)s[i]) != SEATAPI_RETIRED_SERVER[i]) return 0;
+    return 1;
+}
+
 int seatapi_base(const char *setting, char *out, size_t cap) {
-    const char *s = setting && *setting ? setting : SEATAPI_DEFAULT_SERVER;
+    const char *s = setting && *setting && !seatapi_retired(setting) ? setting : SEATAPI_DEFAULT_SERVER;
     while (*s == ' ' || *s == '\t') s++;
     size_t n = strlen(s);
     while (n && (s[n - 1] == ' ' || s[n - 1] == '\t' || s[n - 1] == '/')) n--;

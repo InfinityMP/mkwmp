@@ -13,6 +13,7 @@
 #include "../online/core.h"
 #include "page_about.h"
 #include "page_anticheat.h"
+#include "page_community.h"
 #include "page_friends.h"
 #include "page_lobby.h"
 #include "page_online.h"
@@ -61,7 +62,10 @@ static void *user_of(const Coming *c) { return (void *)(uintptr_t)c; }
 
 int mkwmp_ui_pages_register(void) {
     // Mods > MKWMP > Options
-    if (!ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_SIDEBAR_CONTENT, .id = "options", .title = "MKWMP"})) return 0;
+    if (!ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_SIDEBAR_CONTENT, .id = "options", .title = "MKWMP",
+                             .build = mkwmp_community_options_build,
+                             .start_entry = "profile"}))   // Infinity is first, Profile is where it opens
+        return 0;
     int order = 0;
     for (size_t i = 0; i < sizeof kOptions / sizeof kOptions[0]; i++)
         ui_nav((MkwUiNavItem){.page = "options", .id = kOptions[i].id, UI_LABEL(kOptions[i].label),
@@ -77,7 +81,10 @@ int mkwmp_ui_pages_register(void) {
     mkwmp_page_about_register(70);     // M11: options/about (the mod, its update check and updater, license, links)
 
     // the in-game overlay's tab
-    ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_SIDEBAR_CONTENT, .id = "online", UI_TITLE(kOnlineTitle)});
+    ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_SIDEBAR_CONTENT, .id = "online", UI_TITLE(kOnlineTitle),
+                        .build = mkwmp_community_online_build,
+                        .start_entry = "status"});   // Infinity is first, Status is where it opens
+    mkwmp_page_community_register();   // the Discord invitation ("community"), Options > Infinity and Online > Infinity
     ui_nav((MkwUiNavItem){.page = "online", .id = kOnlineStatus.id, UI_LABEL(kOnlineStatus.label),
                           .icon = ui_icon(kOnlineStatus.icon), .order = 10, .build = build_coming,
                           .user = user_of(&kOnlineStatus)});

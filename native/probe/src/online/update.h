@@ -1,7 +1,7 @@
 // Updates of the mod (work package M11 of docs/native-ui/PHASE3-MOD-ONLINE.md, section 4.11, decisions D2 and D6).
 //
 // Detection: the project's release list, read exactly as the launcher reads it (launcher/src/Mkwmp.Core/Updates/
-// Updater.cs): GET {api}/repos/anarqz/mkwmp/releases?per_page=50, api https://api.github.com unless MKWMP_UPDATE_API
+// Updater.cs): GET {api}/repos/InfinityMP/mkwmp/releases?per_page=50, api https://api.github.com unless MKWMP_UPDATE_API
 // names a test server; the tags "v<version>" and "alpha-v<version>-rc.N"; never a draft; on the stable channel never
 // a pre-release, on the alpha channel (setting update_channel = alpha) release candidates too; the highest version
 // above the running one by the semver order. The answer is kept for six hours in the mod's data folder

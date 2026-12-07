@@ -371,5 +371,12 @@
  "welcome.srv_pick": "Выбери сервер, на котором хочешь играть.",
  "welcome.srv_section": "2. Выбери сервер",
  "welcome.title": "Добро пожаловать в MKWMP",
- "welcome.wait": "Дождись ответа сервера."
+ "welcome.wait": "Дождись ответа сервера.",
+ "community.title": "MKWMP в Discord",
+ "community.heading": "Присоединяйтесь к официальному серверу",
+ "community.text": "У MKWMP новый дом, и у будущих функций тоже. Не пропустите ни одного обновления: присоединяйтесь к официальному серверу и следите за MKWMP и другими сетевыми модами.",
+ "community.join": "Перейти на сервер Discord",
+ "community.later": "Не сейчас",
+ "about.infinitymp": "MKWMP входит в InfinityMP — инициативу, которая с помощью модов добавляет в игры сетевую игру.",
+ "community.invited": "Вас пригласили присоединиться к"
 }

@@ -83,7 +83,7 @@ int main(void) {
                       .secrets = {"482913"}, .perf_log = 1};
     char url[2048];
     bugreport_url(&in, "mkwmp-bug-20261202-170000.zip", "2026-12-02 17:00:00", url, sizeof url);
-    assert(!strncmp(url, "https://github.com/anarqz/mkwmp/issues/new?template=bug_report.yml&labels=bug&version=MKWMP%201.7.3%2C%20mkw-recomp%200.1.21", 120));
+    assert(!strncmp(url, "https://github.com/InfinityMP/mkwmp/issues/new?template=bug_report.yml&labels=bug&version=MKWMP%201.7.3%2C%20mkw-recomp%200.1.21", 120));
     assert(strstr(url, "&platform=Windows%20PC") && strstr(url, "&server=Nextendo%20Network"));
     assert(strstr(url, "mkwmp-bug-20261202-170000.zip") && strstr(url, "with%20the%20performance%20log"));
     printf("link: %.100s...\n", url);

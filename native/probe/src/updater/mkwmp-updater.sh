@@ -26,7 +26,7 @@ set -u
 RELEASE_KEYS="MCowBQYDK2VwAyEAZuvb+AuF9DcXEzXRSu49EFrb2ilCQnJl1e4ApQJI9Dw="
 TEST_HOOKS=0
 
-RELEASES="https://github.com/anarqz/mkwmp/releases/download"
+RELEASES="https://github.com/InfinityMP/mkwmp/releases/download"
 RUNTIME_EXE=mkw
 PLATFORM=linux-x64
 

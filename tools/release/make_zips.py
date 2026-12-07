@@ -30,9 +30,9 @@ HERE = pathlib.Path(__file__).resolve().parent
 WORK = "mkwmp-mod-build.zip"
 SERVERS = {"server": b"\x7fELF", "server.exe": b"MZ"}
 SERVER_README = """mkwmp server {version}: the whole MKWMP server in one program (server on Linux, server.exe on Windows).
-Setup and options: https://github.com/anarqz/mkwmp/blob/main/docs/HOSTING.md
+Setup and options: https://github.com/InfinityMP/mkwmp/blob/main/docs/HOSTING.md
 On a Linux server, one command sets it up:
-  curl -fsSL https://raw.githubusercontent.com/anarqz/mkwmp/main/deploy/deploy-mkwmp-server.sh | sudo bash
+  curl -fsSL https://raw.githubusercontent.com/InfinityMP/mkwmp/main/deploy/deploy-mkwmp-server.sh | sudo bash
 """
 
 

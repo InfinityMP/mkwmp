@@ -18,7 +18,7 @@
 #endif
 
 #define DEFAULT_API "https://api.github.com"
-#define REPO "anarqz/mkwmp"
+#define REPO "InfinityMP/mkwmp"
 #ifdef _WIN32
 #define UPDATER_FILE "mkwmp-updater.exe"
 #define SEP "\\"

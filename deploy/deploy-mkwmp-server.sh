@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # deploy-mkwmp-server.sh: turn a fresh Linux VM into an MKWMP server ("node"), or upgrade one.
 #
-#   curl -fsSL https://raw.githubusercontent.com/anarqz/mkwmp/main/deploy/deploy-mkwmp-server.sh | sudo bash
-#   curl -fsSL https://raw.githubusercontent.com/anarqz/mkwmp/main/deploy/deploy-mkwmp-server.sh | sudo bash -s -- --name "Friday kart" --region eu-west
+#   curl -fsSL https://raw.githubusercontent.com/InfinityMP/mkwmp/main/deploy/deploy-mkwmp-server.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/InfinityMP/mkwmp/main/deploy/deploy-mkwmp-server.sh | sudo bash -s -- --name "Friday kart" --region eu-west
 #
 # What it does (docs/HOSTING.md has the long version):
 #   1. downloads the server (mkwmp-server-<version>.zip; `server` inside) from the latest MKWMP
@@ -20,7 +20,7 @@
 # cloud provider's firewall too (the script prints them).
 set -euo pipefail
 
-REPO="anarqz/mkwmp"
+REPO="InfinityMP/mkwmp"
 # The public half of the MKWMP release key (native/probe/src/updater/updater.c kKeys), base64url.
 RELEASE_KEY="Zuvb-AuF9DcXEzXRSu49EFrb2ilCQnJl1e4ApQJI9Dw"
 DEFAULT_BEHOLDER="https://beholder.anarqz.dev"

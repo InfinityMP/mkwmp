@@ -2,6 +2,7 @@
 // updater's start are jobs and calls of that file, never of a build's own.
 #include "page_about.h"
 
+#include "page_community.h"
 #include "ui.h"
 
 #include "../online/core.h"
@@ -10,7 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define REPO_URL "https://github.com/anarqz/mkwmp"
+#define REPO_URL "https://github.com/InfinityMP/mkwmp"
 #define CREATOR "Alexandre (anarqz)"
 
 // English, one table for the page (the menu language comes from strings.h).
@@ -176,6 +177,8 @@ static void build_about(const MkwUiBuilder *b, void *user) {
     b->section(b, kAbout.title);
     snprintf(title, sizeof title, kAbout.version, mkwmp_ui_version());
     b->card(b, "about.mod", title, kAbout.what, &info, MKW_UI_TONE_NORMAL);
+    b->text(b, MKW_UI_TONE_DIM, TR("about.infinitymp", "MKWMP is part of InfinityMP, an initiative that brings online play to games "
+                                                       "through mods."));
     build_update(b, &v);
 
     b->section(b, kAbout.license);
@@ -185,7 +188,9 @@ static void build_about(const MkwUiBuilder *b, void *user) {
     b->text(b, MKW_UI_TONE_DIM, kAbout.not_affiliated);
 
     b->section(b, kAbout.links);
-    if (b->row_action(b, "about.github", kAbout.github, "github.com/anarqz/mkwmp", kAbout.github_desc)) ui_open_url(REPO_URL);
+    if (b->row_action(b, "about.github", kAbout.github, "github.com/InfinityMP/mkwmp", kAbout.github_desc)) ui_open_url(REPO_URL);
+    if (b->row_action(b, "about.discord", TR("community.title", "MKWMP on Discord"), "discord.gg/8G8DEZ9Ukr", NULL))
+        ui_open_url(MKWMP_COMMUNITY_URL);
 
     b->section(b, kAbout.details);
     snprintf(line, sizeof line, kAbout.runtime, mkwmp_ui_port_version()[0] ? mkwmp_ui_port_version() : "?", (unsigned)mkwmp_ui_ext_version());

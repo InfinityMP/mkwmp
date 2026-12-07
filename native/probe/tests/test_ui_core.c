@@ -24,6 +24,7 @@
 
 #include "../src/online/core.h"
 #include "../src/plat.h"
+#include "../src/ui/page_community.h"
 #include "../src/ui/ui.h"
 
 #include <assert.h>
@@ -42,6 +43,7 @@ static char g_text[8192];
 
 static const char kRegistered[] =
     "page options sidebar \"MKWMP\"\n"
+    "nav options/infinity \"Infinity\" icon=friends order=1 flags=4\n"
     "nav options/profile \"Profile\" icon=user order=10\n"
     "nav options/servers \"Servers\" icon=globe order=20\n"
     "nav options/privacy \"Privacy\" icon=shield order=30\n"
@@ -56,11 +58,13 @@ static const char kRegistered[] =
     "page privacy content \"Privacy Policy\"\n"
     "page whatsnew-notes content \"What's New\"\n"
     "page online sidebar \"Online\"\n"
+    "nav online/infinity \"Infinity\" icon=friends order=1 flags=4\n"
     "nav online/status \"Status\" icon=signal order=10\n"
     "nav online/friends \"Friends\" icon=friends order=20\n"
     "nav online/lobby \"Current Lobby\" icon=friends order=30\n"
     "nav online/races \"Previous Races\" icon=flag order=40\n"
     "nav online/voice \"Voice\" icon=mic order=50\n"
+    "page community content \"MKWMP on Discord\" drawer icon=friends\n"
     "page friends content \"Friends\" drawer icon=friends\n"
     "page player content \"Player\"\n"
     "page race content \"Race\"\n"
@@ -71,7 +75,7 @@ static const char kRegistered[] =
     "home online-setup card \"Set up online play\" \"Pick a network, register or sign in. Offline play works without it.\" icon=globe page=welcome order=-10 tone=warn\n"
     "home friends dock \"Friends\" icon=friends page=friends order=0\n"
     "home friends-y shortcut \"Friends\" icon=friends page=friends order=0 button=y\n";
-enum { N_REGISTERED = 30 };
+enum { N_REGISTERED = 33 };
 
 // Waits (at most 5 s) until the core's state says so.
 static int wait_state(int (*done)(const OnlineSnapshot *s)) {
@@ -234,7 +238,30 @@ static void test_ui(uint32_t host) {
            fake_ui_has(MKW_UI_TAB, "online") && fake_ui_has(MKW_UI_HOME_ITEM, "friends"));
 
     // the placeholders, each built
-    assert(fake_ui_build(MKW_UI_PAGE, "options", 1, g_text, sizeof g_text) == -1);   // the sidebar page has no build
+    // the sidebar page's own build adds nothing; it shows Options > Infinity (hidden while the page is not on screen,
+    // so the page opens on Profile), and the watcher hides it again once the page is no longer built
+    assert(fake_ui_build(MKW_UI_PAGE, "options", 1, g_text, sizeof g_text) == 0);
+    fake_ui_dump(g_text, sizeof g_text);
+    assert(strstr(g_text, "nav options/infinity \"Infinity\" icon=friends order=1\n"));
+    for (int i = 0; i < 300; i++, plat_sleep_ms(10)) {
+        fake_ui_dump(g_text, sizeof g_text);
+        if (strstr(g_text, "nav options/infinity \"Infinity\" icon=friends order=1 flags=4\n")) break;
+    }
+    assert(strstr(g_text, "nav options/infinity \"Infinity\" icon=friends order=1 flags=4\n"));
+    // the same for the overlay's Online > Infinity (the page opens on Status)
+    assert(fake_ui_build(MKW_UI_PAGE, "online", 1, g_text, sizeof g_text) == 0);
+    fake_ui_dump(g_text, sizeof g_text);
+    assert(strstr(g_text, "nav online/infinity \"Infinity\" icon=friends order=1\n") &&
+           strstr(g_text, "nav options/infinity \"Infinity\" icon=friends order=1 flags=4\n"));
+    for (int i = 0; i < 300; i++, plat_sleep_ms(10)) {
+        fake_ui_dump(g_text, sizeof g_text);
+        if (strstr(g_text, "nav online/infinity \"Infinity\" icon=friends order=1 flags=4\n")) break;
+    }
+    assert(strstr(g_text, "nav online/infinity \"Infinity\" icon=friends order=1 flags=4\n"));
+    // a card first: level with the entry, so a pad's right from Infinity reaches it before the tabs; pressed, as Join
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "online/infinity", 1, g_text, sizeof g_text) >= 5);
+    assert(!strncmp(g_text, "card cm.card \"Infinity\" \"Join the official server\"", 50) &&
+           strstr(g_text, "canvas cm.banner") && strstr(g_text, "button cm.join"));
     // options/profile is M1's (tests/test_account.c builds it, against a fake seat server): here only that it builds
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/profile", 1, g_text, sizeof g_text) >= 2 &&
            !strncmp(g_text, "section \"Profile\"\n", 18));
@@ -307,6 +334,7 @@ static void test_ui(uint32_t host) {
              "section \"About\"\n"
              "card about.mod \"MKWMP 1.7.0-test\" \"The MKWMP mod: online play for MKW in mkw-recomp, on Nextendo Network or on a community "
              "MKWMP server, with friends, voice and camera.\" icon=info normal\n"
+             "text dim \"MKWMP is part of InfinityMP, an initiative that brings online play to games through mods.\"\n"
              "button upd.check \"Check now\" normal\n"
              "row_choice upd.channel \"Update channel\" 0 [Stable|Alpha]\n"
              "section \"License\"\n"
@@ -315,18 +343,19 @@ static void test_ui(uint32_t host) {
              "text normal \"Created by Alexandre (anarqz) and contributors.\"\n"
              "text dim \"A fan project, not affiliated with or endorsed by the makers of the game. It contains none of the game's files.\"\n"
              "section \"Links\"\n"
-             "row_action about.github \"MKWMP on GitHub\" \"github.com/anarqz/mkwmp\"\n"
+             "row_action about.github \"MKWMP on GitHub\" \"github.com/InfinityMP/mkwmp\"\n"
+             "row_action about.discord \"MKWMP on Discord\" \"discord.gg/8G8DEZ9Ukr\"\n"
              "section \"Details\"\n"
              "text dim \"Runs on mkw-recomp 0.2.0-mkwmp (\"ui\" extension, version 1).\"\n"
              "text dim \"%s\"\n"
              "row_action about.account \"Account in this profile\" \"Not set up\"\n", where);
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 1, g_text, sizeof g_text) == 14);
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 1, g_text, sizeof g_text) == 16);
     EXPECT_TEXT(g_text, want);
     OnlineSnapshot s;
     online_core_snapshot(&s);
     assert(s.reloads == 1 && s.where == (host == MKW_UI_HOST_GAME ? ONLINE_HOST_GAME : ONLINE_HOST_START_SCREEN));
     // a build with nothing pressed asks for nothing
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 0, g_text, sizeof g_text) == 14);
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 0, g_text, sizeof g_text) == 16);
     // The player signs up elsewhere (the settings change), then presses the row: the event comes back in the next
     // build, the worker reads the settings, the state changes and the runtime is told to build again.
     fake_ui_setting("server", "http://seat.test:8905");
@@ -335,12 +364,12 @@ static void test_ui(uint32_t host) {
     fake_ui_setting("consent18", "1");
     uint32_t inv = fake_ui_invalidations();
     fake_ui_press("about.account");
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 0, g_text, sizeof g_text) == 14);
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 0, g_text, sizeof g_text) == 16);
     assert(fake_ui_wait_invalidations(inv, 5000) && wait_state(reloaded_twice));   // (the friends service invalidates too)
     online_core_snapshot(&s);
     assert(s.reloads == 2 && s.consent && s.has_pin && !strcmp(s.name, "Luz"));
     snprintf(want, sizeof want, "text dim \"%s\"\nrow_action about.account \"Account in this profile\" \"Luz on http://seat.test:8905\"\n", where);
-    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 0, g_text, sizeof g_text) == 14);
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/about", 0, g_text, sizeof g_text) == 16);
     assert(strlen(g_text) > strlen(want) && !strcmp(g_text + strlen(g_text) - strlen(want), want));
     assert(!strstr(g_text, "333333"));   // the PIN is never part of the state a page shows
     plat_sleep_ms(20);
@@ -365,7 +394,7 @@ static void test_ui(uint32_t host) {
     // on_close: the worker is gone and so is every registration, taken away by the mod itself before it returns
     int logs = fake_ui_log_count();
     assert(fake_ui_close() == 1);
-    assert(fake_ui_log_count() > logs && /* the friends service may have logged meanwhile */ strstr(fake_ui_last_log(), "30 registration(s) removed"));
+    assert(fake_ui_log_count() > logs && /* the friends service may have logged meanwhile */ strstr(fake_ui_last_log(), "33 registration(s) removed"));
     assert(fake_ui_count(MKW_UI_ANY) == 0 && !mkwmp_ui_running() && !online_core_running() && online_core_threads() == 0);
     assert(!ui_toast(MKW_UI_TONE_INFO, NULL, "late", NULL) && !ui_page((MkwUiPage){.layout = 2, .id = "late"}));
     assert(fake_ui_close() == 0);   // the runtime forgot the callback: nothing is called twice
@@ -406,6 +435,100 @@ static void test_old_runtime(void) {
     assert(fake_ui_close() == 1);
     fake_ui_no_drawers(0);
     printf("an older runtime: the dock icon without the Y shortcut, Friends as a page\n");
+}
+
+// ---- the Discord invitation, once per player: a popup on a runtime with MkwUiApi.popup, else the drawer. And Options
+// opens on Profile with Infinity first: start_entry there, the hidden entry before it.
+static int invite_when_read(void) {   // the setting is read on the worker: the first call may come before it
+    for (int i = 0; i < 300; i++, plat_sleep_ms(10))
+        if (mkwmp_community_invite_once()) return 1;
+    return 0;
+}
+
+// a runtime with popups and columns: the invitation in two columns, the card on the left
+static void test_invitation_columns(void) {
+    fake_ui_with_popup(1);
+    fake_ui_with_columns(1);
+    fake_ui_reset(MKW_UI_HOST_LAUNCHER, NULL);
+    fake_ui_setting("beholder", "http://127.0.0.1:9");
+    assert(mkwmp_ui_start(fake_ui_api(), "1.7.0-test"));
+    assert(fake_ui_build(MKW_UI_PAGE, "community", 1, g_text, sizeof g_text) >= 10);
+    EXPECT_TEXT(g_text, "column 1.1 center inset=40 background dark\n"
+                        "spacer 28\n"
+                        "spacer 14\n"   // (no logo: the fake has no assets/ folder)
+                        "text normal \"You've been invited to join\"\n"
+                        "heading \"Infinity\"\n"
+                        "spacer 22\n"
+                        "button cm.join \"Join the Discord server\" primary\n"
+                        "spacer 28\n"
+                        "column 1 start inset=0\n"
+                        "section \"Join the official server\"\n"
+                        "text normal \"MKWMP has a new home, and so do the features coming next. Don't miss a single update: join "
+                        "the official server and follow MKWMP and other multiplayer mods.\"\n"
+                        "spacer 16\n"
+                        "button cm.later \"Not now\" normal\n"
+                        "spacer 8\n"
+                        "text dim \"discord.gg/8G8DEZ9Ukr\"\n"
+                        "columns_end\n");
+    // the card's background draws (the art or its stand-in, and the card)
+    FakeCanvasResult cr;
+    assert(fake_ui_canvas("column", 600, 500, 0.016f, &cr) && cr.calls == 1 && cr.bad == 0);
+    // Join: the address opens and the popup closes
+    fake_ui_press("cm.join");
+    assert(fake_ui_build(MKW_UI_PAGE, "community", 0, g_text, sizeof g_text) >= 10);
+    assert(fake_ui_popup_shown() && !strcmp(fake_ui_popup_shown(), ""));
+    // Options > Infinity stays one column (its build, not the invitation's)
+    assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/infinity", 1, g_text, sizeof g_text) >= 5 && !strstr(g_text, "column "));
+    assert(fake_ui_close() == 1);
+    fake_ui_with_columns(0);
+    fake_ui_with_popup(0);
+    printf("invitation: two columns where the builder has them, the card on the left\n");
+}
+
+static void test_invitation(int popup) {
+    fake_ui_with_popup(popup);
+    fake_ui_reset(MKW_UI_HOST_LAUNCHER, NULL);
+    fake_ui_setting("beholder", "http://127.0.0.1:9");
+    assert(mkwmp_ui_start(fake_ui_api(), "1.7.0-test") && fake_ui_refusals() == 0);
+    assert(ui_has_popup() == popup);
+    fake_ui_dump(g_text, sizeof g_text);
+    if (popup) {
+        assert(strstr(g_text, "page options sidebar \"MKWMP\" start=profile\n"));
+        assert(strstr(g_text, "nav options/infinity \"Infinity\" icon=friends order=1\n"));   // never hidden
+        assert(strstr(g_text, "page online sidebar \"Online\" start=status\n"));
+        assert(strstr(g_text, "nav online/infinity \"Infinity\" icon=friends order=1\n"));
+    } else {
+        assert(strstr(g_text, "page options sidebar \"MKWMP\"\n"));   // start_entry not read
+        assert(strstr(g_text, "nav options/infinity \"Infinity\" icon=friends order=1 flags=4\n"));
+        assert(strstr(g_text, "page online sidebar \"Online\"\n"));
+        assert(strstr(g_text, "nav online/infinity \"Infinity\" icon=friends order=1 flags=4\n"));
+    }
+
+    assert(invite_when_read());
+    if (popup) assert(!strcmp(fake_ui_popup_shown(), "community") && !fake_ui_opened());
+    else assert(!fake_ui_popup_shown() && fake_ui_opened() && !strcmp(fake_ui_opened(), "community"));
+    assert(!mkwmp_community_invite_once());   // once
+    for (int i = 0; i < 300 && !fake_ui_setting_is("community_invite", "1"); i++) plat_sleep_ms(10);   // (the worker's)
+    assert(fake_ui_setting_is("community_invite", "1"));
+
+    // Not now: the popup closes (the runtime takes its overlay down), or the drawer does
+    fake_ui_press("cm.later");
+    assert(fake_ui_build(MKW_UI_PAGE, "community", 1, g_text, sizeof g_text) >= 1);
+    if (popup) assert(!strcmp(fake_ui_popup_shown(), "") && fake_ui_popup_calls() == 2 && !fake_ui_opened());
+    else assert(!strcmp(fake_ui_opened(), "") && fake_ui_popup_calls() == 0);
+
+    if (popup) {   // the page's own build shows nothing new and nothing hides Infinity again
+        assert(fake_ui_build(MKW_UI_PAGE, "options", 1, g_text, sizeof g_text) == 0);
+        assert(fake_ui_build(MKW_UI_PAGE, "online", 1, g_text, sizeof g_text) == 0);
+        plat_sleep_ms(800);
+        fake_ui_dump(g_text, sizeof g_text);
+        assert(strstr(g_text, "nav options/infinity \"Infinity\" icon=friends order=1\n") &&
+               strstr(g_text, "nav online/infinity \"Infinity\" icon=friends order=1\n"));
+    }
+    assert(fake_ui_close() == 1);
+    fake_ui_with_popup(0);
+    printf("invitation: %s, once; Not now closes it; Options opens on Profile (%s)\n", popup ? "a popup" : "the drawer",
+           popup ? "start_entry" : "Infinity hidden until the page builds");
 }
 
 // ---- the library's own export, as the start screen calls it: no MkwPluginApi, no mkw_plugin_init before it
@@ -450,7 +573,7 @@ static void test_library(const char *path, const char *mod_dir) {
     assert(strstr(g_text, "row_action about.account \"Account in this profile\" \"Luz\"\n"));
     // Play or Quit: on_close leaves nothing; the mod enabled again: mkw_ui_init again
     assert(fake_ui_close() == 1 && fake_ui_count(MKW_UI_ANY) == 0);
-    assert(strstr(fake_ui_last_log(), "30 registration(s) removed"));
+    assert(strstr(fake_ui_last_log(), "33 registration(s) removed"));
     assert(init(fake_ui_api(), MKW_UI_VERSION, &message) == 0 && fake_ui_count(MKW_UI_ANY) == N_REGISTERED);
     assert(fake_ui_close() == 1 && fake_ui_count(MKW_UI_ANY) == 0);
     printf("library: mkw_ui_init without a plugin API registers %d, on_close removes them, twice\n", N_REGISTERED);
@@ -463,6 +586,9 @@ int main(int argc, char **argv) {
     test_ui(MKW_UI_HOST_LAUNCHER);
     test_ui(MKW_UI_HOST_GAME);
     test_old_runtime();
+    test_invitation(0);
+    test_invitation(1);
+    test_invitation_columns();
     if (argc == 3) test_library(argv[1], argv[2]);
     else printf("(no plugin library given: its mkw_ui_init is not tested)\n");
     printf("test_ui_core: OK\n");

@@ -5,6 +5,7 @@
 #include "ui.h"
 
 #include "strings.h"
+#include "../online/account.h"   // account_migrate_retired
 #include "../online/core.h"
 #include "../plat.h"
 
@@ -208,6 +209,20 @@ int ui_open(const char *page_id) {
     return ok;
 }
 
+int ui_has_popup(void) {
+    plat_lock_shared(&g_lock);
+    int has = g_ui && MKW_UI_HAS(g_ui, MkwUiApi, popup) && g_ui->popup;
+    plat_unlock_shared(&g_lock);
+    return has;
+}
+
+int ui_popup(const char *page_id) {
+    plat_lock_shared(&g_lock);
+    const MkwUiApi *ui = g_ui && MKW_UI_HAS(g_ui, MkwUiApi, popup) ? g_ui : NULL;
+    plat_unlock_shared(&g_lock);
+    return ui && ui->popup && ui->popup(ui->ctx, page_id);
+}
+
 int mkwmp_setup_locked(const MkwUiBuilder *b) { return b && b->host == MKW_UI_HOST_GAME && online_core_setup_locked(); }
 
 const char *mkwmp_setup_locked_text(void) {
@@ -324,6 +339,7 @@ int mkwmp_ui_start(const MkwUiApi *ui, const char *version) {
             ui->on_fault(ui->ctx, on_fault, NULL);
             mkwmp_str_set_api(ui);   // the mod's catalogs, when this runtime reads them (else English)
             mkwmp_str_set_language(MKW_UI_HAS(ui, MkwUiApi, language) ? ui->language : NULL);
+            account_migrate_retired();   // before the pages' first reads: the official server's old address, rewritten once
             ok = mkwmp_ui_pages_register();
             if (!ok) stop_now("the runtime refused the Options page");
             else {

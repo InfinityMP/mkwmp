@@ -372,5 +372,12 @@
  "welcome.srv_pick": "選擇你要遊玩的伺服器。",
  "welcome.srv_section": "2. 選擇伺服器",
  "welcome.title": "歡迎使用 MKWMP",
- "welcome.wait": "請等待伺服器回應。"
+ "welcome.wait": "請等待伺服器回應。",
+ "community.title": "Discord 上的 MKWMP",
+ "community.heading": "加入官方伺服器",
+ "community.text": "MKWMP 有了新家，接下來的新功能也會在這裡發布。不錯過任何更新：加入官方伺服器，關注 MKWMP 和其他多人模組。",
+ "community.join": "加入 Discord 伺服器",
+ "community.later": "以後再說",
+ "about.infinitymp": "MKWMP 是 InfinityMP 的一部分，這項計畫透過模組為遊戲帶來連線功能。",
+ "community.invited": "你受邀加入"
 }

@@ -11,7 +11,7 @@
 #include <string.h>
 #include <time.h>
 
-#define ISSUE_URL "https://github.com/anarqz/mkwmp/issues/new"
+#define ISSUE_URL "https://github.com/InfinityMP/mkwmp/issues/new"
 enum { FILE_MAX = 64 << 20, INI_MAX = 1 << 20, DIR_MAX = 512 };
 
 static const char kPerfStart[] = "# mkwmp: performance log (Mods > MKWMP > Options > Support; the mod takes these lines away when it is turned off)";

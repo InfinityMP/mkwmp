@@ -237,6 +237,14 @@ static void test_pure(void) {
     assert(account_server_key("http://mkw.example", b) && strcmp(a, b));
     assert(account_server_key("mkw.example:8905", b) && strcmp(a, b));
     assert(!account_server_key("", b) && !b[0] && !account_server_key(NULL, b) && !account_server_key("a b", b));
+    // the official server moved: its old address reads as the new one, and both keep the old address's key
+    assert(seatapi_retired("https://mkw.anarqz.dev") && seatapi_retired(" HTTPS://MKW.anarqz.dev/ ") &&
+           !seatapi_retired("http://mkw.anarqz.dev") && !seatapi_retired("https://mkw.anarqz.dev.example") && !seatapi_retired(NULL));
+    char base[300];
+    assert(seatapi_base("https://mkw.anarqz.dev/", base, sizeof base) && !strcmp(base, "http://216.238.102.237:7000"));
+    assert(seatapi_base("", base, sizeof base) && !strcmp(base, "http://216.238.102.237:7000"));
+    assert(account_server_key(SEATAPI_RETIRED_SERVER, a) && !strcmp(a, "d7d3d6c1b5ac669f"));   // a profile's key before the move
+    assert(account_server_key(SEATAPI_DEFAULT_SERVER, b) && !strcmp(a, b));
     char host[64];
     account_server_host("https://Mkw.example/", host, sizeof host);
     EXPECT_TEXT(host, "Mkw.example");

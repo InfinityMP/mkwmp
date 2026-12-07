@@ -65,6 +65,11 @@ int ui_open_url(const char *url);
 // Takes a registration away (a sidebar entry is "page/entry"; a page takes its entries along). How many went.
 int ui_remove(uint32_t kind, const char *id);
 int ui_open(const char *page_id);      // shows a page of the mod's over the current one (NULL: back)
+// 1 when the runtime has MkwUiApi.popup (a centred popup, over the game too) and the page's start_entry: the fork
+// adds both in one change, so the one tells of the other.
+int ui_has_popup(void);
+// MkwUiApi.popup: page_id as a popup (NULL: closes the mod's). 0 on a runtime without it. Any thread.
+int ui_popup(const char *page_id);
 // 1 while a page must not change online play's setup (network, server, account, consent): in the game once it went
 // online in this run (online/core.h online_core_setup_locked); before that the game sets it up as the start screen
 // does. And the line such a page shows then.

@@ -315,10 +315,9 @@ int nextendo_parse_online(const char *body, int *allow, char *reason, size_t cap
 int nextendo_play_on(const char *play_on, const char *server, const char *pin) {
     if (play_on && !strcmp(play_on, "nextendo")) return NX_PLAY_NEXTENDO;
     if (play_on && !strcmp(play_on, "mkwmp")) return NX_PLAY_MKWMP;
-    (void)server;
-    // unset: Nextendo Network is the default provider, except for a player who already signed in on an MKWMP server
-    // (a PIN is kept: the launcher's players who moved to the mod), who stays there until they choose
-    return pin && pin[0] ? NX_PLAY_MKWMP : NX_PLAY_NEXTENDO;
+    (void)server, (void)pin;
+    // unset (or anything else): MKWMP servers are the default provider; Nextendo Network only when the player chose it
+    return NX_PLAY_MKWMP;
 }
 
 int nextendo_mode_of(const char *play_on, const char *nx_pid, const char *server, const char *pin) {

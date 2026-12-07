@@ -112,6 +112,16 @@ void fake_ui_no_drawers(int on);
 // Takes effect at the next fake_ui_reset.
 void fake_ui_with_open_url(int on);
 const char *fake_ui_opened_url(void);
+// MkwUiApi.popup and MkwUiPage.start_entry: off (default) is a runtime whose table ends at `format` (0.1.22 and
+// before), on one that has both (a page then also takes MKW_UI_PRESENT_POPUP, and the dump shows " start=<id>").
+// Takes effect at the next fake_ui_reset.
+void fake_ui_with_popup(int on);
+// The last MkwUiApi.popup: the page, "" for a close, NULL when none was asked; and how many calls there were.
+const char *fake_ui_popup_shown(void);
+int fake_ui_popup_calls(void);
+// MkwUiBuilder.column / columns_end / heading: off (default) is a builder that ends at trf. Takes effect at the next
+// build. Reported as: column <weight> start|center inset=N [background] [dark] / columns_end / heading "<text>".
+void fake_ui_with_columns(int on);
 // ---- canvases and textures
 // What one run of a canvas's draw callback put into MkwUiCanvas.triangles (all lists added up).
 typedef struct FakeCanvasResult {

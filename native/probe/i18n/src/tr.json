@@ -372,5 +372,12 @@
  "welcome.srv_pick": "Oynamak istediğin sunucuyu seç.",
  "welcome.srv_section": "2. Bir sunucu seç",
  "welcome.title": "MKWMP'ye hoş geldin",
- "welcome.wait": "Sunucunun yanıtını bekle."
+ "welcome.wait": "Sunucunun yanıtını bekle.",
+ "community.title": "Discord'da MKWMP",
+ "community.heading": "Resmi sunucuya katıl",
+ "community.text": "MKWMP'nin yeni bir evi var, sıradaki özelliklerin de. Hiçbir güncellemeyi kaçırma: resmi sunucuya katıl, MKWMP'yi ve diğer çok oyunculu modları takip et.",
+ "community.join": "Discord sunucusuna katıl",
+ "community.later": "Şimdi değil",
+ "about.infinitymp": "MKWMP, oyunlara modlarla çevrim içi oynanış getiren InfinityMP girişiminin bir parçasıdır.",
+ "community.invited": "Katılmaya davet edildin:"
 }

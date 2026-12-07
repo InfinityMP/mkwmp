@@ -371,5 +371,12 @@
  "welcome.srv_pick": "Kies de server waarop je wilt spelen.",
  "welcome.srv_section": "2. Kies een server",
  "welcome.title": "Welkom bij MKWMP",
- "welcome.wait": "Wacht op het antwoord van de server."
+ "welcome.wait": "Wacht op het antwoord van de server.",
+ "community.title": "MKWMP op Discord",
+ "community.heading": "Word lid van de officiële server",
+ "community.text": "MKWMP heeft een nieuw thuis, net als de functies die eraan komen. Mis geen enkele update: word lid van de officiële server en volg MKWMP en andere multiplayer-mods.",
+ "community.join": "Lid worden van de Discord-server",
+ "community.later": "Niet nu",
+ "about.infinitymp": "MKWMP maakt deel uit van InfinityMP, een initiatief dat online spelen via mods naar games brengt.",
+ "community.invited": "Je bent uitgenodigd voor"
 }

@@ -1,4 +1,12 @@
-**mkwmp 1.8.0**: Mario Kart World 1.9.0, alongside 1.8.0.
+**mkwmp 1.9.0**: the official MKWMP server is back, and the Infinity community.
+
+- **The official MKWMP server is back** at a new address. If your Servers page still has the old one (mkw.anarqz.dev), the mod moves you to the new one by itself: same account, same PIN.
+- **MKWMP servers are the default network again.** If you chose Nextendo Network, you stay on it; switch any time in Options › Servers.
+- **Join the Infinity community on Discord**: the first time you go online, the mod invites you once to the official server, where MKWMP and other multiplayer mods live. Not now closes it and you're back in the game. Find it any time under Infinity, the first entry of Mods › MKWMP › Options and of the overlay's Online tab. On an mkw-recomp that supports popups, the invitation is a popup over the game.
+- **MKWMP has moved to [InfinityMP/mkwmp](https://github.com/InfinityMP/mkwmp)**: updates now come from there. The old address still leads to it.
+- **One server list for every Infinity game**: the mod reads it from Infinity's directory (and the old one if that is not there); servers announce themselves to it.
+
+---**mkwmp 1.8.0**: Mario Kart World 1.9.0, alongside 1.8.0.
 
 - **Mario Kart World 1.9.0** (mkw-recomp 0.1.22) plays online, on MKWMP servers and on Nextendo Network. 1.8.0 keeps working. Players meet only players on the same version: 1.9.0 changed the courses, so mixed races cannot work.
 - **Any mkw-recomp from 0.1.20 on**: a newer mkw-recomp release no longer needs a new mod.
