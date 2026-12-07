@@ -2,6 +2,11 @@
 
 What changed in each MKWMP release, newest first.
 
+## 1.9.1 — 2026-12-07
+
+- **Both game versions.** MKWMP supports Mario Kart World 1.8.0 and 1.9.0; MKWMP servers keep each version in its own lobbies, friend rooms and Room IDs.
+- **Nextendo's "game version mismatch".** When Nextendo Network refuses the game's version (grpc-status 9 on matchmaking or Room IDs; the game only shows 2321-3072), a toast says so once per run, naming the running version and pointing to MKWMP servers. Issues #36, #44.
+- **Linux follows redirects.** The mod's HTTP on Linux (libcurl) now follows redirects like WinHTTP does on Windows: at most 10, never from https to http. The update check of older installs asks anarqz/mkwmp, which GitHub redirects to InfinityMP/mkwmp.
 ## 1.9.0 — 2026-12-07
 
 - **The official MKWMP server is back** at http://216.238.102.237:7000 (no domain name). A player whose `server` setting, or a saved account's, still names the retired https://mkw.anarqz.dev is moved to the new address once, at start; the account keeps its key, so the PIN signed in there stays signed in.

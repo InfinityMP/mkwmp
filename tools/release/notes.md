@@ -1,3 +1,10 @@
+**mkwmp 1.9.1**: a clear message when Nextendo refuses your game, and updates that work again on Linux.
+
+- **MKWMP supports both Mario Kart World 1.8.0 and 1.9.0.** On MKWMP servers each version plays in its own lobbies and friend rooms: you only meet players on the same version.
+- **"Nextendo doesn't accept this game version"**: Nextendo Network is currently refusing some game versions ("game version mismatch"), which the game only shows as error 2321-3072. The mod now says so with a toast naming your version. Until Nextendo accepts it again, play on MKWMP servers (Options › Servers).
+- **Updates on Linux and Steam Deck**: the mod's update check now follows redirects, as it already did on Windows. If you are on 1.8.0 or older on Linux, install this version by hand once; later updates find it by themselves.
+
+---
 **mkwmp 1.9.0**: the official MKWMP server is back, with one server list for every Infinity game.
 
 - **The official MKWMP server is back** at a new address. If your Servers page still has the old one (mkw.anarqz.dev), the mod moves you to the new one by itself: same account, same PIN.
@@ -5,7 +12,9 @@
 - **MKWMP has moved to [InfinityMP/mkwmp](https://github.com/InfinityMP/mkwmp)**: updates now come from there. The old address still leads to it.
 - **One server list for every Infinity game**: the mod reads it from Infinity's directory (and the old one if that is not there); servers announce themselves to it.
 
----**mkwmp 1.8.0**: Mario Kart World 1.9.0, alongside 1.8.0.
+---
+
+**mkwmp 1.8.0**: Mario Kart World 1.9.0, alongside 1.8.0.
 
 - **Mario Kart World 1.9.0** (mkw-recomp 0.1.22) plays online, on MKWMP servers and on Nextendo Network. 1.8.0 keeps working. Players meet only players on the same version: 1.9.0 changed the courses, so mixed races cannot work.
 - **Any mkw-recomp from 0.1.20 on**: a newer mkw-recomp release no longer needs a new mod.
