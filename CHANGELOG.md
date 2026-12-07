@@ -6,9 +6,9 @@ What changed in each MKWMP release, newest first.
 
 - **The official MKWMP server is back** at http://216.238.102.237:7000 (no domain name). A player whose `server` setting, or a saved account's, still names the retired https://mkw.anarqz.dev is moved to the new address once, at start; the account keeps its key, so the PIN signed in there stays signed in.
 - **MKWMP servers are the default provider.** A player who never chose plays on MKWMP servers; Nextendo Network only when chosen in Options › Servers.
-- **The Infinity community.** The first time a player goes online through the game's Online Play, the mod invites them once to the official Discord server (InfinityMP art, Join, Not now). On a runtime with `MkwUiApi.popup` it is a popup over the game, in two columns where the builder has `column` (mkw-recomp PR adriadam10/mkw-recomp#1161); before it, a drawer over the overlay's Online tab. Infinity is also the first entry of Mods › MKWMP › Options and of the overlay's Online tab, never the one they open on (`MkwUiPage.start_entry`, or hidden until the page is on screen on an older runtime), with a card on top that a pad reaches from the entry.
 - **The repository is InfinityMP/mkwmp.** The update check, the updater, the bug form and the docs use it; anarqz/mkwmp redirects there.
 - **Beholder v2.** The mod lists servers from `GET /v2/mkwmp/listings` of InfinityMP/beholder and falls back to `/beholder/v1/servers` when a beholder answers 404; the seat server announces with `POST /v2/mkwmp/announce` and falls back to v1 the same way.
+
 ## 1.8.0 — 2026-12-03
 
 - **Mario Kart World 1.9.0.** The mod runs on game 1.9.0 (mkw-recomp 0.1.22) as well as 1.8.0: every address the mod uses was ported to 1.9.0's code and is checked against the running game before anything is hooked. A matchmade race between two 1.9.0 games on an MKWMP server ran from matchmaking to the final result. Each version plays only with its own: 1.9.0 changed the courses' collision and layouts, so mixed races cannot work. On Nextendo Network the mod tells the server which version you run.
