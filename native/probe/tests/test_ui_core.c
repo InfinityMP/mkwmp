@@ -449,6 +449,7 @@ static int invite_when_read(void) {   // the setting is read on the worker: the 
 static void test_invitation_columns(void) {
     fake_ui_with_popup(1);
     fake_ui_with_columns(1);
+    fake_ui_with_open_url(1);   // Join opens the address through the runtime: never a real browser here
     fake_ui_reset(MKW_UI_HOST_LAUNCHER, NULL);
     fake_ui_setting("beholder", "http://127.0.0.1:9");
     assert(mkwmp_ui_start(fake_ui_api(), "1.7.0-test"));
@@ -477,11 +478,13 @@ static void test_invitation_columns(void) {
     fake_ui_press("cm.join");
     assert(fake_ui_build(MKW_UI_PAGE, "community", 0, g_text, sizeof g_text) >= 10);
     assert(fake_ui_popup_shown() && !strcmp(fake_ui_popup_shown(), ""));
+    assert(!strcmp(fake_ui_opened_url(), MKWMP_COMMUNITY_URL));
     // Options > Infinity stays one column (its build, not the invitation's)
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/infinity", 1, g_text, sizeof g_text) >= 5 && !strstr(g_text, "column "));
     assert(fake_ui_close() == 1);
     fake_ui_with_columns(0);
     fake_ui_with_popup(0);
+    fake_ui_with_open_url(0);
     printf("invitation: two columns where the builder has them, the card on the left\n");
 }
 
