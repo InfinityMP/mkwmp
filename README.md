@@ -172,8 +172,6 @@ Everything else, including running the two parts separately under systemd and tr
 - The **lobby** is a from-scratch reimplementation of the online services MKW expects (MKWMP never connects to the official servers): sign-in, matchmaking across any number of lobbies, sessions, match results, friend rooms, and a TURN relay for players who can't reach each other directly.
 - **Beholder** is the server directory: public servers announce themselves, and the mod lists them.
 
-The full picture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
 ## Build it yourself
 
 Everything builds from this repository. Releases are built by hand from the same sources and signed; no release is built by CI ([tools/release/README.md](tools/release/README.md)).
@@ -250,9 +248,7 @@ cargo test --manifest-path rust/Cargo.toml --workspace         # server: include
 | --- | --- |
 | [MKW-RECOMP.md](docs/MKW-RECOMP.md) | installing the mod in mkw-recomp, and moving over from the old launcher |
 | [HOSTING.md](docs/HOSTING.md) | every way to run a server: cloud VM, your PC, Docker, systemd by hand |
-| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | how the mod, the seat server and the lobby fit together |
 | [LEGAL.md](docs/LEGAL.md) | interoperability notes: what MKWMP contains and doesn't do |
-| [contracts/](docs/contracts) | [seat API](docs/contracts/SEAT_API.md), [Nextendo](docs/contracts/NEXTENDO_API.md), [voice](docs/contracts/VOICE_API.md), [video](docs/contracts/VIDEO_API.md), [beholder](docs/contracts/BEHOLDER_API.md) |
 | [CHANGELOG.md](CHANGELOG.md) | what changed in each release |
 
 ## Reporting a bug

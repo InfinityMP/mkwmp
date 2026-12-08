@@ -7,8 +7,6 @@ An MKWMP server runs the online services that MKW (under mkw-recomp) connects to
 | `server seat` | gamertags + PINs, friends, seats, queue, signed seat tickets | the MKWMP mod, over HTTP(S) | TCP 7000 |
 | `server lobby` | the game's online services: matchmaking, sessions, Gamesync, TURN relay, NAT check, voice chat and camera relay (friend rooms only) | the game, directly | TCP 8905, 8906; UDP 3478, 8907, 10025, 49152–49407 |
 
-How the parts fit together: [ARCHITECTURE.md](ARCHITECTURE.md). Seat API and ticket format: [contracts/SEAT_API.md](contracts/SEAT_API.md).
-
 Gamertags, hashed PINs and friendships are kept in one SQLite file. Seats and queues live in memory: after a restart, players' mods rejoin on their own.
 
 ## 1. A cloud VM in one command (Vultr)
@@ -178,7 +176,7 @@ Docker runs the same `server host`. Use any Linux machine with Docker, for examp
     docker compose exec server server admin close-report <id> warned in DM --config /data/server.toml
     docker compose exec server server admin delete-report <id> --config /data/server.toml
 
-**Bans.** A player whose game claims another name than its profile's (a modified client; docs/contracts/SEAT_API.md §2d) is caught by the lobby. By default (`[lobby] ban_enforce = false`) it only logs `name spoofing (would ban)` (user, ussid, the two names' lengths, whether the claim is "Local", the seat's player count) and others still see the profile's name. With `ban_enforce = true` the lobby bans at once: the profile name for good, and for 14 days the address it played from and the address its seat was taken from. The banned player's mod only shows "This profile is banned from MKWMP servers." The lobby logs one `name spoofing` line (lobby, user, ussid, registered and claimed name, address); the seat server logs `seat: banned <name>`. Watch the `would ban` lines on real races before turning it on. Bans are kept in `registry.db`. To see them, lift one made by mistake, or ban by hand:
+**Bans.** A player whose game claims another name than its profile's (a modified client) is caught by the lobby. By default (`[lobby] ban_enforce = false`) it only logs `name spoofing (would ban)` (user, ussid, the two names' lengths, whether the claim is "Local", the seat's player count) and others still see the profile's name. With `ban_enforce = true` the lobby bans at once: the profile name for good, and for 14 days the address it played from and the address its seat was taken from. The banned player's mod only shows "This profile is banned from MKWMP servers." The lobby logs one `name spoofing` line (lobby, user, ussid, registered and claimed name, address); the seat server logs `seat: banned <name>`. Watch the `would ban` lines on real races before turning it on. Bans are kept in `registry.db`. To see them, lift one made by mistake, or ban by hand:
 
     docker compose exec server server admin bans --config /data/server.toml                 # name bans (permanent) and address bans (with their end)
     docker compose exec server server admin unban <name> --config /data/server.toml         # the name and every address banned with it
