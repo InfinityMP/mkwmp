@@ -21,11 +21,14 @@
 #define REPO "InfinityMP/mkwmp"
 #ifdef _WIN32
 #define UPDATER_FILE "mkwmp-updater.exe"
+#define RUNTIME_EXE "mkw.exe"
 #define SEP "\\"
 #else
 #define UPDATER_FILE "mkwmp-updater.sh"
+#define RUNTIME_EXE "mkw"
 #define SEP "/"
 #endif
+#define RESULT_FALLBACK "updater-result.txt"   // updater.c: its result in the mod's folder when the game's is unusable
 enum { FEED_CAP = 4 << 20, STATUS_CAP = 48 << 10 };
 
 static PlatLock g_lock = PLAT_LOCK_INIT;
@@ -377,42 +380,119 @@ static int spawn_script(const char *script, const char *args) {
 }
 #endif
 
-// <game>/.mkwmp-update/result.txt: the updater's outcome (updater.c write_result). The game is two above the mod.
-static int result_path(char *out, size_t cap) {
-    return g_mod_dir[0] && snprintf(out, cap, "%s" SEP ".." SEP ".." SEP ".mkwmp-update" SEP "result.txt", g_mod_dir) < (int)cap;
+// The game's folder: two above the mod's (<game>/mods/<mod>), as the updater takes it.
+static int game_path(char *out, size_t cap, const char *name) {
+    return g_mod_dir[0] && snprintf(out, cap, "%s" SEP ".." SEP ".." SEP "%s", g_mod_dir, name) < (int)cap;
 }
 
-// A --live updater's end, on a thread of its own: its result.txt, read every half second for up to ten minutes (a
-// download of the package; the updater writes it whatever happens, also when another one is at work).
+// <game>/.mkwmp-update/result.txt: the updater's outcome (updater.c write_result); RESULT_FALLBACK in the mod's folder
+// when it could not use the game's folder.
+static int result_path(char *out, size_t cap) { return game_path(out, cap, ".mkwmp-update" SEP "result.txt"); }
+static int fallback_path(char *out, size_t cap) {
+    return g_mod_dir[0] && snprintf(out, cap, "%s" SEP RESULT_FALLBACK, g_mod_dir) < (int)cap;
+}
+
+// A finished result file (code=, then a whole line): 1, with its code and message.
+static int read_result(const char *path, char code[16], char message[400]) {
+    char text[700];
+    long n = plat_read_file(path, text, sizeof text - 1);
+    if (n <= 0) return 0;
+    text[n] = 0;
+    if (!line_value(text, "code", code, 16) || !strchr(text, '\n')) return 0;
+    if (!line_value(text, "message", message, 400)) message[0] = 0;
+    return 1;
+}
+static int read_results(char code[16], char message[400]) {
+    char path[800];
+    return (result_path(path, sizeof path) && read_result(path, code, message)) ||
+           (fallback_path(path, sizeof path) && read_result(path, code, message));
+}
+
+// What the player can always do: the release's mod zip, imported by hand.
+static void append_by_hand(char *out, size_t cap, const char *latest) {
+    size_t n = strlen(out);
+    if (n + 2 >= cap) return;
+    out[n++] = ' ', out[n] = 0;
+    snprintf(out + n, cap - n, TR("update.by_hand", "Install it by hand: download mkwmp-mod-%s.zip from "
+                                                    "github.com/InfinityMP/mkwmp/releases and import it in the Mods page."),
+             latest);
+}
+
+// Why the updater could not install anything here, asked before it is started: the game beside the mod, a game folder
+// this user can write (the updater keeps its work there). NULL when both hold.
+static const char *folder_problem(void) {
+    char path[800], byte;
+    if (!game_path(path, sizeof path, RUNTIME_EXE) || plat_read_file(path, &byte, 1) < 0)
+        return TR("update.no_game", "The game is not two folders above the mod's folder, so the mod cannot update itself.");
+    if (!game_path(path, sizeof path, ".mkwmp-update") || !plat_mkdirs(path) ||
+        !game_path(path, sizeof path, ".mkwmp-update" SEP "write-test") || !plat_write_private(path, "1", 1) || !plat_remove(path))
+        return TR("update.no_write", "The game's folder cannot be written to, so the mod cannot update itself.");
+    return NULL;
+}
+
+// The updater ended with no result file: why, as far as the mod can tell. Exit 1 and 6 are the updater's own (no game,
+// a folder it could not write; an updater from before RESULT_FALLBACK); an updater that is gone from the mod's folder,
+// or that ended at once with any other code, was most likely stopped by a security program.
+static void no_answer(long code, int quick, char *out, size_t cap) {
+    if (!updater_present() || (quick && code != 1 && code != 6))
+        snprintf(out, cap, TR("update.blocked", "The updater stopped without an answer (code %ld): Windows Security or an "
+                                                 "antivirus may have blocked or removed mkwmp-updater.exe."), code);
+    else if (code == 1) snprintf(out, cap, "%s", TR("update.no_game", "The game is not two folders above the mod's folder, so the mod cannot update itself."));
+    else if (code == 6) snprintf(out, cap, "%s", TR("update.no_write", "The game's folder cannot be written to, so the mod cannot update itself."));
+    else snprintf(out, cap, TR("update.no_answer", "The updater ended without an answer (code %ld)."), code);
+}
+
+static uintptr_t g_proc;   // the --live updater being watched (plat_spawn_proc; 0 with a spawn hook or none kept)
+
+// A --live updater's end, on a thread of its own: its result, read every half second for up to ten minutes (a download
+// of the package; the updater writes it whatever happens, also when another one is at work). An updater that ends
+// without one is told at once, with what its end says, not after the ten minutes.
 static void watch_live(void *arg) {
     (void)arg;
-    char path[800], text[700], value[400], code[16];
+    char code[16], value[400], latest[48], error[400] = "";
+    plat_lock(&g_lock);
+    snprintf(latest, sizeof latest, "%s", S.latest);
+    plat_unlock(&g_lock);
     int done = 0;
-    for (int i = 0; i < 1200 && !done && result_path(path, sizeof path); i++) {
+    for (int i = 0; i < 1200 && !done; i++) {
         plat_sleep_ms(500);
-        long n = plat_read_file(path, text, sizeof text - 1);
-        if (n <= 0) continue;
-        text[n] = 0;
-        if (!line_value(text, "code", code, sizeof code) || !strchr(text, '\n')) continue;
-        line_value(text, "message", value, sizeof value);
-        done = 1;
-        plat_lock(&g_lock);
-        if (!strcmp(code, "0")) {
-            S.state = UPDATE_INSTALLED, S.error[0] = 0;
-        } else {
+        long exit_code = -1;
+        int ended = plat_proc_ended(g_proc, &exit_code) == 1;
+        if (read_results(code, value) || (ended && read_results(code, value))) {   // (written before it ends)
+            done = 1;
+            plat_lock(&g_lock);
+            if (!strcmp(code, "0")) {
+                S.state = UPDATE_INSTALLED, S.error[0] = 0;
+            } else {
+                S.state = UPDATE_AVAILABLE;
+                snprintf(S.error, sizeof S.error, "%s", value[0] ? value : TR("update.install_failed", "The update could not be installed."));
+                append_by_hand(S.error, sizeof S.error, latest);
+            }
+            plat_unlock(&g_lock);
+            online_core_log("update: the updater ended (code %s)%s%s", code, value[0] ? ": " : "", value);
+        } else if (ended) {
+            done = 1;
+            no_answer(exit_code, i < 6, error, sizeof error);
+            online_core_log("update: the updater ended after %d ms with code %ld and no result (updater %s): %s", (i + 1) * 500,
+                            exit_code, updater_present() ? "still there" : "gone", error);
+            append_by_hand(error, sizeof error, latest);
+            plat_lock(&g_lock);
             S.state = UPDATE_AVAILABLE;
-            snprintf(S.error, sizeof S.error, "%s", value[0] ? value : TR("update.install_failed", "The update could not be installed."));
+            snprintf(S.error, sizeof S.error, "%s", error);
+            plat_unlock(&g_lock);
         }
-        plat_unlock(&g_lock);
-        online_core_log("update: the updater ended (code %s)%s%s", code, value[0] ? ": " : "", value);
     }
     if (!done) {
+        snprintf(error, sizeof error, "%s", TR("update.install_failed", "The update could not be installed."));
+        append_by_hand(error, sizeof error, latest);
         plat_lock(&g_lock);
         S.state = UPDATE_AVAILABLE;
-        snprintf(S.error, sizeof S.error, "%s", TR("update.install_failed", "The update could not be installed."));
+        snprintf(S.error, sizeof S.error, "%s", error);
         plat_unlock(&g_lock);
         online_core_log("update: the updater gave no answer in ten minutes");
     }
+    plat_proc_close(g_proc);
+    g_proc = 0;
     plat_store(&g_watching, 0);
     changed();
 }
@@ -425,6 +505,19 @@ int update_install(void) {
     snprintf(tag, sizeof tag, "%s", S.tag);
     plat_unlock(&g_lock);
     if (!can || snprintf(exe, sizeof exe, "%s" SEP UPDATER_FILE, g_mod_dir) >= (int)sizeof exe) return 0;
+    // what would stop the updater before it writes a word: said now, with the way by hand, and nothing is started
+    const char *problem = folder_problem();
+    if (problem) {
+        char error[400];
+        snprintf(error, sizeof error, "%s", problem);
+        append_by_hand(error, sizeof error, latest);
+        online_core_log("update: not started: %s", problem);
+        plat_lock(&g_lock);
+        snprintf(S.error, sizeof S.error, "%s", error);
+        plat_unlock(&g_lock);
+        changed();
+        return 0;
+    }
     // a runtime the player put there themselves (a development build) is not replaced when they say so
     online_core_setting_get("update_keep_runtime", keep, sizeof keep);
     // the start screen cannot quit (no host quit): on Windows the updater installs at once and the next Play loads it
@@ -435,16 +528,18 @@ int update_install(void) {
 #endif
     if (live && plat_cas(&g_watching, 1, 0) != 0) return 0;   // one at a time
     if (live && result_path(result, sizeof result)) plat_remove(result);   // the last one's outcome is not this one's
+    if (live && fallback_path(result, sizeof result)) plat_remove(result);
     if (live)
         snprintf(args, sizeof args, "--version %s --tag %s --live --quiet%s", latest, tag, !strcmp(keep, "1") ? " --keep-runtime" : "");
     else
         snprintf(args, sizeof args, "--version %s --tag %s --wait-pid %lu --restart%s", latest, tag, plat_process_id(),
                  !strcmp(keep, "1") ? " --keep-runtime" : "");
     int started;
+    uintptr_t proc = 0;
     if (g_spawn) started = g_spawn(exe, args);
     else {
 #ifdef _WIN32
-        started = plat_spawn(exe, args);
+        started = live ? plat_spawn_proc(exe, args, &proc) : plat_spawn(exe, args);
 #else
         started = spawn_script(exe, args);
 #endif
@@ -455,7 +550,10 @@ int update_install(void) {
     else snprintf(S.error, sizeof S.error, "%s", TR("update.updater_failed", "The updater could not be started. Install MKWMP again to repair it."));
     plat_unlock(&g_lock);
     changed();
+    g_proc = proc;   // (g_watching is held: no other watch reads it meanwhile)
     if (live && (!started || !plat_thread_start(watch_live, NULL))) {
+        plat_proc_close(g_proc);
+        g_proc = 0;
         plat_store(&g_watching, 0);
         if (started) online_core_log("update: the updater's end cannot be watched: the next start shows the version");
     }

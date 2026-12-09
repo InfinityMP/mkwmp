@@ -34,13 +34,17 @@
 
 #ifdef _WIN32
 #define UPDATER_FILE "mkwmp-updater.exe"
+#define RUNTIME_EXE "mkw.exe"
 #define SEP "\\"
 #else
 #define UPDATER_FILE "mkwmp-updater.sh"
+#define RUNTIME_EXE "mkw"
 #define SEP "/"
 #endif
+// The text that ends every refusal or failure of the updater: the way by hand, for the release found (1.1.0 here)
+#define BY_HAND "Install it by hand: download mkwmp-mod-1.1.0.zip from github.com/InfinityMP/mkwmp/releases and import it in the Mods page."
 
-static char g_text[16384], g_base[128], g_mod[700], g_data[700];
+static char g_text[16384], g_base[128], g_mod[700], g_data[700], g_game[700];
 static char g_exe[900], g_args[500];
 static int g_spawns, g_spawn_ok = 1, g_quits;
 
@@ -153,9 +157,14 @@ int main(int argc, char **argv) {
         return 2;
     }
     snprintf(g_base, sizeof g_base, "%s", argv[1]);
-    snprintf(g_mod, sizeof g_mod, "%s" SEP "mod", argv[2]);
+    // laid out as an install: <game>/mods/mkwmp, the game's executable in <game> (the updater's game is two above)
+    snprintf(g_game, sizeof g_game, "%s" SEP "game", argv[2]);
+    snprintf(g_mod, sizeof g_mod, "%s" SEP "mods" SEP "mkwmp", g_game);
     snprintf(g_data, sizeof g_data, "%s" SEP "data", argv[2]);
     assert(plat_mkdirs(g_mod));
+    char game_exe[900];
+    snprintf(game_exe, sizeof game_exe, "%s" SEP RUNTIME_EXE, g_game);
+    assert(plat_write_private(game_exe, "the game", 8));
     nextendo_auth_set_origin("http://127.0.0.1:9");   // never the real provider
     nextendo_auth_set_data_dir(g_data);
     update_set_data_dir(g_data);
@@ -266,7 +275,15 @@ int main(int argc, char **argv) {
     printf("which release: the highest stable one; release candidates on the alpha channel only; Check now\n");
 
     // ---- Update and restart
+    // no game two above the mod: the updater could do nothing there, so it is not started; the page says why and how
     assert(g_spawns == 0 && g_quits == 0);
+    assert(plat_remove(game_exe));
+    fake_ui_press("upd.install");
+    page();
+    assert(g_spawns == 0 && g_quits == 0 && settled().state == UPDATE_AVAILABLE);
+    assert(has("text warn \"The game is not two folders above the mod's folder, so the mod cannot update itself. " BY_HAND "\"\n") &&
+           has("button upd.install"));
+    assert(plat_write_private(game_exe, "the game", 8));
     g_spawn_ok = 0;
     fake_ui_press("upd.install");
     page();
@@ -337,13 +354,27 @@ int main(int argc, char **argv) {
         update_view(&v);
         if (v.state != UPDATE_STARTED) break;
     }
-    assert(v.state == UPDATE_AVAILABLE && !strcmp(v.error, "The update's signature is not MKWMP's. Nothing was changed."));
+    assert(v.state == UPDATE_AVAILABLE && !strcmp(v.error, "The update's signature is not MKWMP's. Nothing was changed. " BY_HAND));
     page();
-    assert(has("text warn \"The update's signature is not MKWMP's. Nothing was changed.\"\n") && has("button upd.install"));
+    assert(has("text warn \"The update's signature is not MKWMP's. Nothing was changed. " BY_HAND "\"\n") && has("button upd.install"));
     assert(fake_ui_close() == 1);
     plat_remove(result);
+    // an updater that could not use the game's folder answers in the mod's own (updater-result.txt)
+    start(MKW_UI_HOST_LAUNCHER, "1.0.0");
+    assert(settled().state == UPDATE_AVAILABLE);
+    fake_ui_press("upd.install");
+    page();
+    const char *fallback = "code=6\nversion=1.1.0\nmessage=The update could not be written into the game's folder.\n";
+    put("updater-result.txt", fallback);
+    for (uint64_t until = plat_ms() + 10000; plat_ms() < until; plat_sleep_ms(20)) {
+        update_view(&v);
+        if (v.state != UPDATE_STARTED) break;
+    }
+    assert(v.state == UPDATE_AVAILABLE && !strcmp(v.error, "The update could not be written into the game's folder. " BY_HAND));
+    assert(fake_ui_close() == 1);
+    put("updater-result.txt", NULL);
     update_set_quit(fake_quit);
-    g_spawns -= 2;   // the counts below are of the installs above
+    g_spawns -= 3;   // the counts below are of the installs above
     printf("Update in the start screen: installed at once (--live), its outcome read back, nothing to close\n");
 #endif
 

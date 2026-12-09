@@ -54,7 +54,7 @@ typedef struct UpdateView {
     int has_package;            // the release carries the mod's package and its signed list
     int can_install;            // ... and the updater is in the mod's folder
     int live;                   // STARTED, INSTALLED: installed while the start screen runs (no restart)
-    char error[160];            // FAILED, or why the updater did not start
+    char error[400];            // FAILED, or why the updater did not start or ended without installing
     int64_t checked_at;         // seconds since 1970 of the last answer; 0: never
     // D6
     char min_version[48];       // the oldest mod the server lets online; "" when it asks for none

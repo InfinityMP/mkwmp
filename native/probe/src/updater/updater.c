@@ -866,9 +866,12 @@ static void stale_one(const char *rel, int is_dir, void *arg) {
 }
 
 // What the mod reads after it started this program with --live (update.c): the exit code, the version, the problem.
+// In <game>/.mkwmp-update/result.txt; before that folder exists (no game beside the mod, a game folder this user
+// cannot write), in the mod's own folder as RESULT_FALLBACK, which the mod reads too.
+#define RESULT_FALLBACK "updater-result.txt"
 static void write_result(int code, const char *problem) {
     Path path;
-    if (!C.work[0] || !join(path, C.work, "result.txt")) return;
+    if (!(C.work[0] ? join(path, C.work, "result.txt") : C.mod[0] && join(path, C.mod, RESULT_FALLBACK))) return;
     FILE *f = x_fopen(path, "wb");
     if (!f) return;
     fprintf(f, "code=%d\nversion=%s\nmessage=%s\n", code, C.version, problem ? problem : "");
@@ -1220,9 +1223,14 @@ static int updater_main(int argc, char **argv) {
     if (x_kind(path) != 1) {
         fprintf(stderr, "mkwmp-updater: %s is not the game's folder (no " RUNTIME_EXE ")\n", C.game);
         C.game[0] = 0;
+        write_result(EXIT_USAGE, "The game (" RUNTIME_EXE ") was not found two folders above the mod's folder.");
         return EXIT_USAGE;
     }
-    if (!join(C.work, C.game, WORK_DIR) || !x_mkdirs(C.work)) return fprintf(stderr, "mkwmp-updater: cannot write into %s\n", C.game), EXIT_OTHER;
+    if (!join(C.work, C.game, WORK_DIR) || !x_mkdirs(C.work)) {
+        C.work[0] = 0;
+        write_result(EXIT_OTHER, "The update could not be written into the game's folder.");
+        return fprintf(stderr, "mkwmp-updater: cannot write into %s\n", C.game), EXIT_OTHER;
+    }
     join(path, C.work, "updater.log");
     C.log = x_fopen(path, "ab");
     logf_("mkwmp-updater: %s%s, mod %s, game %s", C.rollback ? "rollback" : "to ", C.rollback ? "" : C.version, C.mod, C.game);
