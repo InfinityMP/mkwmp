@@ -1,3 +1,10 @@
+**mkwmp 1.9.3**: clearer updates.
+
+- **Update tells you what went wrong.** If the mod can't update itself (for example when Windows Security or an antivirus blocks the updater, or the game's folder can't be written to), Options › Info now says so right away, instead of showing "Updating to MKWMP…" for ten minutes. It also tells you how to install the update by hand.
+- **Installing by hand:** download **mkwmp-mod-1.9.3.zip** below and import it in mkw-recomp's Mods page. If your Update button didn't work for 1.9.2, do this once; later updates use the improved updater.
+
+---
+
 **mkwmp 1.9.2**: works with mkw-recomp 0.1.24.
 
 - **No more crash when going online on mkw-recomp 0.1.24.** The game closed with an error as soon as you opened Online Play. Fixed: update the mod and play on 0.1.24 (older mkw-recomp releases from 0.1.20 on keep working).

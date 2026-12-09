@@ -2,6 +2,10 @@
 
 What changed in each MKWMP release, newest first.
 
+## 1.9.3 — 2026-12-09
+
+- **The mod's Update says at once why it did not install.** Before, "Updating to MKWMP …" could stay for ten minutes and then the old version came back, whenever the updater ended without writing its result. Now the mod checks the game (mkw.exe two folders above the mod) and a writable game folder before it starts the updater, watches the updater's process on Windows and tells at once when it ends without an answer (from its exit code; one that is gone from the mod's folder or stops at once points to Windows Security or an antivirus), and the updater writes its result into the mod's folder when it cannot use the game's. Every refusal or failure ends with the way by hand: the release's mkwmp-mod zip, imported in the Mods page.
+
 ## 1.9.2 — 2026-12-09
 
 - **mkw-recomp 0.1.24: no crash going online.** From 0.1.24 the game's code may only write into the game's own memory (every store also sets a page mark, and the marks cover the game's memory alone). Online, the mod handed the game its own errno (the mod's memory), and the game's `clock_gettime` stored EAGAIN there at once, crashing the game (ACCESS_VIOLATION in mkwgame.dll). The mod now shares the game's own errno, and the buffers the game writes into (gRPC's timed waits, Nextendo's friend list copy) are on the game thread's own stack. Works on every mkw-recomp from 0.1.20 on; tested on 0.1.24.
