@@ -1,3 +1,9 @@
+**mkwmp 1.9.2**: works with mkw-recomp 0.1.24.
+
+- **No more crash when going online on mkw-recomp 0.1.24.** The game closed with an error as soon as you opened Online Play. Fixed: update the mod and play on 0.1.24 (older mkw-recomp releases from 0.1.20 on keep working).
+
+---
+
 **mkwmp 1.9.1**: a clear message when Nextendo refuses your game, and updates that work again on Linux.
 
 - **MKWMP supports both Mario Kart World 1.8.0 and 1.9.0.** On MKWMP servers each version plays in its own lobbies and friend rooms: you only meet players on the same version.

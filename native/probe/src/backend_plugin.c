@@ -91,7 +91,7 @@
 // game's code looks like by the build's address row and its guards (gameaddrs.c). MKWMP_RECOMP_TESTED, the newest
 // release the mod was checked on, is only logged.
 #define MKWMP_RECOMP_MIN "0.1.20"
-#define MKWMP_RECOMP_TESTED "0.1.22"
+#define MKWMP_RECOMP_TESTED "0.1.24"
 
 #ifndef MKWMP_VERSION
 #define MKWMP_VERSION "dev"

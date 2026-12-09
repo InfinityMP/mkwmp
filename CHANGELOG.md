@@ -2,6 +2,10 @@
 
 What changed in each MKWMP release, newest first.
 
+## 1.9.2 — 2026-12-09
+
+- **mkw-recomp 0.1.24: no crash going online.** From 0.1.24 the game's code may only write into the game's own memory (every store also sets a page mark, and the marks cover the game's memory alone). Online, the mod handed the game its own errno (the mod's memory), and the game's `clock_gettime` stored EAGAIN there at once, crashing the game (ACCESS_VIOLATION in mkwgame.dll). The mod now shares the game's own errno, and the buffers the game writes into (gRPC's timed waits, Nextendo's friend list copy) are on the game thread's own stack. Works on every mkw-recomp from 0.1.20 on; tested on 0.1.24.
+
 ## 1.9.1 — 2026-12-07
 
 - **Both game versions.** MKWMP supports Mario Kart World 1.8.0 and 1.9.0; MKWMP servers keep each version in its own lobbies, friend rooms and Room IDs.
