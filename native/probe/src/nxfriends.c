@@ -81,8 +81,13 @@ static int is_manager(const struct game_addrs *a, uint64_t mgr) {
 
 // The accounts the server named, from the game's own copy of them (taken under the friend client's lock and freed
 // again, both by the game's functions). -1: the copy does not look as expected (nothing is used of it).
+// The game writes the copy and frees it through vecp: both on the guest's stack (guest_scratch), never the mod's.
 static int server_accounts(Cpu *c, const struct game_addrs *a, uint64_t client, uint64_t *ids, int cap) {
-    uint64_t vec[4] = {0, 0, 0, 0}, *vecp = vec;   // begin, end, capacity, allocator
+    uint64_t sp;
+    uint64_t *vec = guest_scratch(c, 6 * sizeof(uint64_t), &sp);   // begin, end, capacity, allocator; then vecp
+    uint64_t *vecp = vec + 4;
+    memset(vec, 0, 4 * sizeof *vec);
+    *vecp = (uint64_t)(uintptr_t)vec;
     c->x[8] = (uint64_t)(uintptr_t)vec;            // the result register of the call
     guest_call(c, a->fr_users_copy, 1, client, 0, 0, 0);
     int n = -1;
@@ -90,7 +95,8 @@ static int server_accounts(Cpu *c, const struct game_addrs *a, uint64_t client, 
     if (!vec[0] && !vec[1]) n = 0;
     else if (vec[1] >= vec[0] && bytes <= (uint64_t)MAX_USERS * a->fr_user_size && (!bytes || readable(vec[0], bytes)))
         n = nxfriends_accounts((const uint8_t *)(uintptr_t)vec[0], bytes, a->fr_user_size, a->fr_user_account, ids, cap);
-    guest_call(c, a->fr_users_free, 1, (uint64_t)(uintptr_t)&vecp, 0, 0, 0);
+    guest_call(c, a->fr_users_free, 1, (uint64_t)(uintptr_t)vecp, 0, 0, 0);
+    guest_scratch_end(c, sp);
     return n;
 }
 

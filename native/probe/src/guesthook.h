@@ -41,4 +41,23 @@ uint64_t guesthook_original(Cpu *c, uint64_t original);
 // Call a guest function: up to 6 integer arguments; returns x0. Registers x0..x7 are replaced by the arguments.
 uint64_t guest_call(Cpu *c, uint64_t fn, int n, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3);
 
+// The guest's address window (mkw-recomp runtime/core/base/host.h RT_ADDRESS_LIMIT). Game code may store only below it:
+// from mkw-recomp 0.1.24 every lifted store also sets a page mark at 0x500000000000 + (address >> 12) (cpu/cpu.h
+// RT_MARK, always on), and that table covers this window alone, so a store of the game's into host memory (the mod's
+// statics, thread locals, heap or C stack) writes its mark into unmapped memory and the game crashes. Anything the mod
+// hands the game to write into (an out pointer, errno, a result slot) must be guest memory: guest_scratch below, or
+// the game's own.
+#define GUEST_ADDRESS_LIMIT (1ull << 39)
+
+// Scratch memory the game may write into, on the calling guest thread's own stack: n bytes (16-byte aligned) below
+// its sp, which is lowered so guest calls made meanwhile keep below it. Only inside an override running on that
+// thread, before the override reads any stack argument (arg_x from 8 on reads relative to sp); guest_scratch_end
+// gives sp back, and must run before the override returns.
+static inline void *guest_scratch(Cpu *c, size_t n, uint64_t *saved_sp) {
+    *saved_sp = c->sp;
+    c->sp = (c->sp - (uint64_t)n) & ~15ull;
+    return (void *)(uintptr_t)c->sp;
+}
+static inline void guest_scratch_end(Cpu *c, uint64_t saved_sp) { c->sp = saved_sp; }
+
 #endif

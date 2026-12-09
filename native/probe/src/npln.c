@@ -99,7 +99,9 @@ static void rhex(const char *tag, const void *buf, size_t len) {
 
 // Linux errno numbers the game reads
 enum { G_EINTR = 4, G_EAGAIN = 11, G_EINVAL = 22, G_EPROTONOSUPPORT = 93, G_ECONNRESET = 104, G_EINPROGRESS = 115 };
-static _Thread_local int g_errno;
+// The errno the overrides set and the game reads: the calling guest thread's own (errno_ref, below SYM), as an lvalue.
+static int32_t *errno_ref(Cpu *c);
+#define guest_errno(c) (*errno_ref(c))
 
 // LAN mode (server host not loopback): see net_init.
 static int g_lan;
@@ -152,6 +154,33 @@ static uint64_t sym_once(volatile int64_t *slot, const char *name) {
     return v;
 }
 #define SYM(name) ({ static volatile int64_t slot_; sym_once(&slot_, name); })
+
+// The guest thread's errno: the SDK's own slot (its __errno_location, the thread's TLS: guest memory), so the game's
+// libc and the overrides share one errno, and the pointer ov_errno_location hands the game is one it may store into
+// (mkw-recomp 0.1.24's page marks crash the game on a store into host memory: guesthook.h GUEST_ADDRESS_LIMIT; the
+// mod's own thread-local, handed out until 1.9.1, did exactly that when the SDK's clock_gettime set EAGAIN online).
+// Cached per guest thread (its Cpu) on this host thread. Only on the guest thread that called the override; x0..x18 are
+// kept, so it can run at any point of an override. Without the SDK's slot (no symbol, or not guest memory): a
+// thread-local of the mod's, read and written by the mod alone, never handed to the game.
+static int32_t *errno_ref(Cpu *c) {
+    static _Thread_local Cpu *slot_cpu;
+    static _Thread_local int32_t *slot, host_errno;
+    if (slot && slot_cpu == c) return slot;
+    uint64_t fn = SYM("__errno_location");
+    if (!fn || !g_rt.call) return &host_errno;
+    uint64_t saved[19];
+    memcpy(saved, c->x, sizeof saved);
+    uint64_t p = g_rt.call(c, fn, 0);
+    memcpy(c->x, saved, sizeof saved);
+    if (!p || p >= GUEST_ADDRESS_LIMIT || (p & 3)) {
+        static volatile int32_t said;
+        if (!plat_xchg(&said, 1)) mlog("errno: the SDK's __errno_location answered %#llx, not guest memory: errno stays the mod's", (unsigned long long)p);
+        return &host_errno;
+    }
+    slot_cpu = c;
+    slot = (int32_t *)(uintptr_t)p;
+    return slot;
+}
 
 // The SDK's own clock_gettime, called directly (the import override below is not in its way). 1 = a usable timestamp.
 static int sdk_clock_gettime(Cpu *c, int id, int64_t *out) {
@@ -236,7 +265,7 @@ static void ov_clock_gettime(Cpu *c) {
         return;
     }
     if (!out || (id != 0 && id != 1)) {
-        g_errno = G_EINVAL; ret_x(c, (uint64_t)-1); return;
+        guest_errno(c) = G_EINVAL; ret_x(c, (uint64_t)-1); return;
     }
     if (id == 0) {
         plat_realtime(out);
@@ -290,21 +319,24 @@ static void ov_cond_timedwait(Cpu *c) {
     }
     // gRPC built the deadline from this override's CLOCK_REALTIME (gpr_cv_wait converts every deadline to
     // GPR_CLOCK_REALTIME; gpr_now reads clock_gettime(0)): take the time left on that clock and wait it out on the
-    // SDK's monotonic clock, the one pthread_cond_clockwait itself reads.
-    int64_t now[2], mono[2];
+    // SDK's monotonic clock, the one pthread_cond_clockwait itself reads. The SDK's clock_gettime writes now and mono:
+    // guest memory (guest_scratch), as every buffer the game writes into.
+    uint64_t sp;
+    int64_t *now = guest_scratch(c, 6 * sizeof(int64_t), &sp), *mono = now + 2, *absolute = now + 4;
     c->x[0] = 0;
     c->x[1] = (uintptr_t)now;
     ov_clock_gettime(c);
     if (c->x[0] || (!sdk_clock_gettime(c, 1, mono) && !(sdk_monotonic_repair() && sdk_clock_gettime(c, 1, mono)))) {
+        guest_scratch_end(c, sp);
         ret_x(c, G_EAGAIN);
         return;
     }
-    int64_t absolute[2];
     deadline_on_clock(deadline, now, mono, absolute);
     static volatile int32_t announced;
     if (plat_cas(&announced, 1, 0) == 0) rlog("gRPC timed waits use SDK monotonic clock");
-    ret_x(c, g_rt.call(c, clockwait, 4, cond, mutex, (uint64_t)1,
-                          (uint64_t)(uintptr_t)absolute));
+    uint64_t r = g_rt.call(c, clockwait, 4, cond, mutex, (uint64_t)1, (uint64_t)(uintptr_t)absolute);
+    guest_scratch_end(c, sp);
+    ret_x(c, r);
 }
 
 // ===========================================================================
@@ -806,14 +838,14 @@ static void ov_eventfd(Cpu *c) {
 fail:
     if (rd != PLAT_NO_SOCK) plat_sock_close(rd);
     if (wr != PLAT_NO_SOCK) plat_sock_close(wr);
-    g_errno = G_EINVAL;
+    guest_errno(c) = G_EINVAL;
     ret_x(c, (uint64_t)-1);
 }
 static void ov_eventfd_read(Cpu *c) {
     int fd = (int)arg_x(c, 0);
     uint64_t *out = arg_p(c, 1);
     if (!out || fd_get(fd) == PLAT_NO_SOCK || g_wake_peer[fd] == PLAT_NO_SOCK) {
-        g_errno = G_EINVAL; ret_x(c, (uint64_t)-1); return;
+        guest_errno(c) = G_EINVAL; ret_x(c, (uint64_t)-1); return;
     }
     plat_lock(&g_wake_lock);
     uint64_t count = g_wake_count[fd];
@@ -823,14 +855,14 @@ static void ov_eventfd_read(Cpu *c) {
         if (!g_wake_count[fd]) { char byte; recv(g_sock[fd], &byte, 1, 0); }
     }
     plat_unlock(&g_wake_lock);
-    if (!count) g_errno = G_EAGAIN;
+    if (!count) guest_errno(c) = G_EAGAIN;
     ret_x(c, count ? 0 : (uint64_t)-1);
 }
 static void ov_eventfd_write(Cpu *c) {
     int fd = (int)arg_x(c, 0);
     uint64_t value = arg_x(c, 1);
     if (fd_get(fd) == PLAT_NO_SOCK || g_wake_peer[fd] == PLAT_NO_SOCK || value == UINT64_MAX) {
-        g_errno = G_EINVAL; ret_x(c, (uint64_t)-1); return;
+        guest_errno(c) = G_EINVAL; ret_x(c, (uint64_t)-1); return;
     }
     plat_lock(&g_wake_lock);
     uint64_t count = g_wake_count[fd];
@@ -838,7 +870,7 @@ static void ov_eventfd_write(Cpu *c) {
     if (ok && value && !count) ok = send(g_wake_peer[fd], "w", 1, 0) == 1;
     if (ok) g_wake_count[fd] += value;
     plat_unlock(&g_wake_lock);
-    if (!ok) g_errno = G_EAGAIN;
+    if (!ok) guest_errno(c) = G_EAGAIN;
     ret_x(c, ok ? 0 : (uint64_t)-1);
 }
 
@@ -847,10 +879,10 @@ static void ov_sock_socket(Cpu *c) {
     net_init();
     dump_args("nnsocketSocket", c, 3);
     PlatSock s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    if (s == PLAT_NO_SOCK) { g_errno = G_EINVAL; ret_x(c, (uint64_t)-1); return; }
+    if (s == PLAT_NO_SOCK) { guest_errno(c) = G_EINVAL; ret_x(c, (uint64_t)-1); return; }
     plat_sock_nonblock(s);
     int fd = fd_new(s);
-    if (fd < 0) { plat_sock_close(s); g_errno = G_EINVAL; ret_x(c, (uint64_t)-1); return; }
+    if (fd < 0) { plat_sock_close(s); guest_errno(c) = G_EINVAL; ret_x(c, (uint64_t)-1); return; }
     ret_x(c, (uint64_t)fd);
 }
 // int nnsocketConnect(int fd, const sockaddr*, u32 len): connect to our loopback server.
@@ -859,7 +891,7 @@ static void ov_sock_socket(Cpu *c) {
 static void ov_sock_connect(Cpu *c) {
     int fd = (int)arg_x(c, 0);
     PlatSock s = fd_get(fd);
-    if (s == PLAT_NO_SOCK) { g_errno = G_EINVAL; ret_x(c, (uint64_t)-1); return; }
+    if (s == PLAT_NO_SOCK) { guest_errno(c) = G_EINVAL; ret_x(c, (uint64_t)-1); return; }
     struct sockaddr_in target = g_server;
     const uint8_t *guest = arg_p(c, 1);
     if (g_nextendo) {
@@ -868,7 +900,7 @@ static void ov_sock_connect(Cpu *c) {
         if (!guest || arg_x(c, 2) < 8 || guest[1] != 2 || !(guest[2] | guest[3]) ||
             !(guest[4] | guest[5] | guest[6] | guest[7])) {
             mlog("nnsocketConnect: no IPv4 address and port to connect to");
-            g_errno = G_EINVAL; ret_x(c, (uint64_t)-1); return;
+            guest_errno(c) = G_EINVAL; ret_x(c, (uint64_t)-1); return;
         }
         memset(&target, 0, sizeof target);
         target.sin_family = AF_INET;
@@ -889,9 +921,9 @@ static void ov_sock_connect(Cpu *c) {
     if (r == 0) { mlog("nnsocketConnect -> connected (%s)", where); ret_x(c, 0); return; }
     int e = plat_net_error();
     if (e == PLAT_NET_WOULDBLOCK || e == PLAT_NET_INPROGRESS || e == PLAT_NET_ALREADY) {
-        g_errno = G_EINPROGRESS; mlog("nnsocketConnect -> EINPROGRESS (%s)", where);
+        guest_errno(c) = G_EINPROGRESS; mlog("nnsocketConnect -> EINPROGRESS (%s)", where);
     } else if (e == PLAT_NET_ISCONN) { ret_x(c, 0); return; }
-    else g_errno = G_EINVAL;
+    else guest_errno(c) = G_EINVAL;
     ret_x(c, (uint64_t)-1);
 }
 static void ov_sock_close(Cpu *c) {
@@ -910,7 +942,7 @@ static void ov_sock_setsockopt(Cpu *c) {
     int fd = (int)arg_x(c, 0), level = (int)arg_x(c, 1), option = (int)arg_x(c, 2);
     const int32_t *value = arg_p(c, 3);
     if (fd_get(fd) == PLAT_NO_SOCK || !value || arg_x(c, 4) < 4) {
-        g_errno = G_EINVAL; ret_x(c, (uint64_t)-1); return;
+        guest_errno(c) = G_EINVAL; ret_x(c, (uint64_t)-1); return;
     }
     for (int i = 0; i < 16; i++) {
         SocketOption *saved = &g_options[fd][i];
@@ -926,7 +958,7 @@ static void ov_sock_getsockopt(Cpu *c) {
     int fd = (int)arg_x(c, 0), level = (int)arg_x(c, 1), option = (int)arg_x(c, 2);
     void *val = arg_p(c, 3); uint32_t *len = arg_p(c, 4);
     if (fd_get(fd) == PLAT_NO_SOCK || !val || !len || *len < 4) {
-        g_errno = G_EINVAL; ret_x(c, (uint64_t)-1); return;
+        guest_errno(c) = G_EINVAL; ret_x(c, (uint64_t)-1); return;
     }
     int32_t result = 0;
     for (int i = 0; i < 16; i++) {
@@ -947,7 +979,8 @@ static void ov_sock_shutdown(Cpu *c) {
     ret_x(c, 0);
 }
 // The socket overrides' errno. Dormant: the SDK's own (the game reads errno after every libc call; offline none of
-// ours ran, so it is the SDK's that holds the answer, as on stock mkw-recomp).
+// ours ran, so it is the SDK's that holds the answer, as on stock mkw-recomp). Online: the same slot, which the
+// overrides now write too (errno_ref); the game stores into it, so it must be the guest's.
 static void ov_errno_location(Cpu *c) {
     if (!g_active) {
         uint64_t original = SYM("__errno_location");
@@ -956,7 +989,7 @@ static void ov_errno_location(Cpu *c) {
             return;
         }
     }
-    ret_x(c, (uintptr_t)&g_errno);
+    ret_x(c, (uintptr_t)errno_ref(c));
 }
 
 // nnsocketPoll(pollfd* fds, nfds, timeout): poll the real sockets (WSAPoll on Windows). Console pollfd = {s32 fd; s16 events; s16 revents}.
@@ -965,7 +998,7 @@ static void ov_sock_poll(Cpu *c) {
     uint8_t *g = arg_p(c, 0);
     uint64_t n = arg_x(c, 1);
     int ms = (int)arg_x(c, 2);
-    if ((!g && n) || n > NFD) { g_errno = G_EINVAL; ret_x(c, (uint64_t)-1); return; }
+    if ((!g && n) || n > NFD) { guest_errno(c) = G_EINVAL; ret_x(c, (uint64_t)-1); return; }
     PlatPollFd h[NFD];
     int map[NFD], valid = 0, ready = 0;
     for (uint64_t i = 0; i < n; i++) {
@@ -1002,7 +1035,7 @@ static void ov_sock_poll(Cpu *c) {
     int socket_error = result < 0 ? plat_net_error() : 0;
     if (g_rt.core_back && away) g_rt.core_back(&away);
     if (result < 0) {
-        g_errno = socket_error == PLAT_NET_INTR ? G_EINTR : G_EINVAL;
+        guest_errno(c) = socket_error == PLAT_NET_INTR ? G_EINTR : G_EINVAL;
         ret_x(c, (uint64_t)-1); return;
     }
     if (valid) {
@@ -1042,14 +1075,14 @@ static void socket_msg(Cpu *c, int reading) {
     PlatSock sock = fd_get((int)arg_x(c, 0));
     GMsgHdr *msg = arg_p(c, 1);
     if (sock == PLAT_NO_SOCK || !msg || !msg->iov || msg->iovlen > 1024) {
-        g_errno = G_EINVAL; ret_x(c, (uint64_t)-1); return;
+        guest_errno(c) = G_EINVAL; ret_x(c, (uint64_t)-1); return;
     }
     for (uint32_t i = 0; i < msg->iovlen; i++)
-        if (msg->iov[i].size > INT_MAX) { g_errno = G_EINVAL; ret_x(c, (uint64_t)-1); return; }
+        if (msg->iov[i].size > INT_MAX) { guest_errno(c) = G_EINVAL; ret_x(c, (uint64_t)-1); return; }
     // Through the thread's buffer (bounce): up to BOUNCE_CAP bytes a call, which a stream socket allows (gRPC takes a
     // short read or write and comes back for the rest).
     uint8_t *b = bounce();
-    if (!b) { g_errno = G_EAGAIN; ret_x(c, (uint64_t)-1); return; }
+    if (!b) { guest_errno(c) = G_EAGAIN; ret_x(c, (uint64_t)-1); return; }
     size_t want = 0;
     for (uint32_t i = 0; i < msg->iovlen && want < BOUNCE_CAP; i++) {
         size_t n = (size_t)msg->iov[i].size < BOUNCE_CAP - want ? (size_t)msg->iov[i].size : BOUNCE_CAP - want;
@@ -1059,7 +1092,7 @@ static void socket_msg(Cpu *c, int reading) {
     PlatIov one = {b, want};
     long result = reading ? plat_sock_recvv(sock, &one, 1) : plat_sock_sendv(sock, &one, 1);
     if (result < 0) {
-        g_errno = plat_net_error() == PLAT_NET_WOULDBLOCK ? G_EAGAIN : G_EINVAL;
+        guest_errno(c) = plat_net_error() == PLAT_NET_WOULDBLOCK ? G_EAGAIN : G_EINVAL;
         ret_x(c, (uint64_t)-1); return;
     }
     size_t transferred = (size_t)result;
@@ -1196,25 +1229,25 @@ static void ov_sock_getaddrinfo_options(Cpu *c) { sock_getaddrinfo(c, "nnsocketG
 // lookup with ({u32 key, u32 type, u64 size, data}); 0 is "none", which it never tries to cancel.
 static void ov_resolver_get_option(Cpu *c) {
     uint8_t *option = arg_p(c, 0);
-    if (!option) { g_errno = G_EINVAL; ret_x(c, (uint64_t)-1); return; }
+    if (!option) { guest_errno(c) = G_EINVAL; ret_x(c, (uint64_t)-1); return; }
     memset(option + 16, 0, 8);
     ret_x(c, 0);
 }
 static void ov_resolver_set_option(Cpu *c) { ret_x(c, 0); }
-static void ov_sock_get_errno(Cpu *c) { ret_x(c, (unsigned)g_errno); }
-static void ov_sock_set_errno(Cpu *c) { g_errno = (int)arg_x(c, 0); }
+static void ov_sock_get_errno(Cpu *c) { ret_x(c, (unsigned)guest_errno(c)); }
+static void ov_sock_set_errno(Cpu *c) { guest_errno(c) = (int)arg_x(c, 0); }
 
 // ssize_t nnsocketRecv(fd, buf, len, flags) / nnsocketSend(fd, buf, len, flags). MSG_PEEK is 2 on the console too.
 static void ov_sock_recv(Cpu *c) {
     PlatSock s = fd_get((int)arg_x(c, 0));
     void *buf = arg_p(c, 1);
     uint64_t len = arg_x(c, 2);
-    if (s == PLAT_NO_SOCK || !buf) { g_errno = G_EINVAL; ret_x(c, (uint64_t)-1); return; }
+    if (s == PLAT_NO_SOCK || !buf) { guest_errno(c) = G_EINVAL; ret_x(c, (uint64_t)-1); return; }
     if (len > INT_MAX) len = INT_MAX;
     long r = recv(s, buf, (int)len, (arg_x(c, 3) & 2) ? MSG_PEEK : 0);
     if (r < 0) {
         int e = plat_net_error();
-        g_errno = e == PLAT_NET_WOULDBLOCK ? G_EAGAIN : e == PLAT_NET_INTR ? G_EINTR : G_ECONNRESET;
+        guest_errno(c) = e == PLAT_NET_WOULDBLOCK ? G_EAGAIN : e == PLAT_NET_INTR ? G_EINTR : G_ECONNRESET;
         ret_x(c, (uint64_t)-1); return;
     }
     ret_x(c, (uint64_t)r);
@@ -1223,12 +1256,12 @@ static void ov_sock_send(Cpu *c) {
     PlatSock s = fd_get((int)arg_x(c, 0));
     void *buf = arg_p(c, 1);
     uint64_t len = arg_x(c, 2);
-    if (s == PLAT_NO_SOCK || !buf) { g_errno = G_EINVAL; ret_x(c, (uint64_t)-1); return; }
+    if (s == PLAT_NO_SOCK || !buf) { guest_errno(c) = G_EINVAL; ret_x(c, (uint64_t)-1); return; }
     PlatIov one = {buf, len > INT_MAX ? INT_MAX : (size_t)len};
     long r = plat_sock_sendv(s, &one, 1);   // (no SIGPIPE on Linux)
     if (r < 0) {
         int e = plat_net_error();
-        g_errno = e == PLAT_NET_WOULDBLOCK ? G_EAGAIN : e == PLAT_NET_INTR ? G_EINTR : G_ECONNRESET;
+        guest_errno(c) = e == PLAT_NET_WOULDBLOCK ? G_EAGAIN : e == PLAT_NET_INTR ? G_EINTR : G_ECONNRESET;
         ret_x(c, (uint64_t)-1); return;
     }
     ret_x(c, (uint64_t)r);
@@ -1246,7 +1279,7 @@ static void sock_name(Cpu *c, int peer) {
     if (s == PLAT_NO_SOCK || !out || !len || *len < 16 ||
         (peer ? getpeername(s, (struct sockaddr *)&sa, &sl) : getsockname(s, (struct sockaddr *)&sa, &sl)) ||
         sa.sin_family != AF_INET) {
-        g_errno = G_EINVAL; ret_x(c, (uint64_t)-1); return;
+        guest_errno(c) = G_EINVAL; ret_x(c, (uint64_t)-1); return;
     }
     memset(out, 0, 16);
     out[0] = 16; out[1] = 2;
@@ -1297,18 +1330,18 @@ static void ov_pia_socket(Cpu *c) {
         static volatile int32_t said;
         if (plat_cas(&said, 1, 0) == 0)
             mlog("Pia ping socket (raw ICMP) refused: EPROTONOSUPPORT, pings stay off");
-        g_errno = G_EPROTONOSUPPORT; ret_x(c, UINT64_MAX); return;
+        guest_errno(c) = G_EPROTONOSUPPORT; ret_x(c, UINT64_MAX); return;
     }
     if (arg_x(c, 0) != 2 || ((unsigned)arg_x(c, 1) & 0xf) != 2) {
-        g_errno = G_EINVAL; ret_x(c, UINT64_MAX); return;
+        guest_errno(c) = G_EINVAL; ret_x(c, UINT64_MAX); return;
     }
     PlatSock s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (s == PLAT_NO_SOCK || plat_sock_nonblock(s)) {
         if (s != PLAT_NO_SOCK) plat_sock_close(s);
-        g_errno = G_EINVAL; ret_x(c, UINT64_MAX); return;
+        guest_errno(c) = G_EINVAL; ret_x(c, UINT64_MAX); return;
     }
     int fd = fd_new(s);
-    if (fd < 0) { plat_sock_close(s); g_errno = G_EINVAL; }
+    if (fd < 0) { plat_sock_close(s); guest_errno(c) = G_EINVAL; }
     ret_x(c, (uint64_t)(int64_t)fd);
 }
 
@@ -1325,10 +1358,10 @@ static void ov_pia_bind(Cpu *c) {
         memcpy(&sa.sin_port, guest + 2, sizeof sa.sin_port);
         requested = ntohs(sa.sin_port);
     }
-    if (s == PLAT_NO_SOCK) { g_errno = G_EINVAL; ret_x(c, UINT64_MAX); return; }
+    if (s == PLAT_NO_SOCK) { guest_errno(c) = G_EINVAL; ret_x(c, UINT64_MAX); return; }
     if (bind(s, (struct sockaddr *)&sa, sizeof sa)) {
         sa.sin_port = 0;
-        if (bind(s, (struct sockaddr *)&sa, sizeof sa)) { g_errno = G_EINVAL; ret_x(c, UINT64_MAX); return; }
+        if (bind(s, (struct sockaddr *)&sa, sizeof sa)) { guest_errno(c) = G_EINVAL; ret_x(c, UINT64_MAX); return; }
     }
     struct sockaddr_in got; plat_socklen_t gl = sizeof got;
     unsigned actual = getsockname(s, (struct sockaddr *)&got, &gl) ? 0 : ntohs(got.sin_port);
@@ -1344,7 +1377,7 @@ static void ov_pia_setsockopt(Cpu *c) {
     dump_args("Pia SetSockOpt", c, 5);
     if (arg_x(c, 1) == 0xffff && winopt && s != PLAT_NO_SOCK && value && arg_x(c, 4) == 4) {
         if (setsockopt(s, SOL_SOCKET, winopt, value, 4)) {
-            g_errno = G_EINVAL; ret_x(c, UINT64_MAX); return;
+            guest_errno(c) = G_EINVAL; ret_x(c, UINT64_MAX); return;
         }
     }
     ov_sock_setsockopt(c);
@@ -1407,7 +1440,7 @@ static void ov_pia_sendto(Cpu *c) {
     const char *buf = arg_p(c, 1);
     uint64_t len = arg_x(c, 2);
     if (s == PLAT_NO_SOCK || !buf || len > 65507) {
-        g_errno = G_EINVAL; ret_x(c, UINT64_MAX); return;
+        guest_errno(c) = G_EINVAL; ret_x(c, UINT64_MAX); return;
     }
     const uint8_t *guest = arg_p(c, 4);
     struct sockaddr_in sa = {0};
@@ -1457,7 +1490,7 @@ static void ov_pia_sendto(Cpu *c) {
                  guest && arg_x(c, 5) >= 16 ? (unsigned)((guest[2] << 8) | guest[3]) : 0,
                  guest && arg_x(c, 5) >= 16 ? guest[4] : 0, guest && arg_x(c, 5) >= 16 ? guest[5] : 0,
                  guest && arg_x(c, 5) >= 16 ? guest[6] : 0, guest && arg_x(c, 5) >= 16 ? guest[7] : 0);
-        g_errno = G_EINVAL; ret_x(c, UINT64_MAX); return;
+        guest_errno(c) = G_EINVAL; ret_x(c, UINT64_MAX); return;
     }
     if (g_nextendo && is_probe) {
         static volatile int32_t probes;   // where the NAT check goes: the first ones say whether both hosts are reached
@@ -1474,11 +1507,11 @@ static void ov_pia_sendto(Cpu *c) {
     }
     if (g_trace_edges) rhex(">>> Pia UDP", buf, (size_t)len);
     uint8_t *b = bounce();   // the datagram from the mod's own memory (bounce: the game's page may be taken back)
-    if (!b) { g_errno = G_EAGAIN; ret_x(c, UINT64_MAX); return; }
+    if (!b) { guest_errno(c) = G_EAGAIN; ret_x(c, UINT64_MAX); return; }
     memcpy(b, buf, (size_t)len);
     int sent = sendto(s, (const char *)b, (int)len, 0, (struct sockaddr *)&sa, sizeof sa);
     int raw = sent < 0 ? plat_net_errno() : 0;
-    if (sent < 0) g_errno = pia_errno(plat_net_error());
+    if (sent < 0) guest_errno(c) = pia_errno(plat_net_error());
     pia_trace(1, s, (unsigned)len, &sa, sent, raw);
     ret_x(c, (uint64_t)(int64_t)sent);
 }
@@ -1490,17 +1523,17 @@ static void ov_pia_recvfrom(Cpu *c) {
     uint8_t *out = arg_p(c, 4);
     uint32_t *out_len = arg_p(c, 5);
     if (s == PLAT_NO_SOCK || !buf || cap > INT_MAX || (out && (!out_len || *out_len < 16))) {
-        g_errno = G_EINVAL; ret_x(c, UINT64_MAX); return;
+        guest_errno(c) = G_EINVAL; ret_x(c, UINT64_MAX); return;
     }
     struct sockaddr_in sa;
     plat_socklen_t addrlen = sizeof sa;
     uint8_t *b = bounce();   // into the mod's own memory, then the game's (bounce: its page may be taken back)
-    if (!b) { g_errno = G_EAGAIN; ret_x(c, UINT64_MAX); return; }
+    if (!b) { guest_errno(c) = G_EAGAIN; ret_x(c, UINT64_MAX); return; }
     int got = recvfrom(s, (char *)b, (int)(cap < BOUNCE_CAP ? cap : BOUNCE_CAP), 0, (struct sockaddr *)&sa, &addrlen);
     if (got > 0) memcpy(buf, b, (size_t)got);
     if (got < 0) {
         int raw = plat_net_errno(), err = plat_net_error();
-        g_errno = pia_errno(err);
+        guest_errno(c) = pia_errno(err);
         if (err != PLAT_NET_WOULDBLOCK) pia_trace(0, s, 0, NULL, got, raw);
     } else if (out) {
         pia_trace(0, s, (unsigned)got, &sa, got, 0);
@@ -1527,16 +1560,16 @@ __attribute__((unused)) static void ov_pia_recv(Cpu *c) {
     char *buf = arg_p(c, 1);
     uint64_t cap = arg_x(c, 2);
     if (s == PLAT_NO_SOCK || !buf || cap > INT_MAX) {
-        g_errno = G_EINVAL; ret_x(c, UINT64_MAX); return;
+        guest_errno(c) = G_EINVAL; ret_x(c, UINT64_MAX); return;
     }
     int got = recv(s, buf, (int)cap, 0);   // the probe's sockets are non-blocking, so MSG_DONTWAIT is implied
     if (got < 0) {
-        g_errno = pia_errno(plat_net_error());
+        guest_errno(c) = pia_errno(plat_net_error());
     }
     ret_x(c, (uint64_t)(int64_t)got);
 }
 
-static void ov_pia_errno(Cpu *c) { ret_x(c, (unsigned)g_errno); }
+static void ov_pia_errno(Cpu *c) { ret_x(c, (unsigned)guest_errno(c)); }
 
 // ===========================================================================
 // SDK SSL setup and certificate hooks; actual TLS is embedded OpenSSL.
