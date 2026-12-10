@@ -128,6 +128,19 @@ static void test_watch(void) {
     // playing to online is no news; the cap of out is kept
     l = list_of((const char *[]){"Ana", "playing", "Zoe", "playing"}, 2, NULL, 0);
     assert(friendwatch_diff(&w, &l, FRIEND_NOTIFY_ALL, t + 4, ev, 1) == 1 && !strcmp(ev[0].name, "Ana"));
+    // another game is news, once for each; a server that does not say the game changes nothing
+    friendwatch_reset(&w);
+    l = list_of((const char *[]){"Ana", "online"}, 1, NULL, 0);
+    friendwatch_diff(&w, &l, FRIEND_NOTIFY_ALL, t, ev, 8);
+    static const struct { const char *game, *name; int news; } steps[] = {
+        {"starfoxmp", "StarFox", 1}, {"starfoxmp", "StarFox", 0}, {"mkwmp", "MKW", 1}, {"", "", 0}, {"starfoxmp", "StarFox", 0}, {"other", "", 1}};
+    for (int i = 0; i < 6; i++) {
+        l = list_of((const char *[]){"Ana", "playing"}, 1, NULL, 0);
+        snprintf(l.friends[0].game, sizeof l.friends[0].game, "%s", steps[i].game);
+        snprintf(l.friends[0].game_name, sizeof l.friends[0].game_name, "%s", steps[i].name);
+        assert(friendwatch_diff(&w, &l, FRIEND_NOTIFY_ALL, t + 10 + (uint64_t)i, ev, 8) == steps[i].news);
+        assert(!steps[i].news || (ev[0].kind == FRIEND_EV_PLAYING && !strcmp(ev[0].game, steps[i].game) && !strcmp(ev[0].game_name, steps[i].name)));
+    }
     printf("friendwatch: the first list is quiet, changes notify once per five minutes, the switches\n");
 }
 
@@ -323,6 +336,19 @@ static void test_service(void) {
     EXPECT_HAS("home friends dock \"Friends\" icon=friends page=friends order=0 badge=2 tone=info\n");
     build(0);
     EXPECT_HAS("list_item fr.f.Bia \"Bia\" \"Racing\" icon=avatar [Remove Friend]\nlist_item fr.f.Ana \"Ana\" \"Online\"");
+
+    // ---- an Identity Provider says the game: its name, or that it is another one
+    fake_post("{\"states\":{\"Ana\":\"playing\"},\"games\":{\"Ana\":[\"starfoxmp\",\"StarFox\"]}}");
+    WAIT(has_toast("Ana is playing StarFox"));
+    dump();
+    EXPECT_NOT("\"Ana is playing StarFox\" \"Your friend is in MKW online.\"");
+    WAIT((build(0), strstr(g_text, "list_item fr.f.Ana \"Ana\" \"Playing StarFox\" icon=avatar")));
+    fake_post("{\"states\":{\"Ana\":\"online\"}}");
+    WAIT(state_of("Ana") == 1);
+    fake_post("{\"states\":{\"Bia\":\"playing\"},\"games\":{\"Bia\":[\"mkwmp\",\"MKW\"]}}");
+    WAIT((build(0), strstr(g_text, "list_item fr.f.Bia \"Bia\" \"Playing MKW\" icon=avatar")));
+    fake_post("{\"states\":{\"Bia\":\"playing\"},\"games\":{\"Bia\":[\"another-game\"]}}");
+    WAIT((build(0), strstr(g_text, "list_item fr.f.Bia \"Bia\" \"Playing\" icon=avatar")));
 
     // ---- Options > Notifications: the switches are the settings the service reads
 #define NOTIFY(opened) fake_ui_build(MKW_UI_NAV_ITEM, "options/notifications", opened, g_text, sizeof g_text)

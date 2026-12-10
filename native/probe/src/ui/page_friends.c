@@ -107,7 +107,7 @@ MKWMP_STR_TABLE(kNx, kNxEn)
 
 static const struct {
     const char *title, *when, *online, *playing, *requests, *online_desc, *playing_desc, *requests_desc, *test, *test_desc,
-        *test_title, *test_text, *locked, *locked_nx, *is_online, *is_playing, *wants, *online_body, *playing_body, *request_body,
+        *test_title, *test_text, *locked, *locked_nx, *is_online, *is_playing, *is_playing_game, *wants, *online_body, *playing_body, *request_body,
         *more, *more_body;
 } kNotifyEn = {
     .title = K("notify.title", "Notifications"),
@@ -126,6 +126,7 @@ static const struct {
     .locked_nx = K("notify.locked_nx", "Link your Nextendo account to get friend notifications (Mods > MKWMP > Options > Profile)."),
     .is_online = K("notify.is_online", "%s is online"),
     .is_playing = K("notify.is_playing", "%s is playing"),
+    .is_playing_game = K("nx_friends.is_playing_game", "%s is playing %s"),
     .wants = K("notify.wants", "%s wants to be your friend"),
     .online_body = K("notify.online_body", "Your friend is on the server."),
     .playing_body = K("notify.playing_body", "Your friend is in MKW online."),
@@ -171,8 +172,15 @@ static void more_line(const MkwUiBuilder *b, int total, int shown) {
 // avatar by a tone: online and racing get the green one)
 static uint32_t friend_tone(int offline) { return offline ? MKW_UI_TONE_DIM : MKW_UI_TONE_OK; }
 
-static const char *state_text(const char *state) {
-    return !strcmp(state, "playing") ? kFriends.playing : !strcmp(state, "online") ? kFriends.online : kFriends.offline;
+// Whether a friend who plays is in this game: an account can be in any game of its Identity Provider, and a server with
+// its own accounts says no game.
+static int in_this_game(const char *game) { return !game[0] || !strcmp(game, "mkwmp"); }
+
+static const char *state_text(const SeatApiFriend *f, char *out, size_t cap) {
+    if (strcmp(f->state, "playing")) return !strcmp(f->state, "online") ? kFriends.online : kFriends.offline;
+    if (!f->game_name[0]) return in_this_game(f->game) ? kFriends.playing : kNx.playing;
+    snprintf(out, cap, kNx.playing_game, f->game_name);
+    return out;
 }
 
 static void note_text(const FriendsvcView *v, char *out, size_t cap) {
@@ -263,11 +271,11 @@ static void build_mkwmp(const MkwUiBuilder *b, int drawer) {
         b->section(b, line);
         b->list_begin(b, "fr.list", NULL);
         for (int i = 0; i < l->nfriends && i < SHOWN_FRIENDS; i++) {
-            char key[48];
+            char key[48], state[160];
             snprintf(id, sizeof id, "fr.f.%s", l->friends[i].name);
             snprintf(key, sizeof key, "rm:%s", l->friends[i].name);
             const char *actions[1] = {!strcmp(P.confirm, key) ? kFriends.remove_again : kFriends.remove};
-            if (ui_person_item(b, id, l->friends[i].name, l->friends[i].name, state_text(l->friends[i].state), 0, friend_tone(!strcmp(l->friends[i].state, "offline")), actions, 1) == 2 &&
+            if (ui_person_item(b, id, l->friends[i].name, l->friends[i].name, state_text(&l->friends[i], state, sizeof state), 0, friend_tone(!strcmp(l->friends[i].state, "offline")), actions, 1) == 2 &&
                 confirmed(key))
                 friendsvc_act(FRIENDS_REMOVE, l->friends[i].name);
         }
@@ -526,13 +534,14 @@ void mkwmp_page_friends_badges(void) {
 
 // ---- toasts for what is new in an MKWMP server's list (the friends service's thread)
 static void on_events(const FriendEvent *events, int n) {
-    char title[120];
+    char title[200];
     for (int i = 0; i < n && i < 3; i++) {
         const char *fmt = events[i].kind == FRIEND_EV_ONLINE ? kNotify.is_online
                         : events[i].kind == FRIEND_EV_PLAYING ? kNotify.is_playing : kNotify.wants;
         const char *body = events[i].kind == FRIEND_EV_ONLINE ? kNotify.online_body
-                         : events[i].kind == FRIEND_EV_PLAYING ? kNotify.playing_body : kNotify.request_body;
-        snprintf(title, sizeof title, fmt, events[i].name);
+                         : events[i].kind == FRIEND_EV_PLAYING ? (in_this_game(events[i].game) ? kNotify.playing_body : "") : kNotify.request_body;
+        if (events[i].game_name[0]) snprintf(title, sizeof title, kNotify.is_playing_game, events[i].name, events[i].game_name);
+        else snprintf(title, sizeof title, fmt, events[i].name);
         ui_toast(events[i].kind == FRIEND_EV_REQUEST ? MKW_UI_TONE_INFO : MKW_UI_TONE_OK, NULL, title, body);
     }
     if (n > 3) {   // the runtime shows four at once

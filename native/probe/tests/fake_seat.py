@@ -50,6 +50,7 @@ CURSOR = [1]
 CHANGED = threading.Condition(LOCK)
 HOLD = 2.5
 STATES = {}
+GAMES = {}   # {friend: [id, name]} of one who plays, as an Identity Provider says it
 FAIL = {"status": 0, "code": "", "retry": 0, "count": 0}
 FRIEND_GETS = [0]
 
@@ -193,7 +194,9 @@ class Handler(BaseHTTPRequestHandler):
                 friends = sorted((next(iter(f - {me})) for f in FRIENDS if me in f),
                                  key=lambda n: (rank[STATES.get(n, "offline")], n.lower()))
                 return self.send(200, {"cursor": CURSOR[0],
-                                       "friends": [{"name": f, "state": STATES.get(f, "offline")} for f in friends],
+                                       "friends": [{"name": f, "state": STATES.get(f, "offline")}
+                                                   | (dict(zip(("game", "gameName"), GAMES[f])) if STATES.get(f) == "playing" and f in GAMES else {})
+                                                   for f in friends],
                                        "incoming": [{"name": a, "since": 0} for a, b in PENDING if b == me],
                                        "outgoing": [{"name": b, "since": 0} for a, b in PENDING if a == me]})
             return self.error(404, "NOT_FOUND")
@@ -207,6 +210,7 @@ class Handler(BaseHTTPRequestHandler):
                         POLICY[k] = b[k]
                 return self.send(204)
             if p == "/test/v1/friends":   # the fake's own: the tests set who is whose friend and who is online
+                GAMES.update(b.get("games", {}))
                 STATES.update(b.get("states", {}))
                 for a, c in b.get("friends", []):
                     FRIENDS.add(frozenset({a, c}))

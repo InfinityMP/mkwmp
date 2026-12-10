@@ -18,6 +18,7 @@ enum { FRIEND_NOTIFY_ONLINE = 1, FRIEND_NOTIFY_PLAYING = 2, FRIEND_NOTIFY_REQUES
 typedef struct FriendEvent {
     int kind;                          // FRIEND_EV_*
     char name[SEATAPI_NAME_MAX + 1];
+    char game[SEATAPI_GAME_MAX + 1], game_name[SEATAPI_GAME_NAME_MAX + 1];   // FRIEND_EV_PLAYING: as SeatApiFriend's
 } FriendEvent;
 
 enum { FRIENDWATCH_SENT_MAX = 256, FRIENDWATCH_EVENTS_MAX = SEATAPI_FRIENDS_MAX + SEATAPI_REQUESTS_MAX };
@@ -31,8 +32,9 @@ typedef struct FriendWatch {
     struct {
         char name[SEATAPI_NAME_MAX + 1];                  // lower case
         int kind;
+        char game[SEATAPI_GAME_MAX + 1];              // FRIEND_EV_PLAYING: which one
         uint64_t at;
-    } sent[FRIENDWATCH_SENT_MAX];                         // when each (friend, kind) last notified
+    } sent[FRIENDWATCH_SENT_MAX];                         // when each (friend, kind, game) last notified
 } FriendWatch;
 
 void friendwatch_reset(FriendWatch *w);   // another account or server: nothing was seen

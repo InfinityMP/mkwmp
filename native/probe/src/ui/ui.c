@@ -7,6 +7,8 @@
 #include "strings.h"
 #include "../online/account.h"   // account_migrate_retired
 #include "../online/core.h"
+#include "../online/nextendo_auth.h"   // nextendo_provider
+#include "../online/servers.h"
 #include "../plat.h"
 
 #include <stdio.h>
@@ -315,6 +317,13 @@ void mkwmp_ui_stop(void) {
     leave();
 }
 
+// A server can name an Identity Provider the settings do not have yet (a mod updated from one that knew none): asked
+// once at each start, on the worker, and never while PLAY goes to the other network.
+static void job_follow(void *arg) {
+    (void)arg;
+    if (nextendo_provider() == NX_PLAY_MKWMP) servers_follow();
+}
+
 int mkwmp_ui_start(const MkwUiApi *ui, const char *version) {
     if (!mkwmp_ui_table_ok(ui) || !enter()) return 0;
     plat_lock_shared(&g_lock);
@@ -343,6 +352,7 @@ int mkwmp_ui_start(const MkwUiApi *ui, const char *version) {
             ok = mkwmp_ui_pages_register();
             if (!ok) stop_now("the runtime refused the Options page");
             else {
+                online_core_post(job_follow, NULL);   // the pages are there: servers_on_selected is set
                 plat_lock_shared(&g_lock);
                 int n = g_nrecords;
                 plat_unlock_shared(&g_lock);

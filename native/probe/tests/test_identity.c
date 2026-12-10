@@ -208,6 +208,33 @@ int main(int argc, char **argv) {
     printf("back on the first server: its account is there, signed in\n");
 
     assert(fake_ui_close() == 1);
+
+    // ---- the settings a released mod (1.9.3) left, with this one installed over it: the server is chosen, its Identity
+    // Provider was never told. Found out without the player, and the account goes along.
+    char slot[17], key[64];
+    assert(account_server_key(server, slot));
+    fake_ui_reset(MKW_UI_HOST_LAUNCHER, NULL);
+    fake_ui_setting("play_on", "mkwmp");
+    fake_ui_setting("server", server);
+    fake_ui_setting("pin_name", "Ana_1");
+    fake_ui_setting("pin", pin);
+    fake_ui_setting("consent18", "1");
+    fake_ui_setting("acct.list", slot);
+    snprintf(key, sizeof key, "acct.%s.server", slot), fake_ui_setting(key, server);
+    snprintf(key, sizeof key, "acct.%s.name", slot), fake_ui_setting(key, "Ana_1");
+    snprintf(key, sizeof key, "acct.%s.pin", slot), fake_ui_setting(key, pin);
+    snprintf(key, sizeof key, "acct.%s.consent", slot), fake_ui_setting(key, "1");
+    assert(mkwmp_ui_start(fake_ui_api(), "test"));
+    WAIT(!strcmp(snap().accounts, accounts));
+    WAIT(snap().has_pin && snap().consent && !strcmp(snap().name, "Ana_1"));
+    WAIT(friends()->state == FRIENDSVC_ON && friends()->list.nfriends == 1);
+    c = game_config(pin);
+    seatd_start(&c);
+    r = seat();
+    assert(r.state == SEAT_SEATED);
+    seatd_stop();
+    printf("updated from 1.9.3: the account is the Identity Provider's, nothing asked\n");
+    assert(fake_ui_close() == 1);
     printf("test_identity: OK\n");
     return 0;
 }

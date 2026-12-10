@@ -80,7 +80,7 @@ typedef struct FriendsvcView {
     SeatApiFriends list;    // as the server orders it: playing, online, offline, by name in each
 } FriendsvcView;
 
-void friendsvc_view(FriendsvcView *out);                // any thread; waits for nothing but a copy (some 6 KB)
+void friendsvc_view(FriendsvcView *out);                // any thread; waits for nothing but a copy (some 21 KB: keep it off small stacks)
 uint32_t friendsvc_rev(void);
 void friendsvc_counts(int *online, int *requests);      // for a badge
 int friendsvc_total(void);                               // the friends in the list (0 before it is loaded)
