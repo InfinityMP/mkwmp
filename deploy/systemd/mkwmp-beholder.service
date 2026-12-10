@@ -1,4 +1,5 @@
-# mkwmp beholder (`server beholder`): the public server directory (docs/contracts/BEHOLDER_API.md).
+# mkwmp beholder (`server beholder`): a server directory, v1 API only. The public one is
+# https://github.com/InfinityMP/beholder (v2).
 # Layout: /opt/mkwmp/{bin/server, config/beholder.toml}, user `mkwmp`. In memory only.
 # Listens on `bind` (127.0.0.1:7100); put HTTPS in front of it (Cloudflare tunnel:
 # then set trust_cf_connecting_ip = true).

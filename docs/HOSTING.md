@@ -9,6 +9,11 @@ An MKWMP server runs the online services that MKW (under mkw-recomp) connects to
 
 Gamertags, hashed PINs and friendships are kept in one SQLite file. Seats and queues live in memory: after a restart, players' mods rejoin on their own.
 
+Two other services can be involved, and neither is needed to play:
+
+- **A beholder** is a public directory of servers: the mod's server list (Options › Servers) comes from one. A server that isn't listed works the same; players type its address.
+- **An Identity Provider** keeps the accounts (gamertag, PIN, friends) for several servers and games. Your server keeps its own accounts unless you tell it to use a provider's (section 5).
+
 ## 1. A cloud VM in one command (Vultr)
 
 About US$5 a month runs a server for dozens of players. You need a [Vultr](https://www.vultr.com) account, an SSH key, and five minutes.
@@ -143,6 +148,8 @@ When Windows asks whether to let it through the firewall, allow it. Players add 
 
 Ports: TCP 7000, 8905, 8906 and UDP 3478, 8907, 10025, 49152–49407.
 
+A server run this way is not in the public server list: give your players its address. `server host` writes `server.toml` again on every start, so a section you add to it by hand (`[announce]`, `[identity]`) is lost. For a listed server, use section 1 or 4.
+
 ## 3. Linux server: Docker Compose
 
 Docker runs the same `server host`. Use any Linux machine with Docker, for example a small VM (1 vCPU, 1 GB). Host networking is required, so the lobby sees each player's real address. Docker Desktop on macOS or Windows can't provide that; on those systems, use the program from section 2 instead.
@@ -154,6 +161,7 @@ Docker runs the same `server host`. Use any Linux machine with Docker, for examp
 - The first start creates the same files as section 2 in the `mkwmp-data` volume. Later starts keep them, and rewrite `server.toml` from `.env`.
 - Open these ports in the firewall: TCP 7000, 8905, 8906 and UDP 3478, 8907, 10025, 49152–49407.
 - Players add `http://<MKWMP_PUBLIC_IP>:7000` in the mod (Options › Servers: the address of a server that is not listed), register a gamertag on your server, and press PLAY.
+- The server is not in the public server list, and what you add to `server.toml` by hand is lost at the next start, as in section 2.
 - Plain `http://` is fine on a LAN. On the internet, PINs and the lobby certificate would travel unencrypted, so use HTTPS (below).
 
 **Check that it's up:** `curl http://<ip>:7000/seat/v1/status`. Logs: `docker compose logs -f server`.
@@ -201,7 +209,7 @@ To lock an abusive player out, `reset-pin` their gamertag (their PIN stops worki
 
 ## 4. A Linux VM with systemd, by hand
 
-1. **Open the ports** listed above. Keep 7000 closed if a tunnel or proxy fronts it (step 6).
+1. **Open the ports** listed above. Keep 7000 closed if a tunnel or proxy fronts it (step 7).
 2. **Create the user and folders:**
 
        useradd --system --home-dir /opt/mkwmp --shell /usr/sbin/nologin mkwmp
@@ -216,7 +224,9 @@ To lock an abusive player out, `reset-pin` their gamertag (their PIN stops worki
    - `chmod 600` every key and `chown` them to `mkwmp`.
 5. **Write the config.** Copy `config/server.toml` to `/opt/mkwmp/config/` and fill it in the way `server host` writes it:
    - `[seats] lobby_endpoint = "<public IPv4>:8905"`;
-   - `[lobby] host = "0.0.0.0"`, `public_host`, `relay_ports = "49152:49407"`, `require_ticket = true`, `roster_url` + `roster_token_file`;
+   - `[seats] bind`: keep `127.0.0.1:7000` behind a tunnel or proxy (step 7); use `0.0.0.0:7000` only if players reach it directly;
+   - `[lobby] host = "0.0.0.0"` (the example's `127.0.0.1` is for development), `public_host`, `require_ticket = true`, `roster_url` + `roster_token_file`;
+   - `[lobby] relay_ports = "49152:49407"`: it is commented out in the example, and the relay then uses random ports that your firewall blocks;
    - `[ticket]` key and `public_keys`;
    - `[registry] file = "/var/lib/mkwmp/registry.db"`;
    - `[tls]` = the lobby pair.
@@ -231,11 +241,44 @@ To lock an abusive player out, `reset-pin` their gamertag (their PIN stops worki
    - **Reverse proxy:** use, for example, Caddy with the block in `deploy/docker/Caddyfile`. It passes the player's address to the seat server's rate limits.
 
 8. **Optional: your privacy policy and the server list.**
-   - `[privacy] file = "/opt/mkwmp/config/privacy.md"`: the policy your players accept in the mod (`GET /privacy`). Without it they see a generic default. `enforce = true` refuses seats, friends and reports to players who haven't accepted the current text. See SEAT_API.md §2c.
-   - `[announce] beholder_url` + `endpoint` (your public `https://` seat API URL) lists your server in a beholder's server browser. Set `key_file = "/var/lib/mkwmp/beholder-ed25519.key"`: the unit's `/opt/mkwmp/keys` is read-only and the key is made on first start. See BEHOLDER_API.md.
-   - To run a beholder yourself: `config/beholder.toml` + `deploy/systemd/mkwmp-beholder.service`.
+   - `[privacy] file = "/opt/mkwmp/config/privacy.md"`: the policy your players accept in the mod (`GET /privacy`). Without it they see a generic default. `enforce = true` refuses seats, friends and reports to players who haven't accepted the current text.
+   - `[announce] beholder_url` + `endpoint` (your public `https://` seat API URL) lists your server in a beholder's server browser. Set `key_file = "/var/lib/mkwmp/beholder-ed25519.key"`: the unit's `/opt/mkwmp/keys` is read-only and the key is made on first start. The public beholder is `https://beholder.anarqz.dev`; its API is in [InfinityMP/beholder](https://github.com/InfinityMP/beholder/blob/main/docs/API.md).
+   - To run a beholder yourself, use [InfinityMP/beholder](https://github.com/InfinityMP/beholder), the one behind the public list. The server announces itself over its v2 API, and over v1 only if the beholder answers 404 to v2. `server beholder` (`config/beholder.toml`) is the older directory built into this program: it only knows v1.
+   - `[identity]` uses an Identity Provider's accounts: section 5.
 
-## 5. For development
+## 5. Accounts from an Identity Provider (optional)
+
+By default your server keeps its own accounts: players register a gamertag and a PIN on it, and nothing here is needed. With an Identity Provider, players use the account they already have there, with the same friends on every server and game that trusts it. Use a provider only with its operator's agreement.
+
+Add this to `server.toml`:
+
+    [announce]
+    endpoint = "https://mkw.example.net"     # your server's public address, exactly as players reach it
+
+    [identity]
+    url = "https://id.example.net"           # the provider's public address, without a path
+    # internal_url = "http://127.0.0.1:7999" # only if the provider runs on this same machine
+
+- **`endpoint` is required**, listed or not: the provider signs each player's sign-in for that address alone, so it must be exactly the one players use (`http` or `https`, host, and port if there is one). The server refuses to start without it. If `server.toml` already has an `[announce]` section, as section 1 writes, keep it and only check its `endpoint`. Being listed still depends on `beholder_url`.
+- **Section 1:** edit `/var/lib/mkwmp/server.toml`, then `systemctl restart mkwmp-seat mkwmp-lobby`. The script writes that file again each time it runs, so **add `[identity]` again after every update**; until then, the server is back on its own accounts.
+- **Section 4:** your own copy of `config/server.toml` is never rewritten, unless you run `server host` on it again.
+- **Sections 2 and 3** can't use a provider: `server host` writes `server.toml` again on every start.
+
+To check it, `curl <your address>/seat/v1/status` must show the provider's address in `identity`.
+
+| The provider keeps | Your server keeps |
+| --- | --- |
+| gamertags, PINs and friends | seats, the queue and the game's lobby |
+| voice-chat and camera reports, and bans from its whole network | its own bans, in `[registry]` |
+| the privacy policy players accept (your `[privacy] file` is not used) | its own logs, which can hold players' IP addresses |
+
+Gamertags already registered on your server stay in `registry.db` but are not used while `[identity]` is set, and they are not copied to the provider. `admin` commands on your server only reach what your server keeps.
+
+**PINs of older mods.** MKWMP 2.0.0 and newer send the PIN only to the provider. A 1.9.x mod sends it to your server, which passes it on, so use HTTPS (1.5). If the provider runs on another machine, it sees all those players at your server's address, so together they share the limits for one address: 5 new gamertags an hour, 10 wrong PINs in 15 minutes, and 120 reads a minute. On a busy server some of them will be refused for a while (HTTP 429). Players on 2.0.0 and newer are counted one by one.
+
+If the provider is down, players already seated keep playing; new sign-ins and friends wait. How it works, and how to run one: [The Identity Provider](https://github.com/InfinityMP/NobodyPlaysLonelyNow/blob/main/docs/identity-provider.md).
+
+## 6. For development
 
     tools/host/run_seat_local.sh          # seat server on 127.0.0.1:7000, config/server.toml
     rust/target/release/server lobby config/server.toml
