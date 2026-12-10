@@ -68,6 +68,7 @@
 #include "ui/page_community.h"     // the Discord invitation over the game (the runtime's menu_open)
 #include "ui/page_online.h"
 #include "ui/pacewatch.h"        // "Your PC can't keep up" (plugin API 7's game clock)
+#include "ui/natwatch.h"         // "No answer to the network check" (natcheck.h)
 #include "ui/versionwatch.h"     // "Nextendo doesn't accept this game version" (grpctrace.h)
 #include "grpctrace.h"
 #include "ui/page_support.h"     // Debug Mode's setting (Options > Support)
@@ -480,6 +481,7 @@ static void crash_on(void *arg) {
 }
 static void on_online(void) {
     if (!plat_thread_start(crash_on, NULL)) mkwmp_log("plugin: online: no thread for the crash records: they stay off");
+    natwatch_start(g_mode == MKWMP_MODE_NATIVE, mkwmp_config_nextendo);   // issue #46: every mode logs, native mode says it
     // "Your PC can't keep up" in online races (plugin API 7's game clock; the runtime's toasts: native mode). Not in a
     // host that builds the mod in: its advice (mkw-recomp's graphics settings, other programs) is a PC's.
 #ifndef MKWMP_BUILTIN

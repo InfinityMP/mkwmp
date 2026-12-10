@@ -6,7 +6,7 @@
 //       native\probe\tests\test_bridge.c native\probe\tests\stub_coff.c $s\log.c $s\breadcrumbs.c $s\config.c $s\notify.c `
 //       $s\friends.c $s\lobby_ca.c $s\nextendo.c $s\seat.c $s\voice.c $s\guesthook.c $s\gameaddrs.c $s\nxfriends.c `
 //       $s\kartrace.c $s\roster.c $s\rosterhook.c $s\launcher.c $s\uuid5.c $s\achook.c $s\anticheat.c $s\grpchook.c `
-//       $s\grpctrace.c $s\hacks.c $n\plat_win.c $n\plat_net_win.c -lws2_32
+//       $s\grpctrace.c $s\natcheck.c $s\hacks.c $n\plat_win.c $n\plat_net_win.c -lws2_32
 //   scratch\test_bridge.exe
 #undef NDEBUG
 #include <assert.h>
@@ -16,6 +16,9 @@
 #include "../src/capture_cert.h"
 #include "../src/config.h"
 #include "../src/notify.h"
+// The errno the overrides set, as the game would read it: without the SDK's slot (the fake SDK has none) it is the mod's
+// own thread-local, the same for every Cpu.
+#define g_errno (*errno_ref(&(Cpu){0}))
 
 static void quiet_log(const char *fmt, ...) { (void)fmt; }
 RtApi g_rt = {.log = quiet_log};
@@ -26,6 +29,7 @@ static void restore_core(int *away) { assert(*away == 1); restored++; *away = 0;
 enum { FN_CLOCK = 42, FN_TICK, FN_SPAN };
 static int sdk_mono_broken, sdk_clock_calls;
 static uint64_t clock_symbol(const char *name) {
+    if (!strcmp(name, "__errno_location")) return 0;   // errno_ref: the mod's own
     if (!strcmp(name, "clock_gettime")) return FN_CLOCK;
     if (!strcmp(name, "_ZN2nn2os13GetSystemTickEv")) return FN_TICK;
     if (!strcmp(name, "_ZN2nn2os17ConvertToTimeSpanENS0_4TickE")) return FN_SPAN;
@@ -521,6 +525,26 @@ int main(void) {
         d.x[0] = tx; d.x[1] = (uintptr_t)probe; d.x[2] = sizeof probe; d.x[4] = (uintptr_t)nat; d.x[5] = sizeof nat;
         ov_pia_sendto(&d);
         assert(d.x[0] == 16 && readable(rx_fd));
+        // the probes are counted (natcheck.h) where they leave and where the replies reach the game
+        {
+            static const char ask[16] = {0, 0, 0, 101};
+            uint8_t in[16], from[16]; uint32_t in_len = sizeof from;
+            d.x[0] = tx; d.x[1] = (uintptr_t)ask; d.x[2] = sizeof ask; d.x[4] = (uintptr_t)nat; d.x[5] = sizeof nat;
+            ov_pia_sendto(&d);
+            for (int i = 0; i < 2; i++) {
+                Cpu in_cpu = {0};
+                in_cpu.x[0] = rx_fd; in_cpu.x[1] = (uintptr_t)in; in_cpu.x[2] = sizeof in;
+                in_cpu.x[4] = (uintptr_t)from; in_cpu.x[5] = (uintptr_t)&in_len;
+                assert(readable(rx_fd));
+                ov_pia_recvfrom(&in_cpu);
+                assert(in_cpu.x[0] == 16);
+            }
+            NatRun run;
+            natcheck_error(plat_ms());
+            assert(natcheck_take(plat_ms(), &run) && run.sent[1] == 1 && run.got[0] == 1 && run.got[1] == 1);
+            assert(!natcheck_unanswered(&run) && run.nsock == 1);
+            d.x[0] = tx; d.x[1] = (uintptr_t)probe; d.x[2] = sizeof probe; d.x[4] = (uintptr_t)nat; d.x[5] = sizeof nat;
+        }
         nat[2] = nat[3] = 0;   // no port: rejected
         d.x[0] = tx; d.x[1] = (uintptr_t)probe; d.x[2] = sizeof probe; d.x[4] = (uintptr_t)nat; d.x[5] = sizeof nat;
         ov_pia_sendto(&d);
