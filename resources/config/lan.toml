@@ -53,7 +53,6 @@ token_secret_file = "../../scratch/keys/lobby-token-secret"  # 32 random bytes: 
 
 [lobby.policy]
 # Unset = the tested defaults: 24 players per lobby, start at 2, gather 10 s.
-# capacity = { Normal24 = 24, Battle24 = 24 }
 # min_start = 2
 # gather_secs = 10
 

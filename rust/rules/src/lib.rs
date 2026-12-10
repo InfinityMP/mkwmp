@@ -17,6 +17,9 @@ pub const PRODUCT: product::Product =
 /// The tenant the game signs in to.
 pub const TENANT: &str = "tenants/t-e96531c6-lp1";
 
+/// Players in a full lobby.
+const PLAYERS: usize = 24;
+
 /// Game versions the lobby keeps apart. 1.0.0 and 1.8.0: Pia's header version byte differs (0x0F vs 0x10) and each
 /// drops the other's packets. 1.8.0 and 1.9.0 share Pia's bytes but not the game's: kept apart too, as the game's own
 /// matchmaking does (its `batching_key` starts with the rom id).
@@ -78,6 +81,16 @@ impl GameRules for WorldRules {
 
     fn default_room_mode(&self) -> &str {
         "Private24"
+    }
+
+    /// Every mode of the game holds 24.
+    fn capacity(&self, _mode: &str) -> Option<usize> {
+        Some(PLAYERS)
+    }
+
+    /// Always: players meet in one lobby until it is full, and no server setting changes that.
+    fn fills_lobbies(&self, _mode: &str) -> bool {
+        true
     }
 
     /// CANCELLED, as every released lobby answers. The game probably takes the engine's own answer (the ticket as cancelled,

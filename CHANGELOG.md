@@ -2,6 +2,10 @@
 
 What changed in each MKWMP release, newest first.
 
+## 2.0.1 — 2026-12-10
+
+- **Public matchmaking fills one lobby.** Players of the same mode and game version now meet in one lobby until it has 24; only then does another open. Before, a lobby took nobody between its start and the end of its first race, and never again once its first player had left, so ten players could sit in six lobbies. Someone who searches during a race waits for it to end and then joins. This is how the server works, with no setting: `capacity`, `maxu`, `rejoin` and `join_window_secs` in `[lobby.policy]` are ignored.
+
 ## 2.0.0 — 2026-12-10
 
 - **One gamertag for every Infinity game.** The official server no longer keeps accounts itself: the gamertag, PIN, friends and consent live at Infinity, an account service shared with StarFoxMP. The mod learns it from the server it plays on, when one is chosen and at every start, so an update from 1.9.x needs no new setup. A self-hosted server keeps its own accounts unless its `[identity]` section names such a service. Where the mod asks for a provider, MKWMP's is now called Infinity.

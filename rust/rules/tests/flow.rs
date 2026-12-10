@@ -1183,3 +1183,226 @@ fn a_spoofer_on_this_machine_loses_the_name_not_the_address() {
     assert_eq!(sign_in_from(&w2, &dev_ticket("Bia"), None).err(), Some(BANNED));
     assert_eq!(w2.core.pending_bans(), pending);
 }
+/// `p` opens a race of everyone in `ussids` and returns the result's id.
+fn start_race(w: &World, p: &mut Player, ussids: &[i64], key: &str) -> String {
+    let users = Value::List(ussids.iter().map(|u| Value::Int(*u)).collect());
+    let map = ussids.iter().enumerate().fold(Fields::new(), |f, (i, u)| f.with(&i.to_string(), Value::Int(*u)));
+    let request = Fields::new()
+        .with("users", users)
+        .with("ussid_map", Value::Map(map))
+        .with("option", Value::Map(Fields::new().with("total_player_count", Value::Int(ussids.len() as i64))));
+    send_frame(w, p, Msg::new().bytes(1, "userSessions/current").msg(3, &listen(5, true, "docs/@@RefereeResult")));
+    write(w, p, &format!("docs/@@RefereeRequest/{}/Request/{key}", ussids[0]), request, None);
+    let opened = changes(&pushes(p)).into_iter().filter(|c| c.2.contains("RefereeResult")).last().expect("a result opened");
+    assert_eq!(opened.3.get("status"), Some(&Value::Int(0)));
+    opened.2.rsplit('/').next().unwrap().to_owned()
+}
+
+fn finish_race(w: &World, racers: &[(&Player, i64)], id: &str) {
+    let order = Fields::new().with("result", Value::List((0..racers.len() as i64).map(Value::Int).collect()));
+    for (p, ussid) in racers {
+        write(w, p, &format!("docs/@@RefereeReport/{id}/User/{ussid}"), order.clone(), Some(&["result"]));
+    }
+}
+
+/// Two players in an assigned lobby, their session streams open: (players, ussids, session).
+fn pair(w: &World, mode: &str) -> (Player, Player, [i64; 2], String) {
+    let (mut a, mut b) = (sign_in(w, &dev_ticket("Ana")), sign_in(w, &dev_ticket("Bia")));
+    search(w, &mut a, mode);
+    search(w, &mut b, mode);
+    w.advance(11.0);
+    let session = lobby_name(&mut a);
+    assert_eq!(lobby_name(&mut b), session);
+    let ussids = [ussid_of(&join_session(w, &mut a)), ussid_of(&join_session(w, &mut b))];
+    (a, b, ussids, session)
+}
+
+fn leave(w: &World, p: &mut Player) {
+    let (sid, _) = p.kus.take().unwrap();
+    w.core.half_closed(p.gs_conn, sid);
+    w.advance(6.0);
+}
+
+/// The states of the ticket messages a tracker got that were not final, with the stream still open.
+fn still_searching(p: &mut Player) -> Vec<u64> {
+    let out = drain(p.track.as_mut().unwrap());
+    assert!(out.iter().all(|o| matches!(o, Out::Message(_))), "the search goes on");
+    out.iter().map(|o| if let Out::Message(m) = o { wire::varint_field(m, 5).unwrap().unwrap() } else { 0 }).collect()
+}
+
+#[test]
+fn one_lobby_fills_to_24_before_another_opens() {
+    let w = World::new(Policy::default());
+    let mut ps: Vec<(Player, Option<String>)> = Vec::new();
+    // One player every 7 s: most come long after the lobby was assigned.
+    for i in 0..25 {
+        let mut p = sign_in(&w, &dev_ticket(&format!("Player{i}")));
+        search(&w, &mut p, "Normal24");
+        ps.push((p, None));
+        w.advance(7.0);
+        for (p, session) in ps.iter_mut().filter(|(_, s)| s.is_none()) {
+            if let Some((name, _)) = assignment(p) {
+                join_session(&w, p);
+                *session = Some(name);
+            }
+        }
+    }
+    let first = ps[0].1.clone().expect("assigned");
+    assert!(ps[..24].iter().all(|(_, s)| s.as_ref() == Some(&first)), "24 players, one lobby");
+    let c = w.core.counts()["Normal24"];
+    assert_eq!((c.lobbies, c.players, c.open, c.gathering), (2, 25, 1, 1), "only the 25th opens another");
+}
+
+#[test]
+fn a_search_during_a_race_waits_for_its_end() {
+    let w = World::new(Policy::default());
+    let (mut a, b, ussids, session) = pair(&w, "Normal24");
+    let race = start_race(&w, &mut a, &ussids, "k1");
+    let (mut c, mut d) = (sign_in(&w, &dev_ticket("Caio")), sign_in(&w, &dev_ticket("Duda")));
+    search(&w, &mut c, "Normal24");
+    search(&w, &mut d, "Normal24");
+    // Four minutes of racing: no other lobby, and the game hears from the search well inside its 150 s.
+    let mut silent = 0;
+    for _ in 0..24 {
+        w.advance(10.0);
+        let told = still_searching(&mut c);
+        assert!(told.iter().all(|s| *s == 1));
+        silent = if told.is_empty() { silent + 10 } else { 0 };
+        assert!(silent < 100);
+    }
+    assert_eq!(w.core.counts()["Normal24"].lobbies, 1);
+    finish_race(&w, &[(&a, ussids[0]), (&b, ussids[1])], &race);
+    w.advance(1.0);
+    let last = |p: &mut Player| {
+        let out = drain(p.track.as_mut().unwrap());
+        let m = out.iter().filter_map(|o| if let Out::Message(m) = o { Some(m) } else { None }).last().unwrap().clone();
+        assert!(out.contains(&Out::ok()));
+        assert_eq!(wire::varint_field(&m, 5).unwrap(), Some(3));
+        wire::str_field(wire::bytes_field(&m, 7).unwrap().unwrap(), 1).unwrap().unwrap()
+    };
+    assert_eq!((last(&mut c), last(&mut d)), (session.clone(), session));
+    assert_eq!(w.core.counts()["Normal24"].players, 4);
+}
+
+/// Live 2026-12-10: the game opens the results of a knockout tour's six rounds at once, at its start.
+#[test]
+fn nobody_enters_a_knockout_tour_between_two_rounds() {
+    let w = World::new(Policy::default());
+    let (mut a, b, ussids, session) = pair(&w, "Survival24");
+    let rounds: Vec<String> = (0..6).map(|r| start_race(&w, &mut a, &ussids, &format!("Surv_{r}"))).collect();
+    let mut c = sign_in(&w, &dev_ticket("Caio"));
+    search(&w, &mut c, "Survival24");
+    for id in &rounds {
+        w.advance(95.0);
+        still_searching(&mut c);
+        assert_eq!(w.core.counts()["Survival24"].lobbies, 1);
+        finish_race(&w, &[(&a, ussids[0]), (&b, ussids[1])], id);
+    }
+    w.advance(1.0);
+    assert_eq!(lobby_name(&mut c), session);
+}
+
+#[test]
+fn a_waiting_search_can_be_cancelled_or_lose_its_lobby() {
+    let w = World::new(Policy::default());
+    let (mut a, mut b, ussids, _) = pair(&w, "Normal24");
+    start_race(&w, &mut a, &ussids, "k1");
+    let (mut c, mut d) = (sign_in(&w, &dev_ticket("Caio")), sign_in(&w, &dev_ticket("Duda")));
+    let mut e = sign_in(&w, &dev_ticket("Enzo"));
+    for p in [&mut c, &mut d, &mut e] {
+        search(&w, p, "Normal24");
+    }
+    w.unary(e.conn, CANCEL, Some(&e.token), &Msg::new().bytes(1, &e.ticket).0).unwrap();
+    assert!(drain(e.track.as_mut().unwrap()).contains(&Out::End { grpc_status: 1, message: None }));
+    // Everyone racing leaves: the two who wait meet in a lobby of their own.
+    leave(&w, &mut a);
+    leave(&w, &mut b);
+    w.advance(11.0);
+    let n = w.core.counts()["Normal24"];
+    assert_eq!((n.lobbies, n.players, n.open), (1, 2, 1));
+    assert_eq!(lobby_name(&mut c), lobby_name(&mut d));
+}
+
+#[test]
+fn a_race_that_never_ends_holds_nobody_for_good() {
+    let w = World::new(Policy::default());
+    let (mut a, _b, ussids, _) = pair(&w, "Normal24");
+    start_race(&w, &mut a, &ussids, "k1");
+    let mut c = sign_in(&w, &dev_ticket("Caio"));
+    search(&w, &mut c, "Normal24");
+    w.advance(890.0);
+    assert_eq!(w.core.counts()["Normal24"].lobbies, 1);
+    w.advance(20.0);
+    assert_eq!(w.core.counts()["Normal24"].gathering, 1);
+}
+
+#[test]
+fn a_lobby_goes_on_filling_after_its_first_player_left() {
+    let w = World::new(Policy::default());
+    let (mut a, _b, _, session) = pair(&w, "Normal24");
+    leave(&w, &mut a);
+    let mut c = sign_in(&w, &dev_ticket("Caio"));
+    search(&w, &mut c, "Normal24");
+    assert_eq!(lobby_name(&mut c), session);
+    join_session(&w, &mut c);
+
+    // Three different newcomers in a row who cannot stay: the next search is not sent there too. One who stays clears it.
+    w.advance(61.0);
+    for (i, name) in ["Duda", "Enzo", "Fabi"].iter().enumerate() {
+        let mut p = sign_in(&w, &dev_ticket(name));
+        search(&w, &mut p, "Normal24");
+        assert_eq!(lobby_name(&mut p), session, "{i}");
+        join_session(&w, &mut p);
+        leave(&w, &mut p);
+    }
+    let mut g = sign_in(&w, &dev_ticket("Gabi"));
+    search(&w, &mut g, "Normal24");
+    assert_eq!(w.core.counts()["Normal24"].lobbies, 1, "Caio stayed, so joining works there");
+}
+
+#[test]
+fn a_lobby_nobody_can_enter_after_its_first_player_left_stops_taking_players() {
+    let w = World::new(Policy::default());
+    let (mut a, _b, _, session) = pair(&w, "Normal24");
+    leave(&w, &mut a);
+    for name in ["Caio", "Duda", "Enzo"] {
+        let mut p = sign_in(&w, &dev_ticket(name));
+        search(&w, &mut p, "Normal24");
+        assert_eq!(lobby_name(&mut p), session);
+        join_session(&w, &mut p);
+        leave(&w, &mut p);
+    }
+    let mut g = sign_in(&w, &dev_ticket("Gabi"));
+    search(&w, &mut g, "Normal24");
+    assert_eq!(w.core.counts()["Normal24"].gathering, 1);
+}
+
+#[test]
+fn a_lone_searcher_moves_into_a_full_lobby_that_has_room_again() {
+    let w = World::new(Policy::default());
+    let mut ps: Vec<Player> = (0..24).map(|i| sign_in(&w, &dev_ticket(&format!("Player{i}")))).collect();
+    for p in &mut ps {
+        search(&w, p, "Normal24");
+    }
+    let session = lobby_name(&mut ps[0]);
+    for p in &mut ps {
+        join_session(&w, p);
+    }
+    let mut z = sign_in(&w, &dev_ticket("Zeca"));
+    search(&w, &mut z, "Normal24");
+    assert_eq!(w.core.counts()["Normal24"].lobbies, 2);
+    leave(&w, &mut ps[5]);
+    assert_eq!(w.core.counts()["Normal24"].lobbies, 1);
+    assert_eq!(lobby_name(&mut z), session);
+}
+
+#[test]
+fn no_server_setting_changes_how_lobbies_fill() {
+    let w = World::new(Policy { rejoin: false, join_window_secs: 0.0, ..Policy::default() });
+    let (mut a, b, ussids, session) = pair(&w, "Normal24");
+    let race = start_race(&w, &mut a, &ussids, "k1");
+    finish_race(&w, &[(&a, ussids[0]), (&b, ussids[1])], &race);
+    let mut c = sign_in(&w, &dev_ticket("Caio"));
+    search(&w, &mut c, "Normal24");
+    assert_eq!(lobby_name(&mut c), session);
+}
