@@ -2,6 +2,14 @@
 
 What changed in each MKWMP release, newest first.
 
+## 2.0.0 — unreleased
+
+- **One gamertag for every Infinity game.** The official server no longer keeps accounts itself: the gamertag, PIN, friends and consent live at Infinity, an account service shared with StarFoxMP. The mod learns it from the server it plays on, when one is chosen and at every start, so an update from 1.9.x needs no new setup. A self-hosted server keeps its own accounts unless its `[identity]` section names such a service.
+- **Accounts start fresh.** Nothing was copied from the old registry: friends have to be added again. The mod registers the saved gamertag and PIN again by itself the first time it signs in, unless someone else took the name.
+- **Friends show their game.** The friends page and the notifications name the game a friend plays. Moving to another game is news once.
+- **Shared engine.** The server and the mod's online core now come from [NobodyPlaysLonelyNow](https://github.com/InfinityMP/NobodyPlaysLonelyNow), a git submodule (`npln`). Clone with `--recurse-submodules`.
+- **Network check in the log.** `mkwmp.log` says what the game's own NAT check sent and got back, and a toast says so when nothing came back at all. Issue #46.
+
 ## 1.9.3 — 2026-12-09
 
 - **The mod's Update says at once why it did not install.** Before, "Updating to MKWMP …" could stay for ten minutes and then the old version came back, whenever the updater ended without writing its result. Now the mod checks the game (mkw.exe two folders above the mod) and a writable game folder before it starts the updater, watches the updater's process on Windows and tells at once when it ends without an answer (from its exit code; one that is gone from the mod's folder or stops at once points to Windows Security or an antivirus), and the updater writes its result into the mod's folder when it cannot use the game's. Every refusal or failure ends with the way by hand: the release's mkwmp-mod zip, imported in the Mods page.

@@ -1,3 +1,12 @@
+**mkwmp 2.0.0**: one gamertag for every Infinity game.
+
+- **Your gamertag now works in StarFoxMP too.** On the official server, your gamertag, PIN and friends are kept by Infinity, an account service shared by both games. Servers run by other people can still keep their own accounts.
+- **Accounts start fresh, so add your friends again.** Your gamertag and PIN are registered again by themselves the first time the mod signs in. If someone else took your gamertag first, choose another one in Options › Profile.
+- **See what your friends play.** Your friends list and notifications now name the game a friend is in.
+- **A message when your network blocks online play.** If the game's network check gets no reply at all, the mod tells you instead of leaving you with an error code.
+
+---
+
 **mkwmp 1.9.3**: clearer updates.
 
 - **Update tells you what went wrong.** If the mod can't update itself (for example when Windows Security or an antivirus blocks the updater, or the game's folder can't be written to), Options › Info now says so right away, instead of showing "Updating to MKWMP…" for ten minutes. It also tells you how to install the update by hand.
