@@ -1346,35 +1346,23 @@ fn a_lobby_goes_on_filling_after_its_first_player_left() {
     assert_eq!(lobby_name(&mut c), session);
     join_session(&w, &mut c);
 
-    // Three different newcomers in a row who cannot stay: the next search is not sent there too. One who stays clears it.
-    w.advance(61.0);
-    for (i, name) in ["Duda", "Enzo", "Fabi"].iter().enumerate() {
-        let mut p = sign_in(&w, &dev_ticket(name));
-        search(&w, &mut p, "Normal24");
-        assert_eq!(lobby_name(&mut p), session, "{i}");
-        join_session(&w, &mut p);
-        leave(&w, &mut p);
+    // Newcomers who cannot stay, one by one or together, leave it open: they have a reason of their own. Live on
+    // 2026-12-10 a healthy lobby took nobody any more after three of them, and the next search opened another.
+    let mut failing: Vec<Player> = ["Duda", "Enzo", "Fabi", "Gabi"].iter().map(|n| sign_in(&w, &dev_ticket(n))).collect();
+    for p in &mut failing {
+        search(&w, p, "Normal24");
+        assert_eq!(lobby_name(p), session);
+        join_session(&w, p);
     }
-    let mut g = sign_in(&w, &dev_ticket("Gabi"));
-    search(&w, &mut g, "Normal24");
-    assert_eq!(w.core.counts()["Normal24"].lobbies, 1, "Caio stayed, so joining works there");
-}
-
-#[test]
-fn a_lobby_nobody_can_enter_after_its_first_player_left_stops_taking_players() {
-    let w = World::new(Policy::default());
-    let (mut a, _b, _, session) = pair(&w, "Normal24");
-    leave(&w, &mut a);
-    for name in ["Caio", "Duda", "Enzo"] {
-        let mut p = sign_in(&w, &dev_ticket(name));
-        search(&w, &mut p, "Normal24");
-        assert_eq!(lobby_name(&mut p), session);
-        join_session(&w, &mut p);
-        leave(&w, &mut p);
+    leave(&w, &mut failing.remove(0));
+    for p in &mut failing {
+        let (sid, _) = p.kus.take().unwrap();
+        w.core.half_closed(p.gs_conn, sid);
     }
-    let mut g = sign_in(&w, &dev_ticket("Gabi"));
-    search(&w, &mut g, "Normal24");
-    assert_eq!(w.core.counts()["Normal24"].gathering, 1);
+    w.advance(6.0);
+    let mut h = sign_in(&w, &dev_ticket("Hugo"));
+    search(&w, &mut h, "Normal24");
+    assert_eq!(lobby_name(&mut h), session);
 }
 
 #[test]
