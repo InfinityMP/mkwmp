@@ -1,4 +1,4 @@
-// The GameChat camera of MKW 1.8.0 and 1.9.0, fed by MKWMP (research/docs/CAMERA-RE.md): the player's webcam, or a
+// The GameChat camera of MKW 1.8.0 and 1.9.0, fed by MKWMP: the player's webcam, or a
 // test pattern, shown above the kart, and the other players' pictures above theirs. Plugin backend only, 1.8.0 and 1.9.0 only,
 // and only on a runtime with plugin API 3 (native_image_create / native_image_touch): anything less and nothing is
 // overridden, so the runtime's own "no chat is ever started" stubs stay.
@@ -17,7 +17,7 @@
 //     ours), polls the handle each frame (TryWaitNativeSync) and shows the image once the poll says done. We answer
 //     done only when a newer picture exists, and write it into the image right then, on the game's thread, before
 //     answering: the image being written is never the one shown (CameraCycle);
-//   - the game's own set-up (camera_setup_install; research/docs/CAMERA-RE.md 9): a player's face is drawn and sent
+//   - the game's own set-up (camera_setup_install): a player's face is drawn and sent
 //     only after the player answered the game's "Use the camera?" prompt with Camera On, and the game shows that
 //     prompt, when Online Play is chosen, only if the console's camera service says a camera is attached. The
 //     runtime's stand-in for that service says none is; while the game's node asks, and the camera settings have the

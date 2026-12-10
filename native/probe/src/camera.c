@@ -231,7 +231,7 @@ static int tr(int what) {
     return 1;
 }
 
-// The game's side of the pictures, from 1.8.0's main (research/docs/CAMERA-RE.md 1.3 and 2.1; the screen guard and the
+// The game's side of the pictures, from 1.8.0's main (the screen guard and the
 // texture ids were read for this trace, 19/11/2026): read-only, and only when the code the offsets were read from is
 // the code in memory. What decides whether a picture reaches the screen, in the game's order:
 //   1. the room lists the account with a camera -> the game gives it a video object and starts its stream;
@@ -285,7 +285,7 @@ static int game_code_is(uint64_t off, const uint32_t *words, int n) {
 
 // The trace's addresses per game version: the code it checks first (getter, fill, mode, screen guard; their words),
 // the camera poll's return address, the globals G, T, the online manager and the session's, and S's offset in G.
-// 1.9.0 (research/docs/GAME-1.9.0-ADDRESSES.md): the same functions, moved; S is at G + 0xd954 (0x22d6f0's
+// 1.9.0: the same functions, moved; S is at G + 0xd954 (0x22d6f0's
 // `mov w8, #0xd954`, 1.8.0's 0x259e20 has 0xd944); T's +0x17b8 is unchanged (0x2245ac).
 typedef struct {
     const char *game;
@@ -485,7 +485,7 @@ static int local_picture(void) {
     return 1;
 }
 
-// ---- the game's own camera set-up ("Use the camera?"; research/docs/CAMERA-RE.md 9) --------------------------------
+// ---- the game's own camera set-up ("Use the camera?") --------------------------------
 // Choosing Online Play on the main menu runs OnlineCameraSetup.module before the lobby: its first node,
 // AIGlobalSeqCheckVideoCameraConnection (is_online 1), asks the console's camera service whether a camera with one of
 // four 640x480 formats is attached (main+0x2994fa0 -> main+0x25a680: request 29, slot 0xd8 of the object at

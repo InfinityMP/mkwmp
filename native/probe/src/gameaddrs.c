@@ -31,22 +31,22 @@ static const struct game_addrs kRows[] = {
             {M(0x1500000), M(0x1700000)},   // Pia
             {M(0x1a00000), M(0x1b00000)},   // game matchmaking sequence (AIGlobalSeq*)
             {M(0x2230000), M(0x2240000)},   // game online-session manager (drives Pia)
-            {M(0x2240000), M(0x2250000)},   // its request dispatcher (FUN_02248cf0)
-            {M(0x0495000), M(0x04a0000)},   // game document writer (FUN_0049c9d8)
+            {M(0x2240000), M(0x2250000)},   // its request dispatcher (0x02248cf0)
+            {M(0x0495000), M(0x04a0000)},   // game document writer (0x0049c9d8)
             {M(0x1e30000), M(0x1e42000)},   // online race controller (PlayerStatic/Companion)
-            {M(0x0195000), M(0x0196000)},   // its caller (FUN_01e377c4 call site)
-            {M(0x2120000), M(0x2130000)},   // race comm-error raisers (FUN_02126ad4/021271c8)
+            {M(0x0195000), M(0x0196000)},   // its caller (0x01e377c4 call site)
+            {M(0x2120000), M(0x2130000)},   // race comm-error raisers (0x02126ad4/021271c8)
         },
         .watch = {
-            M(0x2236714),   // FUN_02236714: game start-P2P (dispatcher request kind 1)
-            M(0x1285d20),   // FUN_01285d20: P2P initial sequence (thread run method)
-            M(0x126c3b8),   // FUN_0126c3b8: Gamesync user-session job run (P2P start gate at +0x140)
+            M(0x2236714),   // 0x02236714: game start-P2P (dispatcher request kind 1)
+            M(0x1285d20),   // 0x01285d20: P2P initial sequence (thread run method)
+            M(0x126c3b8),   // 0x0126c3b8: Gamesync user-session job run (P2P start gate at +0x140)
             M(0x223d768),   // game callback invoked by Pia session layer at matchmaking start
             M(0x16279e4),   // NplnPlugin/session-layer entry (Pia -> plugin)
             M(0x1629020),   // NplnPlugin/session-layer entry (Pia -> plugin)
         },
         .us_job_dump = 0x130,
-        // FUN_01a9637c(mgr, -1): slots at +0x12c0 (0x148 bytes each), count +0x12b8, current index +0x12c8
+        // 0x01a9637c(mgr, -1): slots at +0x12c0 (0x148 bytes each), count +0x12b8, current index +0x12c8
         .mgr_count = 0x12b8, .mgr_slots = 0x12c0, .mgr_cur = 0x12c8, .mgr_slot_size = 0x148,
         .game_global = M(0x33d2548), .g_flags = 0x110, .g_flags2 = 0x114, .g_flags3 = 0x118,
         .room_sync = M(0x1a82d84), .room_main = M(0x1a5a444), .room_vote = M(0x1a60be8), .room_event = M(0x1a5b104),
@@ -56,7 +56,7 @@ static const struct game_addrs kRows[] = {
         .sync_a = 0x28, .sync_b = 0x2c,
         .main_a = 0x144, .main_b = 0x28, .main_c = 0x38, .main_d = 0x131,
         .vote_ptr = 0x28, .room_node_size = 0x160,
-        // FUN_0035ce38: move counter ctrl+0x1e8, frames +0xb8, error id +0x1cc (RACEEND-RE.md)
+        // 0x0035ce38: move counter ctrl+0x1e8, frames +0xb8, error id +0x1cc
         .kart_entry = {M(0x20d43dc), M(0x035a9a0)},
         .kart_info = 0x28, .kart_player = 0x3c, .kart_state = 0x40, .kart_frames = 0xb8, .kart_error = 0x1cc,
         .kart_strikes = 0x1d0, .kart_pos = 0x1d4, .kart_moves = 0x1e8, .kart_fe = 0x1fe, .kart_size = 0x200,
@@ -81,7 +81,7 @@ static const struct game_addrs kRows[] = {
         // right ids).
         .stock_lo = 0x7003800000ull, .stock_hi = 0x7003800000ull + 0xe0000,   // subsdk0 "movie"
         .boot_signin = 0,   // no boot sign-in in a whole offline session (mkwmp.log 2026-11-18, mkw-recomp 0.1.13)
-        // The camera set-up (CAMERA-RE.md 9, static RE of 2026-11-19; not proven live yet). The node's update
+        // The camera set-up (read 2026-11-19; not proven live yet). The node's update
         // main+0x1ca0390 is held by the slot main+0x3535718 alone; at +0x50 it loads its is_online input
         // (ldr x8, [x19, #0x28]; adrp; ldrb w8, [x8]; ldr x9, [x9, #0xc00]). main+0x25a680 asks the service at
         // [main+0x378ecb8] through slot 0xd8 (ldr x8, [x0]; ldr x8, [x8, #0xd8]; blr x8 at +0x2c). main+0x1c868a0
@@ -207,7 +207,7 @@ static const struct game_addrs kRows[] = {
             {M(0x2567000), M(0x258a000)},   // online-session manager + dispatcher
             {M(0x20eb000), M(0x2103000)},   // online race controller (the document writer 0x20f6020 is inside)
             {M(0x2403000), M(0x2419800)},   // race comm-error raisers
-            // unresolved: the caller of FUN_01e377c4 (§5)
+            // unresolved: the caller of 0x01e377c4 (§5)
         },
         .watch = {M(0x256e900), M(0x1381530), M(0x1367790), M(0x2575d40), M(0x178fab0), M(0x1791710)},
         .us_job_dump = 0x128,
@@ -253,7 +253,7 @@ static const struct game_addrs kRows[] = {
     },
     {
         // 1.9.0: every 1.8.0 value ported by masked signatures and the function matcher, the moved ones read again in
-        // the disassembly (research/docs/GAME-1.9.0-ADDRESSES.md; static, 2026-12-03, not proven live yet). Struct
+        // the disassembly (2026-12-03, not proven live yet). Struct
         // offsets are 1.8.0's: every function they were read from is the same code in 1.9.0, but for the ones named.
         .build = GAME_190,
         // ---- functional

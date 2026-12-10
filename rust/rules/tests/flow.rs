@@ -1,6 +1,6 @@
 //! End-to-end through the Core's transport API: game clients sign in, search, get matched,
 //! join the Gamesync session, play a match through the referee and leave. Wire layouts are the
-//! ones the game was verified with (resources/python-lobby/mkwmp_server.py).
+//! ones the game was verified with.
 
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -494,7 +494,7 @@ fn friend_room_create_room_id_and_join() {
     assert_eq!(wire::str_field(mp, 3).unwrap().as_deref(), Some(guest.uid.as_str()));
     let gs = wire::bytes_field(&joined, 2).unwrap().unwrap();
     assert_eq!(wire::repeated_bytes(gs, 12).unwrap().len(), 2);
-    // SYNCSTATE-RE.md 9: a room's attributes carry the integer `rule` = 3 (the game never writes
+    // A room's attributes carry the integer `rule` = 3 (the game never writes
     // it; without it the joiner plays the room as a public Race lobby and the race never starts).
     let attrs = wire::bytes_field(gs, 11).unwrap().unwrap();
     let rule = wire::repeated_bytes(attrs, 1).unwrap().into_iter()
@@ -566,7 +566,7 @@ fn presence_reaches_friends_and_offline_is_announced() {
 }
 
 /// The game maps the FIRST SubscribeFriendUsers message onto its system friend list and never
-/// reads another (FRIEND-ROOMS-RE.md): that message must name friends that are not signed in yet
+/// reads another: that message must name friends that are not signed in yet
 /// and friends connected with a token of an earlier sign-in, and it must wait for the roster.
 #[test]
 fn first_friend_users_message_names_friends_before_they_sign_in() {

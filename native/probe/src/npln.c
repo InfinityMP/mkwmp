@@ -5,7 +5,7 @@
 // nn::ssl stubs below cover other SDK paths, not the captured gRPC transport.
 //
 // Gates and completed local async prerequisites start NPLN.
-// Winsock carries its TLS records to resources/python-lobby/mkwmp_server.py, which terminates
+// Winsock carries its TLS records to the MKWMP server, which terminates
 // TLS, decodes the HTTP/2 + protobuf requests and supplies experimental responses.
 //
 // Env: MKWMP_PORT (default 8900), MKWMP_HOST (default 127.0.0.1).
@@ -1609,7 +1609,7 @@ static int is_pia_join_step(uint64_t target) {
 // sequence (AIGlobalSeq*), the online-session manager and the race controller.
 
 // Watchpoints: every indirect call to these targets is logged (first 20,
-// then every 200th), with a state dump where useful. See research/docs/NETCODE.md.
+// then every 200th), with a state dump where useful.
 // The targets are A.watch[] in this order, then A.errsvc_post for W_COMM_ERROR (error service slot 6: post
 // communication error, reason 37, kind 12). The names are the 1.0.0 functions' (logs stay comparable).
 enum { W_START_P2P, W_P2P_INIT_SEQ, W_US_JOB, W_GAME_CB, W_PLUGIN_A, W_PLUGIN_B, W_COMM_ERROR, W_COUNT };
@@ -1630,7 +1630,7 @@ static void trace_watch(const Cpu *c) {
         if (n > 20 && n % 200) return;
         const uint8_t *mgr = (const uint8_t *)(uintptr_t)c->x[0];
         if (w == W_START_P2P && guest_readable(mgr + A.mgr_count, 0x18)) {
-            // FUN_01a9637c(mgr, -1): slots at +mgr_slots (mgr_slot_size bytes each), count
+            // 0x01a9637c(mgr, -1): slots at +mgr_slots (mgr_slot_size bytes each), count
             // +mgr_count, current index +mgr_cur; slot handle count at slot+0.
             uint64_t slots; uint32_t count, cur, handles = 0xffffffff;
             memcpy(&slots, mgr + A.mgr_slots, 8); memcpy(&count, mgr + A.mgr_count, 4); memcpy(&cur, mgr + A.mgr_cur, 4);
@@ -1734,7 +1734,7 @@ static void trace_sdk_message(const Cpu *c) {
                 (unsigned long long)(c->x[30] - GUEST_MAIN(0)), buf);
 }
 
-// Friend-room race start (research/docs/SYNCSTATE-RE.md 7): the host's SyncState (FUN_01a82d84) waits for
+// Friend-room race start: the host's SyncState (0x01a82d84) waits for
 // every joiner's ready state; log on change what PrivateRoomMain / ReadyVoteSetter / SyncState see, and the
 // host's start event 0x9d424b78, on both machines. MKWMP_TRACE_ROOM=0 turns it off.
 static void trace_room_start(uint64_t target, const uint8_t *node, const uint8_t *arg) {
@@ -1780,7 +1780,7 @@ static void trace_room_start(uint64_t target, const uint8_t *node, const uint8_t
          f110, f114, st[0], st[1], st[2], st[3], play, vote, has, snap[9], snap[10], snap[11]);
 }
 
-// End-of-battle idle kick 0x9b928162 (research/docs/RACEEND-RE.md): FUN_0035ce38 kicks a player whose
+// End-of-battle idle kick 0x9b928162: 0x0035ce38 kicks a player whose
 // move counter (ctrl+0x1e8, frames with a position change >= 0.1) is under 20 after 3000 frames, at the
 // moment its battle ends. MKWMP_TRACE_KART=1 logs the controller state once per second and on change;
 // MKWMP_NO_IDLE_KICK=1 keeps the counter at 20 (diagnostic guard).
@@ -2005,7 +2005,7 @@ static void profile_dispatch(Cpu *c) {
     static int room_trace = -1;
     if (room_trace < 0) {
         const char *e = getenv("MKWMP_TRACE_ROOM");
-        room_trace = e && e[0] == '1';   // diagnostics only (SYNCSTATE-RE.md); off for players
+        room_trace = e && e[0] == '1';   // diagnostics only; off for players
     }
     if (room_trace && (at(c->pc, A.room_sync) || at(c->pc, A.room_main) || at(c->pc, A.room_vote) ||
                        at(c->pc, A.room_event)))
@@ -2071,12 +2071,12 @@ static void profile_dispatch(Cpu *c) {
         }
     }
     // Experiment (MKWMP_SKIP_REFEREE_TIMEOUT=1): drop the race-start referee
-    // timeout error (FUN_021271c8 -> FUN_01e46958 posts id 0x606314c9 through
+    // timeout error (0x021271c8 -> 0x01e46958 posts id 0x606314c9 through
     // error service slot 6) so the race can continue without a server referee.
     // MKWMP_SKIP_REFEREE_TIMEOUT=2 drops every communication error (any id).
     // Every communication error the game posts (an important event): its id and the guest return
-    // addresses that led there, so the producer is known (e.g. 0x9b928162: FUN_0035ce38 or FUN_020d43dc,
-    // RACEEND-RE.md). Once per id and 10 s; the error-service entry is reached via a vtable call.
+    // addresses that led there, so the producer is known (e.g. 0x9b928162: 0x0035ce38 or 0x020d43dc).
+    // Once per id and 10 s; the error-service entry is reached via a vtable call.
     int error_post = at(target, A.errsvc_post);
     if (error_post && c->x[1] && guest_readable((const void *)(uintptr_t)c->x[1], 4)) {
         uint32_t id = *(const uint32_t *)(uintptr_t)c->x[1];
@@ -2101,7 +2101,7 @@ static void profile_dispatch(Cpu *c) {
         }
     }
     // MKWMP_SKIP_ERROR=<hex id>: drop that one communication error, opt-in. E.g. 0x9b928162, the end-of-battle
-    // move-count kick (kart watchdog FUN_020d4ab0 -> FUN_02624bf0, RACEEND-RE.md) the Steam Deck got under Proton at
+    // move-count kick (kart watchdog 0x020d4ab0 -> 0x02624bf0) the Steam Deck got under Proton at
     // the end of every battle round while driving; dropping it, a 3-round friend battle ran to the end. It used to be
     // the default under Wine/Proton; the Proton support was removed (native Linux comes with mkw-recomp's plugin API),
     // so a native Deck run must show whether the kick still happens there.
@@ -2644,7 +2644,7 @@ static const Reg kRegs[] = {
 // TOO LATE check in npln_register.
 // The table is full: 62 kRegs entries + the core-mask pair. A new override needs the slot of an old one (game
 // 1.8.0's GetCurrentIpConfigInfo(InAddr *) took FreeAddrInfo(AddrInfo *)'s). The SwitchToFiber / InitializeFiber
-// workaround for runtime 1.0.8 (research/docs/FINDINGS.md) was removed: every supported runtime fixed it.
+// workaround for runtime 1.0.8 was removed: every supported runtime fixed it.
 enum {
     RUNTIME_OVERRIDE_MAX = 64,
     N_REGS = sizeof(kRegs) / sizeof(kRegs[0]),

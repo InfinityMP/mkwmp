@@ -12,7 +12,7 @@
 //
 // Registered by the plugin build only, and only for Nextendo Network: the names add to npln.c's 64 (kRegs), which is
 // all a mkw-recomp before 0.1.15 takes; the plugin API exists from 0.1.15 on, where the table grows. MKWMP servers
-// issue no attachment links yet (research/docs/GHOSTS-1.8.0.md), so that mode is as it was.
+// issue no attachment links yet, so that mode is as it was.
 // MKWMP_NO_GHOST=1 (environment or mkwmp.env) leaves them out.
 #ifndef MKWMP_NNSSL_H
 #define MKWMP_NNSSL_H

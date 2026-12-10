@@ -1,8 +1,8 @@
-//! The match referee (research/docs/RE-MAP.md section 1 and "Q4 Referee"; live-verified 2026-11-13).
+//! The match referee (live-verified 2026-11-13).
 //!
 //! - Every member writes `@@RefereeRequest/<ussid>/Request/<key>` (create) once per match, with
 //!   the same `<key>`. The first one opens `@@RefereeResult/<uuid>` {request_id = key,
-//!   status 0, result []}; the start waiter (FUN_02127388) needs exactly that within 36 s.
+//!   status 0, result []}; the start waiter (0x02127388) needs exactly that within 36 s.
 //! - Members report `@@RefereeReport/<uuid>/User/<ussid>` {result: [player index, ...]} (the
 //!   cumulative finish/elimination order they saw), only while the result is at status 0.
 //! - The result stays open, merging the reported order, until the order is complete AND every

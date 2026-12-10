@@ -1,4 +1,4 @@
-// The chat room: MKWMP's stand-in for a GameChat room (research/docs/CAMERA-RE.md section 8). On the console a chat
+// The chat room: MKWMP's stand-in for a GameChat room. On the console a chat
 // room is a small group made in the system, apart from any game; a game only learns who is in it
 // (nn::chat::GetRoomInfo). Here it is the faces of a private FRIEND ROOM (Online, Friends, create or join a room):
 //   - voice and the camera exist in a friend room only. A matchmade race or battle has neither, for everyone;

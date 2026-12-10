@@ -1,5 +1,4 @@
-// Every game-version-specific guest address and struct offset of the probe, one row per game build
-// (research/docs/GAME-1.8.0-ADDRESSES.md, §3 functional and §4 diagnostic; GAME-1.9.0-ADDRESSES.md for 1.9.0's row).
+// Every game-version-specific guest address and struct offset of the probe, one row per game build.
 //
 // Rules:
 //   - game_addrs() is NULL for an unknown build and while main is not mapped: every version-specific hook stays off.
@@ -45,7 +44,7 @@ struct game_addrs {
     // declines; 0 = this build makes none (1.8.0: none in a whole offline session), so the first request is the
     // player opening Online Play.
     uint8_t boot_signin;
-    // camera.c camera_setup_install: the game's own "Use the camera?" set-up (research CAMERA-RE.md 9). Choosing
+    // camera.c camera_setup_install: the game's own "Use the camera?" set-up. Choosing
     // Online Play runs OnlineCameraSetup.module, whose first node, AIGlobalSeqCheckVideoCameraConnection, asks the
     // console's camera service whether a camera is attached and skips the prompt when it is not. 0 cam_check_slot:
     // the build has no such set-up (1.0.0) or it is not mapped.

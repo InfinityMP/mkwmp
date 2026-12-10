@@ -1,4 +1,4 @@
-// Hooking guest virtual calls without override slots (research/docs/VOICE-RE.md §5). Every indirect guest call goes
+// Hooking guest virtual calls without override slots. Every indirect guest call goes
 // through the recomp's rt_dispatch, which falls back to a host registry for addresses outside the guest modules
 // (g_host; coff.c). We register {fake address, our fn} there (g_rt.host_fn_at) and point a guest vtable slot at the
 // fake address; our fn receives the guest Cpu and calls the original with guesthook_original. With the plugin API
@@ -14,8 +14,8 @@
 enum { GUEST_MAIN_BASE_HI = 0x70 };              // main is loaded at 0x7000000000 (recomp layout.py FIRST_BASE)
 #define GUEST_MAIN(off) (0x7000000000ull + (uint64_t)(off))
 
-// Which game build is mapped at 0x7000000000: identified by main's MOD0 offset (main+4) and its GNU build-id note
-// (research/docs/GAME-1.8.0-ADDRESSES.md §1, GAME-1.9.0-ADDRESSES.md). Every main+0x... constant of the probe is in the
+// Which game build is mapped at 0x7000000000: identified by main's MOD0 offset (main+4) and its GNU build-id note.
+// Every main+0x... constant of the probe is in the
 // build's row of gameaddrs.h: version-specific hooks take it from game_addrs() and stay off without a row. Cached after
 // the first known answer.
 enum { GAME_OTHER = -1, GAME_UNKNOWN = 0, GAME_100 = 100, GAME_180 = 180, GAME_190 = 190 };   // UNKNOWN = main not mapped yet
