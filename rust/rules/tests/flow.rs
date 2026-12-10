@@ -1321,6 +1321,33 @@ fn who_waits_keeps_the_place_when_another_lobby_opens() {
     assert_eq!(lobby_name(&mut c), session);
 }
 
+/// Seats are kept up to the 24th, and a search whose game went away keeps none.
+#[test]
+fn the_last_seats_of_a_racing_lobby_are_waited_for() {
+    let w = World::new(Policy::default());
+    let (mut a, _b, ussids, session) = pair(&w, "Normal24");
+    for i in 0..20 {
+        let mut p = sign_in(&w, &dev_ticket(&format!("Player{i}")));
+        search(&w, &mut p, "Normal24");
+        assert_eq!(lobby_name(&mut p), session);
+        join_session(&w, &mut p);
+    }
+    start_race(&w, &mut a, &ussids, "k1");
+    let mut gone = sign_in(&w, &dev_ticket("Caio"));
+    search(&w, &mut gone, "Normal24");
+    w.core.connection_closed(gone.conn);
+    w.advance(1.0);
+    let mut waiting: Vec<Player> = ["Duda", "Enzo"].iter().map(|n| sign_in(&w, &dev_ticket(n))).collect();
+    for p in &mut waiting {
+        search(&w, p, "Normal24");
+    }
+    w.advance(1.0);
+    assert_eq!(w.core.counts()["Normal24"].lobbies, 1, "22 seated and 2 waiting");
+    let mut last = sign_in(&w, &dev_ticket("Fabi"));
+    search(&w, &mut last, "Normal24");
+    assert_eq!(w.core.counts()["Normal24"].lobbies, 2, "the 25th");
+}
+
 /// Live 2026-12-10: the game opens the results of a knockout tour's six rounds at once, at its start.
 #[test]
 fn nobody_enters_a_knockout_tour_between_two_rounds() {
