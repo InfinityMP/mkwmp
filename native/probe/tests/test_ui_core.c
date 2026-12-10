@@ -285,11 +285,11 @@ static void test_ui(uint32_t host) {
     // nobody signed in they contact nothing
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 1, g_text, sizeof g_text) >= 3 &&
            !strncmp(g_text, "section \"Choose your provider\"\n", 31) &&
-           strstr(g_text, "row_choice srv.provider \"Provider\" 0 [MKWMP|Nextendo]\n"));
+           strstr(g_text, "row_choice srv.provider \"Provider\" 0 [Infinity|Nextendo]\n"));
     fake_ui_setting("play_on", "nextendo");
     for (int i = 0; i < 500 && (fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 1, g_text, sizeof g_text), strstr(g_text, "busy")); i++)
         plat_sleep_ms(10);   // its service reads the settings first
-    assert(strstr(g_text, "row_choice srv.provider \"Provider\" 1 [MKWMP|Nextendo]") && strstr(g_text, "section \"Nextendo Network\"\n") &&
+    assert(strstr(g_text, "row_choice srv.provider \"Provider\" 1 [Infinity|Nextendo]") && strstr(g_text, "section \"Nextendo Network\"\n") &&
            strstr(g_text, "text warn \"No Nextendo account linked.\"\n") && !strstr(g_text, "nx.signin") &&
            !fake_ui_has(MKW_UI_NAV_ITEM, "options/privacy"));
     // the account is Options > Profile's while the provider is Nextendo

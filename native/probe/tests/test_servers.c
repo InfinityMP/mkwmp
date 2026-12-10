@@ -706,7 +706,7 @@ static void test_pages(const Ports *a) {
     }
     char *w = want;
     w += sprintf(w, "section \"Choose your provider\"\n"
-                    "row_choice srv.provider \"Provider\" 0 [MKWMP|Nextendo]\n"
+                    "row_choice srv.provider \"Provider\" 0 [Infinity|Nextendo]\n"
                     "section \"Servers\"\n"
                     "text normal \"No server chosen: you play offline.\"\n"
                     "row_toggle srv.closest \"Show closest to me\" off\n"

@@ -4,7 +4,7 @@ What changed in each MKWMP release, newest first.
 
 ## 2.0.0 — 2026-12-10
 
-- **One gamertag for every Infinity game.** The official server no longer keeps accounts itself: the gamertag, PIN, friends and consent live at Infinity, an account service shared with StarFoxMP. The mod learns it from the server it plays on, when one is chosen and at every start, so an update from 1.9.x needs no new setup. A self-hosted server keeps its own accounts unless its `[identity]` section names such a service.
+- **One gamertag for every Infinity game.** The official server no longer keeps accounts itself: the gamertag, PIN, friends and consent live at Infinity, an account service shared with StarFoxMP. The mod learns it from the server it plays on, when one is chosen and at every start, so an update from 1.9.x needs no new setup. A self-hosted server keeps its own accounts unless its `[identity]` section names such a service. Where the mod asks for a provider, MKWMP's is now called Infinity.
 - **Accounts start fresh.** Nothing was copied from the old registry: friends have to be added again. The mod registers the saved gamertag and PIN again by itself the first time it signs in, unless someone else took the name.
 - **Friends show their game.** The friends page and the notifications name the game a friend plays. Moving to another game is news once.
 - **Shared engine.** The server and the mod's online core now come from [NobodyPlaysLonelyNow](https://github.com/InfinityMP/NobodyPlaysLonelyNow), a git submodule (`npln`). Clone with `--recurse-submodules`.

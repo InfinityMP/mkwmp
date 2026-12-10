@@ -527,7 +527,7 @@ static int browser_goes(const char *how) {
 
 // Options > Servers with the provider Nextendo: the choice, then the account (the announcer is a closed local port: a
 // switch to MKWMP servers in this test never reaches a real one).
-#define PROVIDER_NX "section \"Choose your provider\"\nrow_choice srv.provider \"Provider\" 1 [MKWMP|Nextendo]\n"
+#define PROVIDER_NX "section \"Choose your provider\"\nrow_choice srv.provider \"Provider\" 1 [Infinity|Nextendo]\n"
 // Options > Profile: the Nextendo account; Options > Servers: the provider and the network's state
 static int build_page(void) { return fake_ui_build(MKW_UI_NAV_ITEM, "options/profile", 0, g_text, sizeof g_text); }
 static int build_servers(void) { return fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text); }
@@ -913,7 +913,7 @@ static void sign_in_and_use(void) {
     WAIT(presence_said() == 0 && (nx_friends_view(&fv), !fv.on && !fv.loaded && fv.list.n_friends == 0));
     assert(view().linked);   // the account stays linked
     build_servers();
-    assert(strstr(g_text, "row_choice srv.provider \"Provider\" 0 [MKWMP|Nextendo]\n") && !strstr(g_text, "nx.signout") &&
+    assert(strstr(g_text, "row_choice srv.provider \"Provider\" 0 [Infinity|Nextendo]\n") && !strstr(g_text, "nx.signout") &&
            !strstr(g_text, "Nextendo Network\"\n"));
     assert(fake_ui_build(MKW_UI_PAGE, "blocked", 1, g_text, sizeof g_text) == 1);
     fake_ui_value_int("srv.provider", 1);
@@ -992,7 +992,7 @@ static void game_host(void) {
     online_core_mark_online();
     assert(!nextendo_sign_in() && !nextendo_sign_out() && !nextendo_set_play_on(NX_PLAY_MKWMP));   // fixed once online
     build_servers();
-    assert(strstr(g_text, "disabled on\nrow_choice srv.provider \"Provider\" 1 [MKWMP|Nextendo]\ndisabled off\n"
+    assert(strstr(g_text, "disabled on\nrow_choice srv.provider \"Provider\" 1 [Infinity|Nextendo]\ndisabled off\n"
                           "text dim \"Online play started with this setup: start the game again to change it."));
     build_page();
     assert(strstr(g_text, "button nx.signout \"Unlink\" danger\ndisabled off\n"

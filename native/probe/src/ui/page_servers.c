@@ -26,7 +26,7 @@ static const struct {
     .provider_title = K("servers.provider_title", "Choose your provider"),
     .provider = K("servers.provider", "Provider"),
     .provider_desc = K("servers.provider_desc", "Where the game goes online: community servers with a gamertag and a PIN, or Nextendo Network with your Nextendo account."),
-    .provider_mkwmp = "MKWMP",
+    .provider_mkwmp = "Infinity",
     .provider_nextendo = "Nextendo",
     .loading = K("servers.loading", "Looking for servers..."),
     .in_game = K("servers.in_game", "The server is chosen in the start screen. The game cannot change servers while it runs."),
