@@ -64,8 +64,8 @@ Drop it into mkw-recomp's <code>mods</code> folder. Its pages live in mkw-recomp
 </td>
 <td width="33%" valign="top">
 <img src="assets/site/art/step-online.webp" width="72" alt=""><br>
-<b>Nextendo Network by default</b><br>
-Link your Nextendo account and play online. Or switch to a community MKWMP server, register a gamertag and keep your 6-digit PIN.
+<b>One gamertag, two networks</b><br>
+Play on Infinity's MKWMP servers, the default, with a gamertag and a 6-digit PIN that also work in StarFoxMP. Or link your Nextendo account and play on Nextendo Network.
 </td>
 <td width="33%" valign="top">
 <img src="assets/site/art/step-server.webp" width="72" alt=""><br>
@@ -87,7 +87,7 @@ The mod updates itself from GitHub releases, on the Stable or the Alpha channel 
 <td valign="top">
 <img src="assets/site/art/step-consent.webp" width="72" alt=""><br>
 <b>Private by design</b><br>
-18+ only. An MKWMP server keeps your gamertag, a PIN hash, your friends and any reports you file. Voice and camera are relayed live and never recorded.
+18+ only. Your gamertag, a PIN hash, your friends and any reports you file are kept at Infinity, or on the server itself if it has its own accounts. Voice and camera are relayed live and never recorded.
 </td>
 </tr>
 </table>
@@ -98,7 +98,7 @@ You need your own copy of **MKW** for the handheld console, **version 1.9.0 or 1
 
 1. Download **`mkwmp-mod-<version>.zip`** from the [latest release](https://github.com/InfinityMP/mkwmp/releases/latest).
 2. Extract it into mkw-recomp's **`mods`** folder, so you get `mods/mkwmp/mod.json`. (Or use mkw-recomp's **Mods › Installed › Import zip**.)
-3. Start mkw-recomp, make sure **MKWMP** is on in Mods, and open **Mods › MKWMP › Options** to link your Nextendo account or pick an MKWMP server.
+3. Start mkw-recomp, make sure **MKWMP** is on in Mods, and open **Mods › MKWMP › Options** to pick an MKWMP server and register a gamertag, or to link your Nextendo account.
 4. Press **Play** and go to Online Play.
 
 The step-by-step guide, including how to move over from the old MKWMP launcher with your gamertag and PIN: **[Play MKWMP on mkw-recomp](docs/MKW-RECOMP.md)**.
@@ -110,7 +110,7 @@ The step-by-step guide, including how to move over from the old MKWMP launcher w
 
 <p align="center"><img src="assets/site/art/banner-server-3x1.webp" alt="" width="90%"></p>
 
-The whole server is one program, **`server`** (`server.exe` on Windows), in the release's `mkwmp-server-<version>.zip`. It runs gamertags, friends, seats and the game lobby, and it sets itself up on the first run.
+The whole server is one program, **`server`** (`server.exe` on Windows), in the release's `mkwmp-server-<version>.zip`. It runs the seats, the game lobby and its own gamertags and friends, and it sets itself up on the first run. A server can also use [Infinity's accounts](docs/HOSTING.md#5-accounts-from-an-identity-provider-optional) instead of its own.
 
 | Where | How | Good for |
 | --- | --- | --- |
@@ -124,7 +124,7 @@ The cloud script checks the download against the release's signed checksums, ins
 
 | Port | Protocol | Used by |
 | --- | --- | --- |
-| 7000 | TCP | the mod: gamertags, friends, seats (80/443 instead with a domain) |
+| 7000 | TCP | the mod: seats, and the server's own gamertags and friends (80/443 instead with a domain) |
 | 8905, 8906 | TCP | the game: sign-in, matchmaking, sessions, Gamesync |
 | 3478, 10025 | UDP | the game: TURN relay and NAT check |
 | 8907 | UDP | voice chat and camera relay (friend rooms) |
@@ -142,6 +142,7 @@ server admin reports         --config mkwmp-data/server.toml             # voice
 server admin bans            --config mkwmp-data/server.toml             # bans (name spoofing); `unban <name|ip>` lifts one
 ```
 
+- The **gamertag** commands (`list`, `register`, `reset-pin`) and `reports` are for a server with its own accounts. With an Identity Provider's, the provider handles those; bans stay with your server.
 - **Back up** `mkwmp-data` while the server is stopped, and keep it private: it holds your server's keys.
 - **Update** by replacing the program with the newer release and starting it again (or re-run the cloud script).
 - For an internet-facing server, put HTTPS in front of port 7000 (the script's `--domain`, the Docker `https` profile, or your own proxy): over plain `http://`, PINs cross the network unencrypted.
@@ -155,9 +156,9 @@ Everything else, including running the two parts separately under systemd and tr
  player PC                                         MKWMP server (anyone can host one)
 ┌───────────────────────────────┐   seat API (HTTP/S)   ┌──────────────────────────────────────┐
 │ mkw-recomp + the MKWMP mod    │ ────────────────────► │ server seat                          │
-│  gamertag + PIN, friends,     │ ◄── queue / ticket ── │  gamertags, PIN hashes, friends,     │
-│  server list, updates         │                       │  seats + queue, signed tickets       │
-│                               │                       │  (SQLite registry)                   │
+│  gamertag + PIN, friends,     │ ◄── queue / ticket ── │  seats + queue, signed tickets,      │
+│  server list, updates         │                       │  its own bans; accounts too, unless  │
+│                               │                       │  an Identity Provider keeps them     │
 │                               │                       │        ▲ roster (localhost)          │
 │  game services ───────────────┼── gRPC over TLS ─────►│ server lobby                         │
 │  race traffic ◄───────────────┼── Pia UDP / TURN ────►│  matchmaking, sessions, referee,     │
@@ -166,11 +167,15 @@ Everything else, including running the two parts separately under systemd and tr
                                                                │ announce
                                                                ▼
                                                   server directory (beholder): the live list
+
+ the mod ── gamertag + PIN, friends (HTTPS) ──► Identity Provider (Infinity: id.anarqz.dev)
+ the mod ◄── a sign-in signed for one server ── then shown to that server for a seat
 ```
 
 - The **MKWMP mod**, loaded by mkw-recomp through its plugin API, draws its pages in mkw-recomp's own interface. On an MKWMP server it takes a seat (or waits in the queue) and hands the game a ticket signed with the server's Ed25519 key, then points the game's online services at that server's lobby. On Nextendo Network it signs in with your linked Nextendo account. It doesn't modify the game's files.
 - The **lobby** is a from-scratch reimplementation of the online services MKW expects (MKWMP never connects to the official servers): sign-in, matchmaking across any number of lobbies, sessions, match results, friend rooms, and a TURN relay for players who can't reach each other directly.
-- **Beholder** is the server directory: public servers announce themselves, and the mod lists them.
+- The **Identity Provider** keeps the accounts: gamertag, PIN hash, friends, reports and the consent to its privacy policy. Infinity's (`id.anarqz.dev`) serves the official MKWMP and StarFoxMP servers, so one gamertag works in both games. The mod sends the PIN only there and gives the game server a short-lived signed token. A community server keeps its own accounts unless its host chooses a provider. [How it works](https://github.com/InfinityMP/NobodyPlaysLonelyNow/blob/main/docs/identity-provider.md).
+- **[Beholder](https://github.com/InfinityMP/beholder)** is the server directory: public servers announce themselves at `beholder.anarqz.dev`, and the mod lists them.
 
 ## Build it yourself
 
@@ -209,7 +214,7 @@ The server's engine is [NobodyPlaysLonelyNow](https://github.com/InfinityMP/Nobo
 ```sh
 git submodule update --init      # once, and after a pull that moves it
 cargo build --release --manifest-path rust/Cargo.toml -p mkwmp
-# -> rust/target/release/server   (host | seat | lobby | beholder | keygen | admin)
+# -> rust/target/release/server   (host | seat | lobby | keygen | admin; beholder: the older v1 directory)
 
 # static Linux binary for a VM, from macOS or Linux:
 cargo zigbuild --release --manifest-path rust/Cargo.toml -p mkwmp --target x86_64-unknown-linux-musl
@@ -232,7 +237,7 @@ cargo test --manifest-path npln/rust/Cargo.toml --workspace    # the engine
 | Path | What's there |
 | --- | --- |
 | [`native/`](native) | the MKWMP mod for mkw-recomp (`probe`), and the voice and camera libraries |
-| [`rust/mkwmp`](rust/mkwmp) | the server binary `server`: `host`, `seat`, `lobby`, `beholder`, `keygen`, `admin` |
+| [`rust/mkwmp`](rust/mkwmp) | the server binary `server`: `host`, `seat`, `lobby`, `keygen`, `admin`, and `beholder`, the older v1 directory (the public one is [InfinityMP/beholder](https://github.com/InfinityMP/beholder)) |
 | [`rust/rules`](rust/rules) | Mario Kart World's rules for the server: game versions, the referee, friend rooms, groups |
 | `npln/` | the shared engine (git submodule): accounts and friends, seats and the queue, the lobby, its transport, the server directory, and the protocol definitions |
 | [`config/`](config) | example server configuration |

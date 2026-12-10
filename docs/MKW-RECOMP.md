@@ -13,6 +13,10 @@ inside mkw-recomp.
 Your MKWMP profile is your **gamertag** and its **6-digit PIN**. The mod signs in with them; without the PIN, nobody
 can get that gamertag back.
 
+With MKWMP 2.0.0 the official server's accounts moved to **Infinity**, one account for MKWMP and StarFoxMP, and they
+**started fresh**: friends have to be added again. Your old gamertag and PIN still work: the first time you enter them,
+the mod registers them again, unless someone else took the gamertag in the meantime.
+
 Open the MKWMP launcher one last time. Its popup has **Show my gamertag and PIN**: write both down (and the server, if
 you did not play on the default one). The same card shows where your game folder is.
 
@@ -87,13 +91,13 @@ The mod's pages live in mkw-recomp's **new** interface, which is off by default 
 2. Open **Mods** and make sure **MKWMP** is on. mkw-recomp marks it as a mod with a native plugin (a program of its
    own): it is MKWMP's, the same code the launcher shipped. Restart the game if mkw-recomp asks.
 3. The mod's welcome takes you through the rest, once:
-   - **Network**: **Nextendo Network** is the default: link your Nextendo account and you are done. To play on an
-     MKWMP server instead (the launcher's players: your gamertag and PIN), choose **MKWMP**, then:
+   - **Network**: **Infinity** is the default: MKWMP's servers, with a gamertag and a PIN. To play on **Nextendo
+     Network** instead, choose it and link your Nextendo account, and you are done. On Infinity, go on with:
    - **Profile**: choose **I already have a PIN for this gamertag** and enter the gamertag and PIN you wrote down
      (or **Paste** them, on Windows; new players register a gamertag and get their PIN here);
    - **Privacy**: confirm you are 18 or older and accept the privacy policy, as in the launcher.
 
-   A mod that already keeps an MKWMP PIN stays on MKWMP; you can switch at any time in **Options › Servers**.
+   You can switch between Infinity and Nextendo Network at any time in **Options › Servers**.
 
 Everything is under **Mods › MKWMP › Options** afterwards: Profile, Servers, Privacy, Voice & Camera, Notifications,
 Anti-cheat, About. Friends are on the home screen (the dock, and **Y**).
@@ -128,7 +132,10 @@ folder gone. On Windows, also remove the launcher's shortcuts (Start menu, deskt
 - **"MKWMP does not support Mario Kart World X yet"**: play game version 1.9.0 or 1.8.0 online; a newer version needs
   a newer mod release.
 - **No Options or Online pages**: the classic interface is on. Switch to **New (preview)** (step 4).
-- **Wrong PIN**: a PIN belongs to one gamertag on one server: check both. A gamertag unused for a month expires on the
-  server and comes back with its PIN.
+- **Wrong PIN**: check the gamertag and the PIN. At Infinity, one gamertag and PIN work on every server and game that
+  uses it, the official MKWMP and StarFoxMP servers included. A community server with its own accounts has its own
+  gamertags: the PIN you got there works only there.
+- **A gamertag you haven't used for long**: it expires after 365 days at Infinity, or 30 days on a server with its own
+  accounts (its host can change that). It comes back with its PIN, unless someone else registered it.
 - Anything else: open an [issue](https://github.com/InfinityMP/mkwmp/issues) with `mods/mkwmp/mkwmp.log` and mkw-recomp's
   `logs/mkw.log` from the game folder.
