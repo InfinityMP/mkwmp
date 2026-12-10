@@ -55,7 +55,7 @@ body:
       label: Network
       options:
         - Nextendo Network
-        - Official MKWMP server (mkw.anarqz.dev)
+        - Infinity (official server)
         - Self-hosted MKWMP server
     validations:
       required: true
