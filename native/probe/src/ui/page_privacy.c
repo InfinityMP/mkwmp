@@ -97,7 +97,7 @@ enum { POLICY_MAX = 256 * 1024 };   // MkwUiApi.document_set's limit
 static struct {
     PlatLock lock;
     int state;
-    char base[256];                          // the server the text is (being) read from
+    char base[300];                          // the accounts address the text is (being) read from
     char version[SEATAPI_PRIVACY_VERSION_MAX + 1];
     char *text;                              // POLICY_MAX + 1 bytes, once
     size_t len;
@@ -107,7 +107,7 @@ static struct {
 
 static void job_fetch(void *arg) {
     (void)arg;
-    char base[256];
+    char base[300];
     plat_lock(&P.lock);
     snprintf(base, sizeof base, "%s", P.base);
     char *text = P.text;
@@ -198,7 +198,7 @@ void page_privacy_consent_rows(const MkwUiBuilder *b, const OnlineSnapshot *s, c
                                int with_read) {
     char id[80], host[200], text[400];
     const OnlineAccount *a = &s->acct;
-    account_server_host(s->server, host, sizeof host);
+    mkwmp_account_where(s, host, sizeof host);
     if (with_text) {
         b->text(b, MKW_UI_TONE_NORMAL, T(S_P1));
         b->text(b, MKW_UI_TONE_NORMAL, T(S_P2));
@@ -227,7 +227,7 @@ void page_privacy_consent_rows(const MkwUiBuilder *b, const OnlineSnapshot *s, c
     int on = accepted;
     snprintf(id, sizeof id, "%s.consent", prefix);
     if (b->row_toggle(b, id, T(S_SWITCH), T(accepted ? S_CAPTION_ON : S_CAPTION_OFF), &on)) {
-        if (on) account_set_consent(1, version_shown(s->server));
+        if (on) account_set_consent(1, version_shown(s->accounts));
         else if (MKW_UI_HAS(b, MkwUiBuilder, ask) && b->ask) C.withdraw = 1;
         else account_set_consent(0, NULL);   // no question on this runtime: the switch is the answer
     }
@@ -258,7 +258,9 @@ void page_privacy_build(const MkwUiBuilder *b, void *user) {
         C.began = 1, C.withdraw = 0;
         C.quiet = s.acct.seq + 1;   // what an earlier action said is old news
     }
-    account_server_host(s.server, host, sizeof host);
+    char at[300];   // the policy is the one of whoever keeps the account
+    seatapi_untag(s.accounts, at, sizeof at);
+    mkwmp_account_where(&s, host, sizeof host);
 
     b->section(b, T(S_SECTION));
     NxView nx;
@@ -271,7 +273,7 @@ void page_privacy_build(const MkwUiBuilder *b, void *user) {
     if (!s.server[0]) {
         b->text(b, MKW_UI_TONE_WARN, T(S_NO_SERVER));
     } else {
-        policy_want(s.server, 0);
+        policy_want(s.accounts, 0);
         size_t len = 0;
         int state = page_privacy_policy_state(version, sizeof version, &len);
         switch (state) {
@@ -287,7 +289,7 @@ void page_privacy_build(const MkwUiBuilder *b, void *user) {
         case POLICY_UNREACHABLE:
             fill(text, sizeof text, T(S_UNREACHABLE), host, "");
             b->text(b, MKW_UI_TONE_ERROR, text);
-            if (b->row_action(b, "pv.retry", T(S_RETRY), NULL, NULL)) policy_want(s.server, 1);
+            if (b->row_action(b, "pv.retry", T(S_RETRY), NULL, NULL)) policy_want(s.accounts, 1);
             break;
         default: {   // POLICY_READY
             fill(text, sizeof text, T(S_FROM), host, "");
@@ -308,12 +310,12 @@ void page_privacy_build(const MkwUiBuilder *b, void *user) {
                 }
                 b->document(b, "privacy");
                 if (P.truncated) {   // cut at the extension's limit
-                    fill(text, sizeof text, T(S_CUT), s.server, "");
+                    fill(text, sizeof text, T(S_CUT), at, "");
                     b->text(b, MKW_UI_TONE_WARN, text);
                 }
             } else {
                 b->text(b, MKW_UI_TONE_DIM, T(S_NO_DOCUMENT));
-                snprintf(text, sizeof text, "%s/privacy", s.server);
+                snprintf(text, sizeof text, "%s/privacy", at);
                 b->text(b, MKW_UI_TONE_NORMAL, text);
                 if (ui && MKW_UI_HAS(ui, MkwUiApi, open_url) && ui->open_url &&
                     b->row_action(b, "pv.open", T(S_OPEN), NULL, NULL))

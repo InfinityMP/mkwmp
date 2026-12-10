@@ -115,7 +115,7 @@ static PlatEvent *g_ran;
 static char g_listed[ACCOUNT_SERVERS_MAX][256];
 static int g_nlisted;
 static void job_select(void *arg) {
-    servers_on_selected(arg);
+    servers_on_selected(arg, "");
     plat_event_set(g_ran);
 }
 static void job_list(void *arg) {
@@ -361,7 +361,7 @@ static void test_page(void) {
     assert(setting_none("pin_name") && setting_none("pin"));
 
     // the servers page chooses one
-    assert(done(account_set_server(g_server)) == ACCOUNT_SERVER_SET && setting_is("server", g_server));
+    assert(done(account_set_server(g_server, NULL)) == ACCOUNT_SERVER_SET && setting_is("server", g_server));
     build(1);
     snprintf(want, sizeof want,
              "section \"Profile\"\n"
@@ -577,7 +577,7 @@ static void test_page(void) {
     server_config("{\"legacy\":false}");
 
     // a PIN belongs to one name on one server: another server starts without it, and it is back with its server
-    assert(done(account_set_server(DEAD)) == ACCOUNT_SERVER_SET);
+    assert(done(account_set_server(DEAD, NULL)) == ACCOUNT_SERVER_SET);
     s = snap();
     assert(!strcmp(s.server, DEAD) && !strcmp(s.name, "Ghost_9") && !s.has_pin && !s.consent && !s.acct.checked);
     assert(setting_none("pin") && setting_is("consent18", "0") && setting_is(slot_key(g_server, "pin"), "123456"));
@@ -599,15 +599,15 @@ static void test_page(void) {
     assert(setting_is("pin", "654321") && setting_is(slot_key(DEAD, "pin"), "654321") && !snap().acct.checked);
     assert(act("profile.check") == ACCOUNT_E_UNREACHABLE && setting_is("pin", "654321"));
     seatapi_set_timeout_ms(0);
-    assert(done(account_set_server(g_server)) == ACCOUNT_SERVER_SET);
+    assert(done(account_set_server(g_server, NULL)) == ACCOUNT_SERVER_SET);
     assert(setting_is("pin", "123456") && setting_is("pin_name", "Ghost_9") && setting_is("consent18", "1"));
     assert(setting_is(slot_key(DEAD, "pin"), "654321"));
     // the same server spelt another way is the same server: nothing but the setting changes
     char spelt[128];
     snprintf(spelt, sizeof spelt, "http://%s/", g_host);
-    assert(done(account_set_server(spelt)) == ACCOUNT_SERVER_SET && setting_is("server", spelt) && setting_is("pin", "123456"));
-    assert(done(account_set_server("a b")) == ACCOUNT_E_NO_SERVER && setting_is("server", spelt));
-    assert(done(account_set_server(g_server)) == ACCOUNT_SERVER_SET);
+    assert(done(account_set_server(spelt, NULL)) == ACCOUNT_SERVER_SET && setting_is("server", spelt) && setting_is("pin", "123456"));
+    assert(done(account_set_server("a b", NULL)) == ACCOUNT_E_NO_SERVER && setting_is("server", spelt));
+    assert(done(account_set_server(g_server, NULL)) == ACCOUNT_SERVER_SET);
     // The servers page's own way in (online/servers.h servers_on_selected: its job calls it right before it writes
     // `server`): the same swap, and no action of the account's. And the list it measures: the servers with a profile.
     assert(servers_on_selected == account_server_selected);
@@ -677,7 +677,9 @@ static void test_page(void) {
     assert(act("profile.delete_yes") == ACCOUNT_DELETED);
     EXPECT_HAS("text info \"Profile deleted. Pick a gamertag to create a new one.\"\n");
     EXPECT_HAS("row_text profile.name \"Gamertag\" \"\" cap=17");
-    assert(setting_none("pin") && setting_none("pin_name") && setting_none("mutes.1") && setting_none(slot_key(g_server, "pin")));
+    assert(setting_none("pin") && setting_none("pin_name") && setting_none(slot_key(g_server, "pin")));
+    for (int i = 0; i < 500 && !setting_none("mutes.1"); i++) plat_sleep_ms(10);   // the job right after the deletion's
+    assert(setting_none("mutes.1"));
     assert(seatapi_profile_get(g_server, "Ghost_9", &profile).status == 200 && !profile.registered);
     // a profile the server no longer has is as good as deleted
     fake_ui_setting("pin_name", "Ghost_9");
@@ -690,7 +692,7 @@ static void test_page(void) {
     fake_ui_setting("server", NULL);
     fake_ui_setting("pin_name", "Luz");
     fake_ui_setting("pin", "333333");
-    assert(done(account_set_server(g_server)) == ACCOUNT_SERVER_SET && setting_is(key, "333333") && setting_none("pin") &&
+    assert(done(account_set_server(g_server, NULL)) == ACCOUNT_SERVER_SET && setting_is(key, "333333") && setting_none("pin") &&
            setting_is("pin_name", "Luz"));
 
     // Play or Quit in the middle of an action: on_close returns with the worker gone, and the next start is clean
@@ -708,7 +710,7 @@ static void test_page(void) {
     assert(done(account_check()) == ACCOUNT_SIGNED_IN);
     // tidy up for the next run against the same fake server
     assert(done(account_use_pin("Nia_1", first_pin)) == ACCOUNT_SIGNED_IN && done(account_delete()) == ACCOUNT_DELETED);
-    assert(done(account_set_server("")) == ACCOUNT_SERVER_SET && setting_none("server"));
+    assert(done(account_set_server("", NULL)) == ACCOUNT_SERVER_SET && setting_none("server"));
     on_worker(job_list, NULL);   // what is left: the two servers a profile is still kept on
     assert(g_nlisted == 2 && listed(DEAD) && listed(SEATAPI_DEFAULT_SERVER));
     assert(fake_ui_close() == 1 && online_core_threads() == 0);
@@ -748,7 +750,7 @@ static void test_game(void) {
     // refused at once, with nothing asked of the server or written
     uint32_t seq = snap().acct.seq;
     assert(account_register("Nia_3") && snap().acct.result == ACCOUNT_E_IN_GAME && snap().acct.seq == seq + 1 && !snap().acct.busy);
-    assert(account_delete() && account_sign_out() && account_use_pin("Rafa", "222222") && account_set_server(DEAD));
+    assert(account_delete() && account_sign_out() && account_use_pin("Rafa", "222222") && account_set_server(DEAD, NULL));
     assert(snap().acct.result == ACCOUNT_E_IN_GAME && snap().acct.seq == seq + 5);
     build(0);
     EXPECT_HAS("text error \"Close the game to change your profile.\"\n");

@@ -12,13 +12,14 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { MUTES_MAX = SEATD_MUTES_MAX };
+enum { MUTES_MAX = SEATD_MUTES_MAX, IDENTITY_RENEW_MS = 300000 };
 
 static PlatLock g_lock = PLAT_LOCK_INIT;   // one request at a time (launcher.c serialises too)
 static SeatdConfig C;
 static int g_started;
 static int g_have_status;
 static char g_sid[80], g_skey[160];          // the seat session
+static uint64_t g_identity_at;               // when the session's identity token is renewed (renew_identity)
 static SeatdMute g_mutes[MUTES_MAX];
 static int g_nmutes;
 enum { MUTE_KEYS = 3, PER_KEY = 22 };   // 64 of "id:name" (20 digits, 16 characters) in settings of <= 1024 bytes
@@ -160,7 +161,7 @@ static void first_notice(const SeatApiFriends *now) {
 // call again; 0: *r says why not (409 NAME_REGISTERED: someone else has the name now).
 static int restored(SeatApiResult *r) {
     if (r->status != 404 || strcmp(r->code, "PROFILE_NOT_FOUND")) return 0;
-    SeatApiResult q = seatapi_restore(C.server, C.name, C.pin);
+    SeatApiResult q = seatapi_restore(C.accounts, C.name, C.pin);
     if (q.status == 201) {
         mkwmp_log("seat: profile %s was purged by the server: restored with the saved PIN", C.name);
         return 1;
@@ -177,8 +178,8 @@ static void watcher(void *unused) {
     int have = 0, backoff = 5;
     for (;;) {
         if (!token[0]) {
-            SeatApiResult r = seatapi_presence(C.server, C.name, C.pin, token, sizeof token);
-            if (!token[0] && restored(&r)) r = seatapi_presence(C.server, C.name, C.pin, token, sizeof token);
+            SeatApiResult r = seatapi_presence(C.accounts, C.name, C.pin, token, sizeof token);
+            if (!token[0] && restored(&r)) r = seatapi_presence(C.accounts, C.name, C.pin, token, sizeof token);
             if (!token[0]) {
                 mkwmp_log("friends: sign-in: %d %s", r.status, r.message);
                 plat_sleep_ms((uint32_t)(r.retry_after > 0 ? r.retry_after : backoff) * 1000);
@@ -191,7 +192,7 @@ static void watcher(void *unused) {
             cursor[0] = 0;
             backoff = 5;
         }
-        SeatApiResult r = seatapi_friends_wait(C.server, token, cursor, next, sizeof next, &now);
+        SeatApiResult r = seatapi_friends_wait(C.accounts, token, cursor, next, sizeof next, &now);
         if (r.status == 401) {   // expired, or another sign-in replaced it: once more
             token[0] = 0;
             continue;
@@ -219,6 +220,7 @@ static int g_watching;   // the watcher's thread runs (g_lock)
 void seatd_start(const SeatdConfig *cfg) {
     plat_lock(&g_lock);
     C = *cfg;
+    if (!C.accounts[0]) snprintf(C.accounts, sizeof C.accounts, "%s", C.server);
     g_started = 1;
     mutes_load();
     if (cfg->watch_friends && !g_watching) g_watching = plat_thread_start(watcher, NULL);
@@ -322,10 +324,36 @@ static int refused(const SeatApiResult *r, char *buf, size_t cap, const char **b
                       : !strcmp(r->code, "PROFILE_NOT_FOUND") ? "This name is not registered: sign up in the MKWMP launcher"
                       : !strcmp(r->code, "NAME_TAKEN")        ? "This name is already online (the MKWMP launcher, or another PC)"
                       : !strcmp(r->code, "NAME_REGISTERED")   ? "Your name expired and someone else took it: sign up with another in the MKWMP launcher"
+                      : !strcmp(r->code, "PRIVACY_REQUIRED")  ? "Accept the privacy policy first: Mods > MKWMP > Options > Privacy"
                                                               : r->message;
     mkwmp_log("seat: refused: %s (%s)", r->code, r->message);
     seat_tell(SEATD_SEAT_REFUSED, NULL, r);
     return reply(buf, cap, body, 409, "{\"state\":\"refused\",\"message\":\"%s\"}", clean(why));
+}
+
+// Seated on a server that trusts an Identity Provider: every 5 minutes a fresh token, with which the server reads the
+// player's friends again (the rooms friends may enter). On a thread of its own: three requests, and a heartbeat has
+// the game's answer to bring. Lock held.
+typedef struct { char server[256], accounts[300], name[17], pin[7], sid[80], skey[160]; } Renewal;
+static void renewal(void *arg) {
+    Renewal *n = arg;
+    char token[SEATAPI_TOKEN_MAX + 1];
+    SeatApiResult r = seatapi_identity_token_for(n->accounts, n->name, n->pin, n->server, token, sizeof token);
+    if (r.status == 200) r = seatapi_session_identity(n->server, n->sid, n->skey, token);
+    if (r.status < 200 || r.status > 299) mkwmp_event("seat: the identity token was not renewed: %d %s", r.status, r.code);
+    memset(token, 0, sizeof token);
+    memset(n, 0, sizeof *n);
+    free(n);
+}
+static void renew_identity(void) {
+    if (!seatapi_is_identity(C.accounts) || plat_ms() < g_identity_at) return;
+    g_identity_at = plat_ms() + IDENTITY_RENEW_MS;
+    Renewal *n = calloc(1, sizeof *n);
+    if (!n) return;
+    memcpy(n->server, C.server, sizeof n->server), memcpy(n->accounts, C.accounts, sizeof n->accounts);
+    memcpy(n->name, C.name, sizeof n->name), memcpy(n->pin, C.pin, sizeof n->pin);
+    memcpy(n->sid, g_sid, sizeof n->sid), memcpy(n->skey, g_skey, sizeof n->skey);
+    if (!plat_thread_start(renewal, n)) free(n);
 }
 
 static int seat(char *buf, size_t cap, const char **body) {
@@ -334,7 +362,10 @@ static int seat(char *buf, size_t cap, const char **body) {
     SeatApiResult r;
     if (g_sid[0]) {
         r = seatapi_poll(C.server, g_sid, g_skey, &v);   // the heartbeat
-        if (r.status == 200) return view_reply(&v, buf, cap, body);
+        if (r.status == 200) {
+            renew_identity();
+            return view_reply(&v, buf, cap, body);
+        }
         if (r.status != 404) {
             mkwmp_event("seat: heartbeat: %d %s", r.status, r.message);
             seat_tell(SEATD_SEAT_UNAVAILABLE, NULL, &r);
@@ -352,15 +383,18 @@ static int seat(char *buf, size_t cap, const char **body) {
             return refused(&gate, buf, cap, body);
         }
     }
-    r = seatapi_join(C.server, C.name, C.pin, &v);
-    if (restored(&r)) r = seatapi_join(C.server, C.name, C.pin, &v);
+    r = seatapi_join_account(C.server, C.accounts, C.name, C.pin, &v);
+    if (restored(&r)) r = seatapi_join_account(C.server, C.accounts, C.name, C.pin, &v);
     if (r.status == 201 || r.status == 200) {
         snprintf(g_sid, sizeof g_sid, "%s", v.session_id);
         snprintf(g_skey, sizeof g_skey, "%s", v.session_key);
+        g_identity_at = plat_ms() + IDENTITY_RENEW_MS;   // the join brought a fresh one
         mkwmp_event("seat: joined as %s: %s%s", C.name, v.state, v.ticket[0] ? " with a ticket" : "");
         return view_reply(&v, buf, cap, body);
     }
-    if (r.status == 401 || r.status == 403 || r.status == 404 || r.status == 400 ||
+    // a token the server did not take (its Identity Provider's keys not read yet, a clock apart) is no wrong PIN
+    int token_refused = !strcmp(r.code, "TOKEN_INVALID");
+    if ((r.status == 401 && !token_refused) || r.status == 403 || r.status == 404 || r.status == 400 ||
         (r.status == 409 && (!strcmp(r.code, "NAME_TAKEN") || !strcmp(r.code, "NAME_REGISTERED"))))
         return refused(&r, buf, cap, body);
     mkwmp_event("seat: join: %d %s %s (retry after %d s)", r.status, r.code, r.message, r.retry_after);
@@ -377,11 +411,11 @@ static int friends(char *buf, size_t cap, const char **body) {
     plat_unlock(&g_flock);
     if (!have) {
         char token[160] = "";
-        SeatApiResult r = seatapi_presence(C.server, C.name, C.pin, token, sizeof token);
-        if (!token[0] && restored(&r)) r = seatapi_presence(C.server, C.name, C.pin, token, sizeof token);
-        if (token[0]) r = seatapi_friends(C.server, token, &f);
+        SeatApiResult r = seatapi_presence(C.accounts, C.name, C.pin, token, sizeof token);
+        if (!token[0] && restored(&r)) r = seatapi_presence(C.accounts, C.name, C.pin, token, sizeof token);
+        if (token[0]) r = seatapi_friends(C.accounts, token, &f);
         if (r.status != 200) return reply(buf, cap, body, 503, "{\"state\":\"unavailable\",\"message\":\"%s\"}", clean(r.message));
-        if (!C.watch_friends) seatapi_presence_end(C.server, token);
+        if (!C.watch_friends) seatapi_presence_end(C.accounts, token);
         else {
             plat_lock(&g_flock);
             if (!g_presence[0]) snprintf(g_presence, sizeof g_presence, "%s", token);
@@ -513,7 +547,7 @@ void seatd_stop(void) {
             SeatApiResult r = seatapi_leave(C.server, g_sid, g_skey);
             mkwmp_event("seat: given back (%d)", r.status);
         }
-        if (g_presence[0]) seatapi_presence_end(C.server, g_presence);
+        if (g_presence[0]) seatapi_presence_end(C.accounts, g_presence);
         seatapi_set_timeout_ms(0);
     }
     g_sid[0] = g_presence[0] = 0;

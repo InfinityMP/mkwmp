@@ -49,7 +49,7 @@ int main() {
     Check(st.size() == 24 + 244 && DecodeStateDown(st.data(), st.size(), got) && got.room == 1 && got.seats.size() == 24 &&
               got.seats[23].account == 1023 && got.seats[23].state == 1,
           "state down, 24 seats");
-    // VOICE_API.md §2.1: the relay's golden vectors (rust/gateway/src/voice/tests.rs contract_vectors)
+    // VOICE_API.md §2.1: the relay's golden vectors (npln/rust/gateway/src/voice/tests.rs contract_vectors)
     {
         auto hex = [](const std::vector<uint8_t> &v) {
             std::string s;

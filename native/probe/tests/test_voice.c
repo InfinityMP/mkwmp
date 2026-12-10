@@ -2,10 +2,10 @@
 // everyone in the friend room, nobody in a matchmade lobby; the probe filters nothing. native/voice's voice_room_test.)
 // (coff.c defines g_rt.)
 //
-//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"
-//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -o scratch\test_voice.exe `
+//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"; $n = "npln\mod-core\src"
+//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$n -I$n\online -o scratch\test_voice.exe `
 //       native\probe\tests\test_voice.c $s\voice.c $s\coff.c $s\log.c `
-//       $s\config.c $s\launcher.c $s\seat.c $s\friends.c $s\uuid5.c $s\notify.c $s\plat_win.c $s\plat_net_win.c -lws2_32
+//       $s\config.c $s\launcher.c $s\seat.c $s\friends.c $s\uuid5.c $s\notify.c $n\plat_win.c $n\plat_net_win.c -lws2_32
 //   scratch\test_voice.exe
 #include "../src/voice.h"
 

@@ -5,10 +5,10 @@
 // bodies). Checks: the guards, the item and speed flags reach the launcher with the member's id and name, nothing for
 // this PC's player or a CPU, once per rule, the log holds no id and no name, nothing is written to the game.
 //
-//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"
-//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -o scratch\test_achook.exe `
+//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"; $n = "npln\mod-core\src"
+//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$n -I$n\online -o scratch\test_achook.exe `
 //       native\probe\tests\test_achook.c $s\achook.c $s\anticheat.c $s\kartrace.c $s\roster.c $s\gameaddrs.c `
-//       $s\guesthook.c $s\log.c $s\plat_win.c
+//       $s\guesthook.c $s\log.c $n\plat_win.c
 //   scratch\test_achook.exe
 #undef NDEBUG
 #include <assert.h>

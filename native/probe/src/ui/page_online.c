@@ -1,6 +1,7 @@
 // The page "online" (the overlay's tab): see page_online.h. A build copies the core's snapshot, the other network's
 // view and this file's own seat state, and formats text. Nothing is asked of a server here.
 #include "page_online.h"
+#include "../online/friendsvc.h"
 
 #include "ui.h"
 
@@ -96,6 +97,7 @@ void mkwmp_online_seat(const SeatdSeat *seat) {
     S.seat = now, S.at = plat_ms();
     plat_unlock(&g_lock);
     int moved = was.state != now.state;
+    if (moved) friendsvc_playing(now.state == SEATD_SEAT_SEATED);
     char text[240];
     switch (now.state) {
     case SEATD_SEAT_QUEUED:   // one toast, replaced in place as the line moves

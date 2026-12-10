@@ -2,10 +2,10 @@
 // the per-sign-in set, and the hook against a fake friend manager (a fake runtime: g_rt.call runs C stand-ins of the
 // game's functions, g_rt.host_fn_at takes the hook).
 //
-//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"
-//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -o scratch\test_nxfriends.exe `
+//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"; $n = "npln\mod-core\src"
+//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$n -I$n\online -o scratch\test_nxfriends.exe `
 //       native\probe\tests\test_nxfriends.c $s\nxfriends.c $s\friends.c $s\uuid5.c $s\launcher.c $s\seat.c $s\config.c `
-//       $s\notify.c $s\lobby_ca.c $s\guesthook.c $s\gameaddrs.c $s\log.c $s\plat_win.c $s\plat_net_win.c -lws2_32
+//       $s\notify.c $s\lobby_ca.c $s\guesthook.c $s\gameaddrs.c $s\log.c $n\plat_win.c $n\plat_net_win.c -lws2_32
 //   scratch\test_nxfriends.exe [folder for its mkwmp.log; default %TEMP%]
 #undef NDEBUG
 #include <assert.h>

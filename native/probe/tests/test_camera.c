@@ -3,9 +3,9 @@
 // the game drives them (boot, the per-frame poll and request of 1.8.0's video update) against fake native images, and
 // the game's own camera set-up (the hooked "is a camera attached" node and the chat held on for its prompt).
 //
-//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"
-//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -o scratch\test_camera.exe `
-//       native\probe\tests\test_camera.c $s\camera.c $s\camcodec.c $s\chatroom.c $s\camlib.c $s\gameaddrs.c $s\guesthook.c $s\log.c $s\plat_win.c
+//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"; $n = "npln\mod-core\src"
+//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$n -I$n\online -o scratch\test_camera.exe `
+//       native\probe\tests\test_camera.c $s\camera.c $s\camcodec.c $s\chatroom.c $s\camlib.c $s\gameaddrs.c $s\guesthook.c $s\log.c $n\plat_win.c
 //   scratch\test_camera.exe            (the camera installed, with MKWMP_CAMERA_LOOPBACK=1)
 //   scratch\test_camera.exe api2       (a plugin API 2 runtime: the feature stays off)
 #include "../src/camcodec.h"

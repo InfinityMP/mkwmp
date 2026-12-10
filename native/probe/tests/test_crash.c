@@ -4,9 +4,9 @@
 // process exit, so the test builds it as a DLL too (this file with -DCRASH_TEST_DLL) and the test program (this file
 // again) loads it in every child. The children stand for mkw.exe: a fault in the test program is "in the runtime".
 //
-//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"
-//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -shared -DCRASH_TEST_DLL -o scratch\crashtest.dll `
-//       native\probe\tests\test_crash.c $s\crash.c $s\breadcrumbs.c $s\log.c $s\plat_win.c
+//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"; $n = "npln\mod-core\src"
+//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$n -I$n\online -shared -DCRASH_TEST_DLL -o scratch\crashtest.dll `
+//       native\probe\tests\test_crash.c $s\crash.c $s\breadcrumbs.c $s\log.c $n\plat_win.c
 //   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -o scratch\test_crash.exe `
 //       native\probe\tests\test_crash.c
 //   scratch\test_crash.exe

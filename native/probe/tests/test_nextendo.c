@@ -2,10 +2,10 @@
 // name rules, the address cache, the account id and token, and the running session against a fake launcher (a
 // loopback HTTP server in this process): fetch, token, hosts, the CA, and that the nx2 never reaches mkwmp.log.
 //
-//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"
-//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -o scratch\test_nextendo.exe `
+//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"; $n = "npln\mod-core\src"
+//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$n -I$n\online -o scratch\test_nextendo.exe `
 //       native\probe\tests\test_nextendo.c $s\nextendo.c $s\uuid5.c $s\launcher.c $s\config.c $s\lobby_ca.c $s\log.c `
-//       $s\plat_win.c $s\plat_net_win.c -lws2_32
+//       $n\plat_win.c $n\plat_net_win.c -lws2_32
 //   scratch\test_nextendo.exe
 #undef NDEBUG
 #include <assert.h>

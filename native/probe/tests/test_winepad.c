@@ -2,9 +2,9 @@
 // turned off, no XInput) and the asks' schedule, with a fake XInputGetState. On Windows itself winepad_start does
 // nothing (no wine_get_version in ntdll).
 //
-//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"
-//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -o scratch\test_winepad.exe `
-//       native\probe\tests\test_winepad.c native\probe\tests\stub_rtapi.c $s\winepad.c $s\log.c $s\plat_win.c
+//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"; $n = "npln\mod-core\src"
+//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$n -I$n\online -o scratch\test_winepad.exe `
+//       native\probe\tests\test_winepad.c native\probe\tests\stub_rtapi.c $s\winepad.c $s\log.c $n\plat_win.c
 //   scratch\test_winepad.exe
 #include "../src/winepad.h"
 

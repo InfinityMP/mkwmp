@@ -3,8 +3,8 @@
 // secrets gone (text and dump), the budget. Every file under a temporary folder; the zip goes there too
 // (MKWMP_REPORT_DIR), never to the Desktop.
 //
-//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"
-//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -o scratch\test_bugreport.exe `
+//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "npln\mod-core\src"
+//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$s -I$s\online -I$s\updater -o scratch\test_bugreport.exe `
 //       native\probe\tests\test_bugreport.c $s\online\bugreport.c $s\zipw.c $s\plat_files_win.c $s\plat_win.c `
 //       $s\plat_secret_win.c $s\updater\upd_zip.c -lcrypt32
 //   scratch\test_bugreport.exe
@@ -21,6 +21,9 @@
 #include <string.h>
 
 void mkwmp_log(const char *fmt, ...) { (void)fmt; }   // plat_win.c's
+
+const char *npln_tr(const char *key, const char *en);   // the texts' seam: English here
+const char *npln_tr(const char *key, const char *en) { (void)key; return en; }
 
 static char g_root[512];
 
@@ -62,6 +65,12 @@ static char *get_file(const char *rel, size_t *n) {
 }
 
 int main(void) {
+    // mkw-recomp's files, as ui/page_support.c's mkwmp_support_runtime names them
+    static const char *const kLogs[] = {"mkw.log", "launcher.log", "setup.log", "warm.log", NULL};
+    static const char *const kOldLogs[] = {"mkw.1.log", "mkw.2.log", "mkw.3.log", "mkw.4.log", NULL};
+    static const char *const kGameFiles[] = {"mkw.ini", "setup-state.json", NULL};
+    bugreport_set_runtime(&(BugReportRuntime){.log_dir = "logs", .logs = kLogs, .old_logs = kOldLogs,
+                                              .game_files = kGameFiles, .settings = "mkw.ini", .perf_log = 1});
     char tmp[400];
     assert(plat_getenv("TEMP", tmp, sizeof tmp));
     snprintf(g_root, sizeof g_root, "%s/mkwmp-test-bugreport-%lu", tmp, plat_process_id());

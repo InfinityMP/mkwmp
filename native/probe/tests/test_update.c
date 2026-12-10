@@ -275,15 +275,27 @@ int main(int argc, char **argv) {
     printf("which release: the highest stable one; release candidates on the alpha channel only; Check now\n");
 
     // ---- Update and restart
-    // no game two above the mod: the updater could do nothing there, so it is not started; the page says why and how
+    // a mod that is in no mods folder: the updater could do nothing there, so it is not started; the page says why and how
     assert(g_spawns == 0 && g_quits == 0);
-    assert(plat_remove(game_exe));
+    assert(fake_ui_close() == 1);
+    char installed[sizeof g_mod], elsewhere[sizeof g_mod + 32];
+    snprintf(installed, sizeof installed, "%s", g_mod);
+    snprintf(elsewhere, sizeof elsewhere, "%s" SEP ".." SEP ".." SEP "other" SEP "mkwmp", installed);
+    assert(plat_mkdirs(elsewhere) && strlen(elsewhere) < sizeof g_mod);
+    snprintf(g_mod, sizeof g_mod, "%s", elsewhere);
+    put(UPDATER_FILE, "the updater");
+    put("mod.json", "{}");
+    start(MKW_UI_HOST_GAME, "1.0.0");
+    assert(settled().state == UPDATE_AVAILABLE);
     fake_ui_press("upd.install");
     page();
     assert(g_spawns == 0 && g_quits == 0 && settled().state == UPDATE_AVAILABLE);
-    assert(has("text warn \"The game is not two folders above the mod's folder, so the mod cannot update itself. " BY_HAND "\"\n") &&
+    assert(has("text warn \"The mod is not in the game's mods folder, so it cannot update itself. " BY_HAND "\"\n") &&
            has("button upd.install"));
-    assert(plat_write_private(game_exe, "the game", 8));
+    assert(fake_ui_close() == 1);
+    snprintf(g_mod, sizeof g_mod, "%s", installed);
+    start(MKW_UI_HOST_LAUNCHER, "1.0.0");
+    assert(settled().state == UPDATE_AVAILABLE);
     g_spawn_ok = 0;
     fake_ui_press("upd.install");
     page();

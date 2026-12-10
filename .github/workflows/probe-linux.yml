@@ -7,9 +7,9 @@ name: probe-linux
 on:
   push:
     branches: [probe-plat, voice-linux, probe-plugin, plugin-v1, plugin-seat, plugin-camera]
-    paths: ["native/probe/**", "native/voice/**", "native/camera/**", ".github/workflows/probe-linux.yml"]
+    paths: ["native/probe/**", "native/voice/**", "native/camera/**", "npln", ".github/workflows/probe-linux.yml"]
   pull_request:
-    paths: ["native/probe/**", "native/voice/**", "native/camera/**", ".github/workflows/probe-linux.yml"]
+    paths: ["native/probe/**", "native/voice/**", "native/camera/**", "npln", ".github/workflows/probe-linux.yml"]
   workflow_dispatch:
 
 permissions:
@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       # Zig from ziglang.org, checked against its published SHA-256 (download/index.json). No setup action: every
       # mlugg/setup-zig release so far (v2.2.1) still runs on the deprecated Node 20.
       - name: Zig 0.15.2
@@ -59,6 +61,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       # Zig from ziglang.org, checked against its published SHA-256 (download/index.json). No setup action: every
       # mlugg/setup-zig release so far (v2.2.1) still runs on the deprecated Node 20.
       - name: Zig 0.15.2

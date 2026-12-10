@@ -4,6 +4,7 @@
 // open it with the name and, as the details, the player's id and the names they used; the player reads it, chooses the
 // reason, and sends it or not. On Nextendo Network there is no such report: a player's page copies one for its staff.
 #include "page_lobby.h"
+#include "page_profile.h"
 
 #include "../online/account.h"
 #include "../online/core.h"
@@ -157,7 +158,7 @@ static void build_report(const MkwUiBuilder *b, void *user) {
         else if (note[0]) b->text(b, report_note_failed(v.note) ? MKW_UI_TONE_ERROR : MKW_UI_TONE_OK, note);
         return;
     }
-    account_server_host(s.server, host, sizeof host);
+    mkwmp_account_where(&s, host, sizeof host);   // reports are filed where the accounts are
     snprintf(line, sizeof line, kReport.to, host);
     b->text(b, MKW_UI_TONE_DIM, line);
     if (b->row_text(b, "rp.name", kReport.name, kReport.name_hint, P.name, sizeof P.name, 0)) {

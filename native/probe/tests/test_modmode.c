@@ -1,9 +1,9 @@
 // "The mod wins" (modmode.h): when is MKWMP enabled as a mkw-recomp mod, so that the winmm.dll probe stays dormant.
 // The parsing on strings, the decision on a throw-away game folder under %TEMP%.
 //
-//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"
-//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -o scratch\test_modmode.exe `
-//       native\probe\tests\test_modmode.c native\probe\src\modmode.c native\probe\src\plat_win.c
+//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $n = "npln\mod-core\src"
+//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$n -I$n\online -o scratch\test_modmode.exe `
+//       native\probe\tests\test_modmode.c native\probe\src\modmode.c $n\plat_win.c
 //   scratch\test_modmode.exe
 #include "../src/modmode.h"
 

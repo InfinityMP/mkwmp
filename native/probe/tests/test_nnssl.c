@@ -7,10 +7,10 @@
 // non-blocking socket, a ghost download or upload over it, the lines the log gets, and a certificate that must be
 // refused.
 //
-//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"
+//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"; $n = "npln\mod-core\src"
 //   $out = "$env:TEMP\mkwmp-tests"; mkdir -Force $out
-//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -o $out\test_nnssl.exe `
-//       native\probe\tests\test_nnssl.c $s\nnssl.c $s\ghost.c $s\plat_tls_win.c $s\plat_win.c $s\plat_net_win.c `
+//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$n -I$n\online -o $out\test_nnssl.exe `
+//       native\probe\tests\test_nnssl.c $s\nnssl.c $s\ghost.c $n\plat_tls_win.c $n\plat_win.c $n\plat_net_win.c `
 //       -lws2_32 -lsecur32 -lcrypt32
 //   & $out\test_nnssl.exe                                    # offline part
 //

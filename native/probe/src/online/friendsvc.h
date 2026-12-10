@@ -92,8 +92,11 @@ void friendsvc_note_clear(void);
 // The account in the settings may have changed (a page opened, the player signed in or out): looked at now, and a
 // presence of an account that is no longer the one in use is ended. Returns at once.
 void friendsvc_wake(void);
+// The player has a seat on the server in use (1) or not any more (0): an Identity Provider is told what is played and
+// where, which is how friends see "playing" (a server with its own accounts knows by itself). Returns at once.
+void friendsvc_playing(int on);
 // The sign-in in use, for another caller of the same account's routes (online/report.c: one presence, not two): the
-// server's base and the presence token. 1 with both filled; 0 while there is no sign-in.
+// accounts address (seatapi.h: the server's, or its Identity Provider's, tagged) and the presence token. 1 with both filled; 0 while there is no sign-in.
 int friendsvc_presence(char *base, size_t base_cap, char *token, size_t token_cap);
 // The server answered 401 to that token: forgotten when it is still the one in use, and the service signs in again.
 void friendsvc_presence_lapsed(const char *token);

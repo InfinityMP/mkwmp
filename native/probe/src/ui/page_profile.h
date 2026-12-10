@@ -4,8 +4,15 @@
 
 #include "ui.h"
 
+#include <stddef.h>
+
+struct OnlineSnapshot;
+
 // Registers (or, over the placeholder ui/pages.c registered, replaces) the sidebar entry "options/profile". 1 done.
 int page_profile_register(int order);
+// Where the account is kept, for a line of text: the Identity Provider the server names (its name, else its address),
+// or the server itself.
+void mkwmp_account_where(const struct OnlineSnapshot *s, char *out, size_t cap);
 // The entry's build callback.
 void page_profile_build(const MkwUiBuilder *b, void *user);
 // The line the page shows for how an account action ended (AccountResult, AccountOp of online/account.h), English

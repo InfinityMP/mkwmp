@@ -1,10 +1,10 @@
 // The overlay's trigger gate and the launcher's answer (overlay.h): which readings open the overlay, and what the game
 // may see of the pad around it. The pure part of overlay.c, with the plat files it links.
 //
-//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"
-//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -o scratch\test_overlay.exe `
+//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $n = "npln\mod-core\src"
+//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$n -I$n\online -o scratch\test_overlay.exe `
 //       native\probe\tests\test_overlay.c native\probe\tests\stub_ingame.c native\probe\src\overlay.c native\probe\src\config.c `
-//       native\probe\src\log.c native\probe\src\plat_win.c native\probe\src\plat_net_win.c -lws2_32
+//       native\probe\src\log.c $n\plat_win.c $n\plat_net_win.c -lws2_32
 //   scratch\test_overlay.exe
 #include "../src/overlay.h"
 

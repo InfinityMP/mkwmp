@@ -2,10 +2,10 @@
 // A fake "main" is mapped at the guest base 0x7000000000 with one build's MOD0 offset and build-id note; game_build()
 // caches its answer, so each build is one run of the exe.
 //
-//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"
-//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -o scratch\test_gameaddrs.exe `
+//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $n = "npln\mod-core\src"
+//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$n -I$n\online -o scratch\test_gameaddrs.exe `
 //       native\probe\tests\test_gameaddrs.c native\probe\tests\stub_coff.c native\probe\src\gameaddrs.c `
-//       native\probe\src\guesthook.c native\probe\src\log.c native\probe\src\plat_win.c
+//       native\probe\src\guesthook.c native\probe\src\log.c $n\plat_win.c
 //   foreach ($b in "none", "100", "180", "190", "other", "badid") { scratch\test_gameaddrs.exe $b }
 #include "../src/gameaddrs.h"
 #include "../src/guesthook.h"

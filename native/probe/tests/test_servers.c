@@ -395,7 +395,7 @@ static void rows_text(char *out, size_t cap, int n) {
 
 static const char *g_selected_base;
 static int g_selected_calls;
-static void on_selected(const char *base) { g_selected_base = base[0] ? "set" : "", g_selected_calls++; }
+static void on_selected(const char *base, const char *identity) { (void)identity; g_selected_base = base[0] ? "set" : "", g_selected_calls++; }
 
 static char g_dir[400];
 
@@ -583,7 +583,7 @@ static void test_module(const Ports *a) {
     snprintf(typed, sizeof typed, "127.0.0.1:%d", a->plain);
     assert(servers_check(typed) == SERVERS_OK);
     WAIT(typed_done());
-    assert(V.typed_state == SERVERS_TYPED_NOT_MKWMP);
+    assert(V.typed_state == SERVERS_TYPED_NOT_OURS);
     assert(servers_use_address(typed) == SERVERS_NO_SUCH);   // only one that was found to be a server
     snprintf(typed, sizeof typed, "127.0.0.1:%d", a->old);
     assert(servers_check(typed) == SERVERS_OK);

@@ -1,9 +1,9 @@
 // zipw.c: archives read back by the updater's reader (updater/upd_zip.c), entry by entry: text that repeats, bytes
 // that do not (stored), an empty entry, runs longer than a match, data past the 32 KiB window, the budget, the CRC.
 //
-//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"
-//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -o scratch\test_zipw.exe `
-//       native\probe\tests\test_zipw.c $s\zipw.c $s\updater\upd_zip.c
+//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"; $n = "npln\mod-core\src"
+//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$n -I$n\online -o scratch\test_zipw.exe `
+//       native\probe\tests\test_zipw.c $n\zipw.c $n\updater\upd_zip.c
 //   scratch\test_zipw.exe
 #undef NDEBUG   // -O2 defines it: the checks are asserts
 #include "../src/zipw.h"

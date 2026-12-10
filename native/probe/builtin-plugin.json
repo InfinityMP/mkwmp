@@ -28,7 +28,7 @@
     "src/grpctrace.c",
     "src/grpchook.c",
     "src/npln.c",
-    "src/seatapi.c",
+    "../../npln/mod-core/src/seatapi.c",
     "src/seatd.c",
     "src/camera.c",
     "src/camcodec.c",
@@ -40,15 +40,15 @@
     "src/ghost.c",
     "src/winepad.c",
     "src/swkbdhook.c",
-    "src/online/core.c",
+    "../../npln/mod-core/src/online/core.c",
     "src/ui/ui.c",
     "src/ui/pages.c",
-    "src/online/account.c",
+    "../../npln/mod-core/src/online/account.c",
     "src/ui/page_profile.c",
-    "src/online/servers.c",
+    "../../npln/mod-core/src/online/servers.c",
     "src/ui/page_servers.c",
     "src/online/nx_crypto.c",
-    "src/online/nx_json.c",
+    "../../npln/mod-core/src/online/nx_json.c",
     "src/online/nextendo_auth.c",
     "src/online/nx_friends.c",
     "src/online/nx_avatars.c",
@@ -72,29 +72,44 @@
     "src/ui/page_camera_test.c",
     "src/ui/page_privacy.c",
     "src/ui/page_welcome.c",
-    "src/online/update.c",
+    "../../npln/mod-core/src/online/update.c",
     "src/ui/page_about.c",
-    "src/updater/upd_semver.c",
+    "../../npln/mod-core/src/updater/upd_semver.c",
     "src/ui/page_anticheat.c",
     "src/ui/page_whatsnew.c",
+    "src/ui/page_community.c",
     "src/ui/page_support.c",
-    "src/zipw.c",
+    "../../npln/mod-core/src/zipw.c",
     "src/pace.c",
     "src/ui/pacewatch.c",
     "src/ui/versionwatch.c",
     "src/ui/strings.c",
     "src/backend_plugin.c",
-    "src/plat_net_posix.c",
+    "../../npln/mod-core/src/plat_net_posix.c",
     "src/ingame_none.c"
   ],
   "include": [
     "src",
     "src/online",
-    "src/ui"
+    "src/ui",
+    "../../npln/mod-core/src",
+    "../../npln/mod-core/src/online",
+    "../../npln/mod-core/src/updater"
   ],
   "defines": [
     "MKWMP_BUILTIN=1",
-    "MKWMP_VERSION=\"dev\""
+    "NPLN_BUILTIN=1",
+    "MKWMP_VERSION=\"dev\"",
+    "NPLN_PRODUCT_ID=\"mkwmp\"",
+    "NPLN_PRODUCT_NAME=\"MKWMP\"",
+    "NPLN_PRODUCT_REPO=\"InfinityMP/mkwmp\"",
+    "NPLN_PRODUCT_ENV=\"MKWMP\"",
+    "NPLN_RUNTIME_NAME=\"mkw-recomp\"",
+    "NPLN_RUNTIME_KEY_PREFIX=\"MKW_\"",
+    "NPLN_FORM_NETWORK=\"Nextendo Network\"",
+    "NPLN_DEFAULT_SERVER=\"http://216.238.102.237:7000\"",
+    "NPLN_RETIRED_SERVER=\"https://mkw.anarqz.dev\"",
+    "NPLN_RELEASE_KEY=\"release1:Zuvb-AuF9DcXEzXRSu49EFrb2ilCQnJl1e4ApQJI9Dw\""
   ],
   "cflags": [
     "-Wno-unused-parameter"
@@ -119,10 +134,10 @@
     },
     "linux": {
       "sources": [
-        "src/plat_posix.c",
-        "src/plat_http_posix.c",
-        "src/plat_tls_posix.c",
-        "src/plat_secret_posix.c"
+        "../../npln/mod-core/src/plat_posix.c",
+        "../../npln/mod-core/src/plat_http_posix.c",
+        "../../npln/mod-core/src/plat_tls_posix.c",
+        "../../npln/mod-core/src/plat_secret_posix.c"
       ]
     }
   }

@@ -50,7 +50,7 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 sys.dont_write_bytecode = True   # importing build.py must not leave __pycache__ in the tree
 sys.path.insert(0, str(HERE))
-from build import SOURCES  # noqa: E402  (new core files are picked up from the Windows build's list)
+from build import CORE_FLAGS, MODCORE, SOURCES, source  # noqa: E402  (new core files are picked up from the Windows build's list)
 from build_linux import WINDOWS_ONLY, POSIX  # noqa: E402
 
 SRC = HERE / "src"
@@ -60,7 +60,7 @@ BACKEND = "backend_plugin.c"
 PLUGIN_ONLY = ["seatapi.c", "seatd.c", "camera.c", "camcodec.c", "camlib.c", "chatroom.c", "roomnet.c", "overlay.c"]
 # ghost data: the console's TLS service for the game's HTTP client (nnssl.c) and the log of its transfers (ghost.c)
 PLUGIN_ONLY = PLUGIN_ONLY + ["nnssl.c", "ghost.c"]
-WIN_PLAT = ["plat_win.c", "plat_net_win.c", "plat_http_win.c", "plat_tls_win.c"]
+WIN_PLAT = ["plat_win.c", "plat_net_win.c", "plat_http_win.c", "plat_tls_win.c", "plat_tls_name.c"]
 POSIX_HTTP = ["plat_http_posix.c", "plat_tls_posix.c"]
 # the two exports: the plugin API's entry, and the "ui" extension's (mkw_ui.h; the start screen looks for its name in
 # the file before it loads the library)
@@ -211,9 +211,9 @@ def build_linux(zig, version):
     out = out_dir / "mkwmp.so"
     objects = ingame_objects(zig, "x86_64-linux-gnu", out_dir)
     run([zig, "cc", "-target", "x86_64-linux-gnu", "-shared", "-fPIC", "-fvisibility=hidden", "-O2",
-         "-Wall", "-Wextra", "-Werror", EMBED, f'-DMKWMP_VERSION="{version}"',
+         "-Wall", "-Wextra", "-Werror", EMBED, *CORE_FLAGS, f'-DMKWMP_VERSION="{version}"',
          "-Wl,--no-undefined", "-Wl,--strip-debug", f"-Wl,--version-script={script}", "-o", str(out)]
-        + [str(SRC / s) for s in core() + POSIX + POSIX_HTTP + PLUGIN_ONLY + INGAME_C + [BACKEND]] + objects
+        + [source(s) for s in core() + POSIX + POSIX_HTTP + PLUGIN_ONLY + INGAME_C + [BACKEND]] + objects
         + ["-lc++", "-lpthread", "-ldl"])
     print("built", out, out.stat().st_size, "bytes", flush=True)
     return out
@@ -226,8 +226,8 @@ def build_windows(zig, version):
     objects = ingame_objects(zig, "x86_64-windows-gnu", out_dir)
     # only __declspec(dllexport) symbols are exported (mkw_plugin_init, mkw_ui_init), no import library is needed
     run([zig, "cc", "-target", "x86_64-windows-gnu", "-shared", "-O2",
-         "-Wall", "-Wextra", "-Werror", EMBED, f'-DMKWMP_VERSION="{version}"', "-o", str(out)]
-        + [str(SRC / s) for s in core() + WIN_PLAT + PLUGIN_ONLY + INGAME_C + [BACKEND]] + objects
+         "-Wall", "-Wextra", "-Werror", EMBED, *CORE_FLAGS, f'-DMKWMP_VERSION="{version}"', "-o", str(out)]
+        + [source(s) for s in core() + WIN_PLAT + PLUGIN_ONLY + INGAME_C + [BACKEND]] + objects
         + ["-lc++", "-lws2_32", "-lwinhttp", "-lsecur32", "-lcrypt32"])
     print("built", out, out.stat().st_size, "bytes", flush=True)
     return out
@@ -244,7 +244,7 @@ def test_ingame(zig):
     test_obj = out_dir / "obj" / "test_ingame.o"
     run([zig, "c++", "-target", target, "-c"] + CXX + WARN + ["-o", str(test_obj), str(HERE / "tests" / "test_ingame.cpp")])
     exe = out_dir / ("test_ingame.exe" if windows else "test_ingame")
-    run([zig, "cc", "-target", target, "-O1", EMBED, "-o", str(exe), str(SRC / INGAME_C[0]), str(test_obj)] + objects
+    run([zig, "cc", "-target", target, "-O1", EMBED, "-o", str(exe), source(INGAME_C[0]), str(test_obj)] + objects
         + ["-lc++"] + ([] if windows else ["-lpthread"]))
     run([str(exe), str(HERE / "tests" / "data")])
 
@@ -261,9 +261,9 @@ def test_ui(zig, lib):
     out_dir.mkdir(parents=True, exist_ok=True)
     exe = out_dir / ("test_ui_core.exe" if windows else "test_ui_core")
     # the sources alone, with the plat files they call: they must need nothing else of the mod (no plugin API, no log)
-    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
+    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", *CORE_FLAGS, "-o", str(exe),
          str(HERE / "tests" / "test_ui_core.c"), str(HERE / "tests" / "fake_ui.c")]
-        + [str(SRC / s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
+        + [source(s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
         + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
     with tempfile.TemporaryDirectory() as tmp:
         mod_dir = pathlib.Path(tmp) / "mod"
@@ -288,9 +288,9 @@ def test_strings(zig, windows, target, out_dir):
     exe = out_dir / ("test_strings.exe" if windows else "test_strings")
     run([sys.executable, "-I", str(HERE.parent.parent / "tools" / "i18n" / "mod_catalog.py"), "--check"])
     run([sys.executable, "-I", str(HERE / "tests" / "test_i18n.py")])
-    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
+    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", *CORE_FLAGS, "-o", str(exe),
          str(HERE / "tests" / "test_strings.c"), str(HERE / "tests" / "fake_ui.c")]
-        + [str(SRC / s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
+        + [source(s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
         + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
     with tempfile.TemporaryDirectory() as tmp:
         bad = pathlib.Path(tmp) / "catalogs"
@@ -307,9 +307,9 @@ def test_welcome(zig, windows, target, out_dir):
     import tempfile
     import time
     exe = out_dir / ("test_welcome.exe" if windows else "test_welcome")
-    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
+    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", *CORE_FLAGS, "-o", str(exe),
          str(HERE / "tests" / "test_welcome.c"), str(HERE / "tests" / "fake_ui.c")]
-        + [str(SRC / s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
+        + [source(s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
         + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
     with tempfile.TemporaryDirectory() as tmp:
         ports = []
@@ -346,9 +346,9 @@ def test_voice_page(zig, windows, target, out_dir):
     tests are checked through the mod's own loader too. Every file is under a temporary folder."""
     import tempfile
     exe = out_dir / ("test_voice_page.exe" if windows else "test_voice_page")
-    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
+    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", *CORE_FLAGS, "-o", str(exe),
          str(HERE / "tests" / "test_voice_page.c"), str(HERE / "tests" / "fake_ui.c")]
-        + [str(SRC / s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
+        + [source(s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
         + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
     voice_dir = VOICE if windows else VOICE / "linux"
     voice_lib = voice_dir / ("mkwmp-voice.dll" if windows else "libmkwmp-voice.so")
@@ -371,9 +371,9 @@ def test_friends_online(zig, windows, target, out_dir):
     import time
     for name in ("test_friendsvc", "test_page_online", "test_lobby"):
         exe = out_dir / (name + (".exe" if windows else ""))
-        run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
+        run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", *CORE_FLAGS, "-o", str(exe),
              str(HERE / "tests" / (name + ".c")), str(HERE / "tests" / "fake_ui.c")]
-            + [str(SRC / s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
+            + [source(s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
             + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
         with tempfile.TemporaryDirectory() as tmp:
             portfile = pathlib.Path(tmp) / "port"
@@ -404,9 +404,9 @@ def test_account(zig, windows, target, out_dir):
     import tempfile
     import time
     exe = out_dir / ("test_account.exe" if windows else "test_account")
-    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
+    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", *CORE_FLAGS, "-o", str(exe),
          str(HERE / "tests" / "test_account.c"), str(HERE / "tests" / "fake_ui.c")]
-        + [str(SRC / s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
+        + [source(s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
         + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
     with tempfile.TemporaryDirectory() as tmp:
         portfile = pathlib.Path(tmp) / "port"
@@ -436,9 +436,9 @@ def test_servers(zig, windows, target, out_dir):
     import time
     exe = out_dir / ("test_servers.exe" if windows else "test_servers")
     plat = NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX
-    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
+    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", *CORE_FLAGS, "-o", str(exe),
          str(HERE / "tests" / "test_servers.c"), str(HERE / "tests" / "fake_ui.c")]
-        + [str(SRC / s) for s in NEXTENDO_TEST + ["online/servers.c", "ui/page_servers.c"] + plat]
+        + [source(s) for s in NEXTENDO_TEST + ["online/servers.c", "ui/page_servers.c"] + plat]
         + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
     with tempfile.TemporaryDirectory() as tmp:
         fakes = []
@@ -471,7 +471,7 @@ def test_servers(zig, windows, target, out_dir):
 
 NEXTENDO_TEST = ["online/core.c", "ui/ui.c", "online/nx_crypto.c", "online/nx_json.c", "online/nextendo_auth.c",
                  "online/nx_friends.c", "online/nx_avatars.c", "ui/page_nextendo.c", "ui/avatar_pic.c", "ui/stbi.c", "ui/qrcodegen.c", "ui/canvas.c", "online/account.c",
-                 "ui/page_profile.c", "seatapi.c"] + STRINGS
+                 "ui/page_profile.c", "online/voicedev.c", "uuid5.c", "seatapi.c"] + STRINGS
 
 
 def test_nx_account(zig, windows, target, out_dir):
@@ -483,9 +483,9 @@ def test_nx_account(zig, windows, target, out_dir):
     import time
     exe = out_dir / ("test_nx_account.exe" if windows else "test_nx_account")
     plat = NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX
-    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
+    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", *CORE_FLAGS, "-o", str(exe),
          str(HERE / "tests" / "test_nx_account.c"), str(HERE / "tests" / "fake_ui.c")]
-        + [str(SRC / s) for s in NEXTENDO_TEST + ["online/servers.c", "ui/page_servers.c"] + plat]
+        + [source(s) for s in NEXTENDO_TEST + ["online/servers.c", "ui/page_servers.c"] + plat]
         + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
     with tempfile.TemporaryDirectory() as tmp:
         portfile = pathlib.Path(tmp) / "port"
@@ -514,7 +514,7 @@ def test(zig, so):
     if platform.system() != "Linux" or platform.machine() not in ("x86_64", "AMD64"):
         sys.exit("build_plugin.py --test: runs the x86_64 Linux .so, so it needs an x86_64 Linux host")
     exe = OUT / "linux" / "test_plugin"
-    run([zig, "cc", "-target", "x86_64-linux-gnu", "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
+    run([zig, "cc", "-target", "x86_64-linux-gnu", "-O1", "-Wall", "-Wextra", "-Werror", *CORE_FLAGS, "-o", str(exe),
          str(HERE / "tests" / "test_plugin.c"), str(HERE / "tests" / "fake_ui.c"), "-ldl", "-lpthread"])
     # the plugin's own sign-in (the launcher's settings) against a fake seat server (tests/fake_seat.py, plain HTTP)
     import os
@@ -535,7 +535,7 @@ def test(zig, so):
                 sys.exit(r.returncode)
             # the GameChat camera's gate: plugin API 3 + game 1.8.0 or 1.9.0 registers it, anything else leaves it off
             cam = OUT / "linux" / "test_plugin_camera"
-            run([zig, "cc", "-target", "x86_64-linux-gnu", "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(cam),
+            run([zig, "cc", "-target", "x86_64-linux-gnu", "-O1", "-Wall", "-Wextra", "-Werror", *CORE_FLAGS, "-o", str(cam),
                  str(HERE / "tests" / "test_plugin_camera.c"), "-ldl"])
             for mode in ("v3", "v2", "game100"):
                 mod_dir = pathlib.Path(tmp) / f"camera-{mode}"
@@ -543,9 +543,9 @@ def test(zig, so):
                 run([str(cam), str(so), str(mod_dir), mode], env=env)
             # seatd.c alone (not exported by the .so): with the core sources it needs
             seatd = OUT / "linux" / "test_seatd"
-            run([zig, "cc", "-target", "x86_64-linux-gnu", "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(seatd),
+            run([zig, "cc", "-target", "x86_64-linux-gnu", "-O1", "-Wall", "-Wextra", "-Werror", *CORE_FLAGS, "-o", str(seatd),
                  str(HERE / "tests" / "test_seatd.c"), str(HERE / "tests" / "stub_rtapi.c")]
-                + [str(SRC / s) for s in ["seatd.c", "seatapi.c", "seat.c", "config.c", "log.c", "launcher.c",
+                + [source(s) for s in ["seatd.c", "seatapi.c", "seat.c", "config.c", "log.c", "launcher.c",
                                           "notify.c", "plat_posix.c", "plat_net_posix.c", "plat_http_posix.c"]]
                 + ["-lpthread", "-ldl"])
             home = pathlib.Path(tmp) / "home"
@@ -627,8 +627,8 @@ def build_updater(zig):
     out_dir = OUT / "windows"
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / "mkwmp-updater.exe"
-    run([zig, "cc", "-target", "x86_64-windows-gnu", "-O2", "-Wall", "-Wextra", "-Werror", "-Wl,--subsystem,windows", "-o", str(out)]
-        + [str(SRC / s) for s in UPDATER] + ["-lwinhttp", "-lshell32", "-luser32", "-lgdi32"])
+    run([zig, "cc", "-target", "x86_64-windows-gnu", "-O2", "-Wall", "-Wextra", "-Werror", *CORE_FLAGS, "-Wl,--subsystem,windows", "-o", str(out)]
+        + [source(s) for s in UPDATER] + ["-lwinhttp", "-lshell32", "-luser32", "-lgdi32"])
     print("built", out, out.stat().st_size, "bytes", flush=True)
     return out
 
@@ -637,8 +637,8 @@ def check_updater_linux(zig):
     """The updater's C sources for Linux, -Werror (they build there for the tests; Linux ships the shell script)."""
     out_dir = OUT / "linux"
     out_dir.mkdir(parents=True, exist_ok=True)
-    run([zig, "cc", "-target", "x86_64-linux-gnu", "-O2", "-Wall", "-Wextra", "-Werror", "-o", str(out_dir / "mkwmp-updater-check")]
-        + [str(SRC / s) for s in UPDATER])
+    run([zig, "cc", "-target", "x86_64-linux-gnu", "-O2", "-Wall", "-Wextra", "-Werror", *CORE_FLAGS, "-o", str(out_dir / "mkwmp-updater-check")]
+        + [source(s) for s in UPDATER])
 
 
 def package_updater(root, mod):
@@ -662,9 +662,9 @@ def test_update(zig, windows, target, out_dir):
     import tempfile
     import time
     exe = out_dir / ("test_update.exe" if windows else "test_update")
-    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
+    run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", *CORE_FLAGS, "-o", str(exe),
          str(HERE / "tests" / "test_update.c"), str(HERE / "tests" / "fake_ui.c")]
-        + [str(SRC / s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
+        + [source(s) for s in NATIVE_UI + NATIVE_UI_NEEDS + (NATIVE_UI_NEEDS_WIN if windows else NATIVE_UI_NEEDS_POSIX)]
         + (NATIVE_UI_LIBS_WIN if windows else NATIVE_UI_LIBS_POSIX))
     fake = HERE / "tests" / "fake_release.py"
     with tempfile.TemporaryDirectory() as tmp:
@@ -688,8 +688,8 @@ def test_update(zig, windows, target, out_dir):
     built = {}
     for name, define in (("mkwmp-updater-test", [f'-DUPDATER_TEST_KEY="{key}"']), ("mkwmp-updater-shipped", [])):
         built[name] = out_dir / (name + suffix)
-        run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror"] + define + ["-o", str(built[name])]
-            + [str(SRC / s) for s in UPDATER] + libs)
+        run([zig, "cc", "-target", target, "-O1", "-Wall", "-Wextra", "-Werror", *CORE_FLAGS] + define + ["-o", str(built[name])]
+            + [source(s) for s in UPDATER] + libs)
     with tempfile.TemporaryDirectory() as tmp:
         run([sys.executable, "-I", str(HERE / "tests" / "test_updater.py"), "--updater", str(built["mkwmp-updater-test"]),
              "--shipped", str(built["mkwmp-updater-shipped"]), "--sh", str(UPDATER_SH)], env=test_env(tmp, TMP=tmp, TEMP=tmp, TMPDIR=tmp))

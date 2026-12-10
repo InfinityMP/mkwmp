@@ -2,10 +2,10 @@
 // odd sizes), a frame's size and the encoder's way down and back up to keep it under 6 KiB, the frame rate and its
 // divisor, the time a frame takes, and a decoder that is handed cut, corrupted and foreign streams.
 //
-//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"
-//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -o scratch\test_camcodec.exe `
+//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"; $n = "npln\mod-core\src"
+//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$n -I$n\online -o scratch\test_camcodec.exe `
 //       native\probe\tests\test_camcodec.c $s\camcodec.c $s\camera.c $s\chatroom.c $s\camlib.c $s\gameaddrs.c `
-//       $s\guesthook.c $s\log.c $s\plat_win.c
+//       $s\guesthook.c $s\log.c $n\plat_win.c
 //   scratch\test_camcodec.exe
 // (the fuzzing part is worth a run with -O1 -fsanitize=undefined,bounds too.)
 // Against another codec, by hand: `test_camcodec.exe write a.jpg` writes a frame for any viewer to open, and

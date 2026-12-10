@@ -9,6 +9,7 @@
 
 typedef struct {
     char server[256];   // the seat server's base URL (seatapi_base)
+    char accounts[300]; // where the account is (seatapi_accounts_base): the server, or the Identity Provider it names
     char name[17];      // the registered name the player plays as
     char pin[7];
     int voice;          // voice chat on

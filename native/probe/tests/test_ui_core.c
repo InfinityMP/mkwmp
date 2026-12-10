@@ -188,7 +188,7 @@ static void test_core(void) {
     assert(wait_state(account_read));
     online_core_snapshot(&s);
     assert(s.running && s.where == ONLINE_HOST_GAME && !strcmp(s.name, "Luz") && !s.has_pin && !s.consent && s.reloads == 1);
-    assert(plat_load(&g_host.gets) == 4 && plat_load(&g_host.invalidations) >= 1);
+    assert(plat_load(&g_host.gets) == 7 && plat_load(&g_host.invalidations) >= 1);
     // jobs run in the order they were queued, off the caller's thread
     assert(online_core_post(job_letter, "a") && online_core_post(job_letter, "b") && online_core_post(job_letter, "c"));
     assert(wait_state(ordered));

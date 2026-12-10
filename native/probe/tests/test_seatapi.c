@@ -1,9 +1,9 @@
 // seatapi.c's pure parts for the reports' `kind` (docs/contracts/SEAT_API.md 2b): what a status says the server
 // takes, and the body of POST /seat/v1/reports with and without the field. No network.
 //
-//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"
-//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -o scratch\test_seatapi.exe `
-//       native\probe\tests\test_seatapi.c $s\seatapi.c $s\plat_http_win.c $s\plat_win.c $s\log.c -lwinhttp
+//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"; $n = "npln\mod-core\src"
+//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$n -I$n\online -o scratch\test_seatapi.exe `
+//       native\probe\tests\test_seatapi.c $n\seatapi.c $n\plat_http_win.c $n\plat_win.c $s\log.c -lwinhttp
 //   scratch\test_seatapi.exe
 #include "../src/rtapi.h"
 #include "../src/seatapi.h"

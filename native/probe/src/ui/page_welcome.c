@@ -280,7 +280,7 @@ static void step_server(const MkwUiBuilder *b, const OnlineSnapshot *s, int *ok)
 static void step_name(const MkwUiBuilder *b, const OnlineSnapshot *s, int *ok) {
     const OnlineAccount *a = &s->acct;
     char text[400], host[200];
-    account_server_host(s->server, host, sizeof host);
+    mkwmp_account_where(s, host, sizeof host);
     int has_account = seatapi_name_ok(s->name) && s->has_pin;
     int busy = a->busy != 0;
     int in_game = mkwmp_setup_locked(b);   // the game went online with it: fixed this run

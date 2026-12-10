@@ -16,6 +16,8 @@
 #undef NDEBUG
 #include "fake_ui.h"
 
+#include "../src/online/core.h"
+#include "../src/plat.h"
 #include "../src/ui/strings.h"
 #include "../src/ui/ui.h"
 
@@ -48,6 +50,17 @@ static void write_file(const char *dir, const char *name, const char *text) {
 }
 
 static int build(const char *id) { return fake_ui_build(MKW_UI_NAV_ITEM, id, 1, g_text, sizeof g_text); }
+
+// The account read by the core's worker: Options > About says "Reading..." until then.
+static int about(void) {
+    OnlineSnapshot s;
+    for (int i = 0; i < 500; i++) {
+        online_core_snapshot(&s);
+        if (s.account_read) break;
+        plat_sleep_ms(10);
+    }
+    return build("options/about");
+}
 
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -158,7 +171,7 @@ int main(int argc, char **argv) {
     assert(strstr(g_text, "section \"Current Lobby\"\n") && strstr(g_text, "You're not in an online lobby. While you play online"));
     static char english[8192], about_en[8192], dump_en[16384];
     snprintf(english, sizeof english, "%s", g_text);
-    assert(build("options/about") >= 2);
+    assert(about() >= 2);
     assert(strstr(g_text, "section \"About\"\n") && strstr(g_text, "Running in the start screen."));
     snprintf(about_en, sizeof about_en, "%s", g_text);
     int regs = fake_ui_dump(dump_en, sizeof dump_en);
@@ -170,7 +183,7 @@ int main(int argc, char **argv) {
     assert(strstr(g_text, "section \"Sala atual\"\n"));
     assert(strstr(g_text, "Você não está em uma sala online. Enquanto você joga online, os jogadores da sua sala aparecem aqui."));
     assert(!strstr(g_text, "Current Lobby") && strcmp(g_text, english));
-    assert(build("options/about") >= 2);
+    assert(about() >= 2);
     assert(strstr(g_text, "section \"Sobre\"\n"));
     assert(strstr(g_text, in("pt-BR", "about.running_start")) && !strstr(g_text, "Running in the start screen."));
     // the titles the runtime draws: the language of now, with no registration made again
@@ -190,7 +203,7 @@ int main(int argc, char **argv) {
 
     fake_ui_set_language("th");   // a menu language of the runtime the mod has no catalog for: en.json
     assert(build("online/lobby") >= 2 && !strcmp(g_text, english));
-    assert(build("options/about") >= 2 && !strcmp(g_text, about_en));
+    assert(about() >= 2 && !strcmp(g_text, about_en));
     assert(fake_ui_dump(g_dump, sizeof g_dump) == regs && !strcmp(g_dump, dump_en));
     fake_ui_set_language("not a language");
     assert(build("online/lobby") >= 2 && !strcmp(g_text, english));
@@ -253,7 +266,7 @@ int main(int argc, char **argv) {
     snprintf(out, sizeof out, mkwmp_str(kSample.summary), 3, 8);
     assert(!strcmp(out, "3 of 8 online"));
     assert(build("online/lobby") >= 2 && !strcmp(g_text, english));
-    assert(build("options/about") >= 2 && !strcmp(g_text, about_en));
+    assert(about() >= 2 && !strcmp(g_text, about_en));
     assert(fake_ui_dump(g_dump, sizeof g_dump) == regs && !strcmp(g_dump, dump_en));
     mkwmp_str_set_language("pt-BR");
     assert(!strcmp(kLoc.title, "Friends") && !strcmp(kLoc.summary, "%d of %d online"));

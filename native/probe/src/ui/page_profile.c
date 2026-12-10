@@ -17,6 +17,7 @@
 #include "../online/core.h"
 #include "../online/nextendo_auth.h"
 #include "../online/servers.h"
+#include "../online/voicedev.h"
 #include "page_nextendo.h"
 
 #include <stdio.h>
@@ -242,6 +243,13 @@ static void line(const MkwUiBuilder *b, uint32_t tone, int id, const char *name,
     b->text(b, tone, text);
 }
 
+void mkwmp_account_where(const struct OnlineSnapshot *s, char *out, size_t cap) {
+    char base[300];
+    seatapi_untag(s->accounts, base, sizeof base);
+    if (s->identity_name[0]) snprintf(out, cap, "%s", s->identity_name);
+    else account_server_host(base[0] ? base : s->server, out, cap);
+}
+
 // An action was asked for: its message replaces whatever the page said; 0 queued means another one runs.
 static void sent(int queued) { F.local = queued ? 0 : S_E_BUSY; }
 
@@ -281,7 +289,7 @@ void page_profile_build(const MkwUiBuilder *b, void *user) {
     }
 
     char host[200], text[400];
-    account_server_host(s.server, host, sizeof host);
+    mkwmp_account_where(&s, host, sizeof host);
     int has_account = seatapi_name_ok(s.name) && s.has_pin;
     int busy = a->busy != 0;
     int said = a->seq && F.quiet != a->seq + 1 && result_string(a->result, a->op);
@@ -324,7 +332,9 @@ void page_profile_build(const MkwUiBuilder *b, void *user) {
             line(b, MKW_UI_TONE_WARN, del ? S_DELETE_BODY : S_SIGN_OUT_BODY, s.name, host);
             if (b->button(b, del ? "profile.delete_yes" : "profile.sign_out_yes", T(del ? S_DELETE_YES : S_SIGN_OUT_YES),
                           MKW_UI_BUTTON_DANGER)) {
-                sent(del ? account_delete() : account_sign_out());
+                int posted = del ? account_delete() : account_sign_out();
+                if (del && posted) voicedev_mutes_forget();
+                sent(posted);
                 F.confirm = CONFIRM_NONE;
             }
             if (b->button(b, "profile.cancel", T(S_CANCEL), MKW_UI_BUTTON_NORMAL)) F.confirm = CONFIRM_NONE;

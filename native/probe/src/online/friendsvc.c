@@ -13,7 +13,7 @@
 
 typedef struct Ident {
     int why;                          // FRIENDSVC_ON when there is an account to sign in with, else why not
-    char base[256];                   // the server's base URL
+    char base[300];                   // the accounts address (seatapi_accounts_base)
     char name[SEATAPI_NAME_MAX + 1];
     char pin[SEATAPI_PIN_LEN + 2];
 } Ident;
@@ -152,7 +152,7 @@ static void ident_read(Ident *id) {
         id->why = FRIENDSVC_OTHER_NETWORK;
         return;
     }
-    if (!server[0] || !seatapi_base(server, id->base, sizeof id->base) || !seatapi_name_ok(name) || !seatapi_pin_ok(pin)) {
+    if (!online_core_accounts(id->base, sizeof id->base) || !seatapi_name_ok(name) || !seatapi_pin_ok(pin)) {
         id->base[0] = 0;
         id->why = FRIENDSVC_NO_ACCOUNT;
         return;
@@ -168,13 +168,32 @@ static int ident_same(const Ident *a, const Ident *b) {
 
 // Ends the presence of the account in use, when there is one: friends see the player offline at once.
 static void presence_end(void) {
-    char base[256], token[160];
+    char base[300], token[160];
     plat_lock(&g_lock);
     snprintf(base, sizeof base, "%s", g_id.base);
     snprintf(token, sizeof token, "%s", g_token);
     g_token[0] = 0;
     plat_unlock(&g_lock);
     if (token[0] && base[0]) seatapi_presence_end(base, token);
+}
+
+// ---- what is played, for an Identity Provider
+static int32_t g_playing;
+static void activity_tell(const char *base, const char *token) {
+    if (!token[0] || !seatapi_is_identity(base)) return;
+    char server[256] = "";
+    online_core_setting_get("server", server, sizeof server);
+    int on = plat_load(&g_playing) && server[0];
+    SeatApiResult r = seatapi_activity(base, token, on ? "mkwmp" : NULL, on ? server : NULL, 0);
+    if (!ok_status(r.status)) online_core_log("friends: the activity was not taken: %d %s", r.status, r.code);
+}
+static void job_playing(void *arg) {
+    (void)arg;
+    char base[300], token[160];
+    if (friendsvc_presence(base, sizeof base, token, sizeof token)) activity_tell(base, token);
+}
+void friendsvc_playing(int on) {
+    if (plat_xchg(&g_playing, on != 0) != (on != 0)) online_core_post(job_playing, NULL);
 }
 
 int friendsvc_presence(char *base, size_t base_cap, char *token, size_t token_cap) {
@@ -394,6 +413,7 @@ static void service(void *arg) {
             snprintf(g_token, sizeof g_token, "%s", token);
             plat_unlock(&g_lock);
             if (plat_load(&g_quit)) break;   // the stop ends this presence too
+            if (plat_load(&g_playing)) activity_tell(now.base, token);
         }
         if (last_poll && t - last_poll < (uint64_t)g_min_gap_ms) {   // a busy server answers every poll at once
             if (pause_ms((uint32_t)((uint64_t)g_min_gap_ms - (t - last_poll)))) break;

@@ -18,7 +18,7 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 sys.dont_write_bytecode = True   # importing build.py must not leave __pycache__ in the tree
 sys.path.insert(0, str(HERE))
-from build import SOURCES  # noqa: E402  (the Windows build's list: new core files are picked up from there)
+from build import CORE_FLAGS, SOURCES, source  # noqa: E402  (the Windows build's list: new core files are picked up from there)
 
 SRC = HERE / "src"
 BUILD = HERE / "build"
@@ -47,7 +47,7 @@ def main():
         "-Wall", "-Wextra", "-Werror",
         "-Wl,--no-undefined",
         "-o", str(out),
-    ] + [str(SRC / s) for s in core] + [str(STUB), "-lpthread", "-ldl"]
+    ] + CORE_FLAGS + [source(s) for s in core] + [str(STUB), "-lpthread", "-ldl"]
     print("+", " ".join(cmd))
     r = subprocess.run(cmd)
     if r.returncode != 0:

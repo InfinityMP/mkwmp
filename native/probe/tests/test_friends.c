@@ -1,10 +1,10 @@
 // Friend list: uuid5 / account ids against python's uuid module, the launcher's JSON, and the
 // nn::friends::Friend structs GetFriendList hands to the game.
 //
-//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"
-//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -o scratch\test_friends.exe `
+//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"; $n = "npln\mod-core\src"
+//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$n -I$n\online -o scratch\test_friends.exe `
 //       native\probe\tests\test_friends.c $s\friends.c $s\uuid5.c $s\launcher.c $s\seat.c $s\config.c $s\notify.c `
-//       $s\lobby_ca.c $s\log.c $s\plat_win.c $s\plat_net_win.c -lws2_32
+//       $s\lobby_ca.c $s\log.c $n\plat_win.c $n\plat_net_win.c -lws2_32
 //   scratch\test_friends.exe
 #undef NDEBUG
 #include <assert.h>

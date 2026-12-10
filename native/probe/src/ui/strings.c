@@ -92,6 +92,14 @@ const char *mkwmp_str(const char *text) {
     return t && t[0] && t[0] != '\001' && fits(t, en) ? t : en;   // \001: K()'s mark, never a text
 }
 
+// The shared mod core's texts (npln/mod-core): its keys and English come apart, and the catalogs hold them like ours.
+const char *npln_tr(const char *key, const char *en) __attribute__((format_arg(2)));
+const char *npln_tr(const char *key, const char *en) {
+    const MkwUiApi *ui = g_api;
+    const char *t = ui ? ui->text(ui->ctx, key, NULL) : NULL;
+    return t && t[0] && t[0] != '\001' && fits(t, en) ? t : en;
+}
+
 void mkwmp_str_localize(void *dst, const void *src, size_t bytes) {
     const char *const *from = src;
     const char **to = dst;

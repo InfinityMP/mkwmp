@@ -301,6 +301,7 @@ int mkwmp_page_servers_register(int order) {
     char dir[460] = "";
     if (mod[0]) snprintf(dir, sizeof dir, "%s/data", mod);
     servers_set_dir(dir);
+    servers_set_default_beholder("https://beholder.anarqz.dev");
     int ok = ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_CONTENT, .id = "hidden-servers", UI_TITLE(kHiddenEn.title),
                                  .build = build_hidden});
     ok &= ui_nav((MkwUiNavItem){.page = "options", .id = "servers", UI_LABEL(kServersEn.title), .icon = ui_icon("globe"),

@@ -28,6 +28,7 @@ the host's, with its PS5 toolchain.
 import argparse
 import hashlib
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -38,7 +39,9 @@ import urllib.request
 HERE = pathlib.Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE))
+from build import INCLUDES, PRODUCT, source  # noqa: E402
 from build_plugin import BACKEND, PLUGIN_ONLY, core  # noqa: E402
+from modcore import product_defines  # noqa: E402
 
 SRC = HERE / "src"
 OUT = HERE / "build" / "builtin"
@@ -116,12 +119,13 @@ def sources():
 
 
 def rel(p):
-    return pathlib.Path(p).relative_to(HERE).as_posix()
+    """p from this folder: the shared mod core's files are under ../../npln/mod-core/src."""
+    return pathlib.Path(os.path.relpath(p, HERE)).as_posix()
 
 
 def manifest(version, mbedtls):
-    common = [f"src/{s}" for s in sources()]
-    for s in common + [f"src/{s}" for s in PS5 + LINUX]:
+    common = [rel(source(s)) for s in sources()]
+    for s in common + [rel(source(s)) for s in PS5 + LINUX]:
         if not (HERE / s).is_file():
             sys.exit(f"build_builtin.py: {s} is missing")
     return {
@@ -129,17 +133,18 @@ def manifest(version, mbedtls):
         "init": "mkw_plugin_init",
         "ui_init": "mkw_ui_init",   # the mod's pages, drawn by the host's runtime (mkw_ui.h, the "ui" extension)
         "sources": common,
-        "include": ["src", "src/online", "src/ui"],
-        "defines": ["MKWMP_BUILTIN=1", f'MKWMP_VERSION="{version}"'],
+        "include": ["src", "src/online", "src/ui"] + [rel(i) for i in INCLUDES],
+        "defines": ["MKWMP_BUILTIN=1", "NPLN_BUILTIN=1", f'MKWMP_VERSION="{version}"']
+                   + [d.removeprefix("-D") for d in product_defines(**PRODUCT)],
         "cflags": ["-Wno-unused-parameter"],
         "targets": {
             "ps5": {
-                "sources": [f"src/{s}" for s in PS5] + [rel(OUT / "gen" / "cacert.c"), rel(mbedtls) + "/library/*.c"],
+                "sources": [rel(source(s)) for s in PS5] + [rel(OUT / "gen" / "cacert.c"), rel(mbedtls) + "/library/*.c"],
                 "include": [rel(mbedtls) + "/include"],
                 # entropy from the console's generator (plat_tls_mbedtls.c mbedtls_hardware_poll): no /dev/urandom asked
                 "defines": ["MBEDTLS_CONFIG_FILE=\"mkwmp_mbedtls_config.h\""],
             },
-            "linux": {"sources": [f"src/{s}" for s in LINUX]},
+            "linux": {"sources": [rel(source(s)) for s in LINUX]},
         },
     }
 
@@ -147,7 +152,6 @@ def manifest(version, mbedtls):
 def check(zig, m):
     """Every PS5 source compiled for x86_64-freebsd (syntax and types; nothing is linked)."""
     import glob
-    import os
     t = m["targets"]["ps5"]
     files = []
     for g in m["sources"] + t["sources"]:

@@ -26,7 +26,7 @@ int npln_curl_socket_overrides(void);
 // The host socket behind a descriptor the probe gave the game (PLAT_NO_SOCK when it is not one). Declared for the
 // files that work with sockets: they include plat_net.h first (Winsock has to come before windows.h, so this header
 // does not pull it in for the others).
-#ifdef MKWMP_PLAT_NET_H
+#ifdef NPLN_PLAT_NET_H
 PlatSock npln_guest_socket(int fd);
 #endif
 

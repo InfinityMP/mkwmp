@@ -56,6 +56,10 @@ RUNTIME_CODE = {"pt-PT": "pt"}
 RUNTIME_LANGUAGES = ["en", "ja", "fr", "de", "it", "es", "nl", "pt", "pt-BR", "ru", "zh-Hans", "zh-Hant", "ko", "es-419",
                      "ca", "gl", "eu", "pl", "tr", "uk", "th", "vi", "id", "ar", "hi"]
 SCAN_DIRS = [os.path.join(PROBE, "src", "ui"), os.path.join(PROBE, "src", "online")]
+# the shared mod core's sources with texts (the submodule npln/), and the names build.py's PRODUCT gives them
+MODCORE = os.path.join(ROOT, "npln", "mod-core", "src", "online")
+MODCORE_FILES = ["bugreport.c", "update.c"]
+PRODUCT = {"NPLN_PRODUCT_ID": "mkwmp", "NPLN_PRODUCT_NAME": "MKWMP", "REPO": "InfinityMP/mkwmp"}
 
 # the runtime's limits for a catalog (mkw_ui.h)
 KEY = re.compile(r"^[A-Za-z0-9._\-:/]{1,63}$")
@@ -140,15 +144,16 @@ def c_unescape(body):
 
 
 LITERAL = r'"(?:[^"\\\n]|\\.)*"'
-RUN = r"(?:%s|DOT|STAR)(?:\s*(?:%s|DOT|STAR))*" % (LITERAL, LITERAL)
+NAMES = "|".join(["DOT", "STAR", *PRODUCT])
+RUN = r"(?:%s|%s)(?:\s*(?:%s|%s))*" % (LITERAL, NAMES, LITERAL, NAMES)
 # K("key", "text" ...) and TR("key", "text" ...): the text is a run of adjacent literals and DOT / STAR
 USE = re.compile(r'\b(K|TR)\(\s*"([^"\\\n]*)"\s*,\s*(%s)\s*\)' % RUN)
-ANY_USE = re.compile(r"\b(?:K|TR)\(")
+ANY_USE = re.compile(r"(?<!#define )\b(?:K|TR)\(")
 
 
 def run_text(run, macros):
     out = ""
-    for m in re.finditer(r"%s|DOT|STAR" % LITERAL, run):
+    for m in re.finditer(r"%s|%s" % (LITERAL, NAMES), run):
         t = m.group(0)
         out += c_unescape(t[1:-1]) if t[0] == '"' else macros[t]
     return out
@@ -160,11 +165,11 @@ def source_files():
         for name in sorted(os.listdir(d)):
             if name.endswith(".c"):
                 files.append(os.path.join(d, name))
-    return files
+    return files + [os.path.join(MODCORE, name) for name in MODCORE_FILES]
 
 
 def read_macros():
-    macros = {}
+    macros = dict(PRODUCT)
     for d in SCAN_DIRS:
         for name in sorted(os.listdir(d)):
             if name.endswith((".c", ".h")):

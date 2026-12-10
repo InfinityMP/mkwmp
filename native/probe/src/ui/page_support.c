@@ -70,6 +70,14 @@ static void home_update(void) {
     }
 }
 
+void mkwmp_support_runtime(void) {
+    static const char *const kLogs[] = {"mkw.log", "launcher.log", "setup.log", "warm.log", NULL};
+    static const char *const kOldLogs[] = {"mkw.1.log", "mkw.2.log", "mkw.3.log", "mkw.4.log", NULL};
+    static const char *const kGameFiles[] = {"mkw.ini", "setup-state.json", NULL};
+    bugreport_set_runtime(&(BugReportRuntime){.log_dir = "logs", .logs = kLogs, .old_logs = kOldLogs,
+                                              .game_files = kGameFiles, .settings = "mkw.ini", .perf_log = 1});
+}
+
 static void job_read(void *arg) {
     (void)arg;
     char v[8] = "";
@@ -204,6 +212,7 @@ static void build(const MkwUiBuilder *b, void *user) {
 }
 
 int mkwmp_page_support_register(int order) {
+    mkwmp_support_runtime();
     plat_store(&g_read, 0);
     plat_store(&g_state, IDLE);
     g_home = 0;

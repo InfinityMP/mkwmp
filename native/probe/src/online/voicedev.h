@@ -117,6 +117,9 @@ int voicedev_is_muted(uint64_t account);
 int voicedev_mute(uint64_t account, const char *name, int muted);
 // Reads the list from the settings again (a page came on screen). Queued.
 void voicedev_mutes_reload(void);
+// Called right after account_delete(): the worker runs both in that order. Once the profile is deleted, the players it
+// muted are forgotten with it.
+void voicedev_mutes_forget(void);
 
 // The account id the server and the lobby derive from a name (friends.c's friends_account_id, the same bytes).
 uint64_t voicedev_account_of(const char *name);

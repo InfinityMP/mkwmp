@@ -1,12 +1,12 @@
 // Real Winsock integration test for the gRPC wakeup descriptor, the socket bridge and (it #includes npln.c) the
 // per-build logic of profile_dispatch.
 //
-//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"
-//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -o scratch\test_bridge.exe `
+//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"; $n = "npln\mod-core\src"
+//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$n -I$n\online -o scratch\test_bridge.exe `
 //       native\probe\tests\test_bridge.c native\probe\tests\stub_coff.c $s\log.c $s\breadcrumbs.c $s\config.c $s\notify.c `
 //       $s\friends.c $s\lobby_ca.c $s\nextendo.c $s\seat.c $s\voice.c $s\guesthook.c $s\gameaddrs.c $s\nxfriends.c `
 //       $s\kartrace.c $s\roster.c $s\rosterhook.c $s\launcher.c $s\uuid5.c $s\achook.c $s\anticheat.c $s\grpchook.c `
-//       $s\grpctrace.c $s\hacks.c $s\plat_win.c $s\plat_net_win.c -lws2_32
+//       $s\grpctrace.c $s\hacks.c $n\plat_win.c $n\plat_net_win.c -lws2_32
 //   scratch\test_bridge.exe
 #undef NDEBUG
 #include <assert.h>

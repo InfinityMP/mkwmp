@@ -11,6 +11,9 @@
 
 #define MKWMP_DEBUG_SETTING "debug_mode"
 
+// Names mkw-recomp's logs and settings file to online/bugreport.h: before any report or perflog_* call.
+void mkwmp_support_runtime(void);
+
 // Registers the entry options/support at order. 1 done (also when nothing is registered on a console).
 int mkwmp_page_support_register(int order);
 // 1 when the value of the setting turns Debug Mode on ("1").

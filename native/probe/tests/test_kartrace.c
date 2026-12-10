@@ -2,10 +2,10 @@
 // what hangs off it (LapChecker and course scale, player table, kart lookup tree, position table) from fake guest
 // memory laid out with the 1.8.0 row's offsets, the watchdog's rules, change events and the log line.
 //
-//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"
-//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -o scratch\test_kartrace.exe `
+//   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"; $n = "npln\mod-core\src"
+//   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$n -I$n\online -o scratch\test_kartrace.exe `
 //       native\probe\tests\test_kartrace.c native\probe\tests\stub_coff.c $s\kartrace.c $s\gameaddrs.c `
-//       $s\guesthook.c $s\log.c $s\plat_win.c
+//       $s\guesthook.c $s\log.c $n\plat_win.c
 //   scratch\test_kartrace.exe
 #include "../src/gameaddrs.h"
 #include "../src/guesthook.h"

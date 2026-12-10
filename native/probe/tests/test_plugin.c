@@ -188,7 +188,7 @@ int main(int argc, char **argv) {
 
     MkwPluginApi api = {
         // a release after the last one the mod was checked on, as git describe names a build between tags: accepted
-        .size = sizeof api, .version = MKW_PLUGIN_API_VERSION, .port_version = "0.1.23-4-gabcdef0", .game_version = "1.8.0",
+        .size = sizeof api, .version = MKW_PLUGIN_API_VERSION, .port_version = "0.1.25-4-gabcdef0", .game_version = "1.8.0",
         .game_id = "00", .mod_dir = dir, .mod_name = "mkwmp",
         .log = fake_log, .cfg_get = fake_cfg_get, .guest_modules = fake_guest_modules,
         .guest_symbol = fake_guest_symbol, .module_base = fake_module_base,
@@ -268,7 +268,7 @@ int main(int argc, char **argv) {
     assert(strstr(text, "runtime resolved from the plugin API"));
     assert(strstr(text, "overrides registered"));
     assert(strstr(text, "plugin: game 1.8.0 loaded"));
-    assert(strstr(text, "mkw-recomp 0.1.23-4-gabcdef0 is newer than 0.1.22"));   // accepted, and said
+    assert(strstr(text, "mkw-recomp 0.1.25-4-gabcdef0 is newer than 0.1.24"));   // accepted, and said
     printf("mkwmp.log written in mod_dir (%zu bytes), mkwmp.env applied:\n%s", strlen(text), text);
 
     assert(strstr(text, "runtime without mod settings (plugin API 1)"));
@@ -294,12 +294,12 @@ int main(int argc, char **argv) {
             const char *m = NULL;
             if (init(&nat, MKW_PLUGIN_API_VERSION, &m)) _exit(30);
             if (fake_ui_extension_calls() != 1) _exit(31);
-            if (fake_ui_count(MKW_UI_ANY) != 30 || fake_ui_refusals()) _exit(32);   // tests/test_ui_core.c has the list
+            if (fake_ui_count(MKW_UI_ANY) != 33 || fake_ui_refusals()) _exit(32);   // tests/test_ui_core.c has the list
             if (!fake_ui_has(MKW_UI_PAGE, "options") || !fake_ui_has(MKW_UI_TAB, "online") ||
                 !fake_ui_has(MKW_UI_HOME_ITEM, "friends"))
                 _exit(33);
             // the runtime's call after mkw_plugin_init returned 0, with the same table: nothing twice
-            if (ui_init(fake_ui_api(), MKW_UI_VERSION, &m) || fake_ui_count(MKW_UI_ANY) != 30) _exit(34);
+            if (ui_init(fake_ui_api(), MKW_UI_VERSION, &m) || fake_ui_count(MKW_UI_ANY) != 33) _exit(34);
             char lp[700];
             snprintf(lp, sizeof lp, "%s/mkwmp.log", dir);
             static char t3[1 << 16];
@@ -314,7 +314,7 @@ int main(int argc, char **argv) {
         waitpid(child, &st, 0);
         if (!WIFEXITED(st) || WEXITSTATUS(st)) fprintf(stderr, "child: status %d\n", WIFEXITED(st) ? WEXITSTATUS(st) : -1);
         assert(WIFEXITED(st) && WEXITSTATUS(st) == 0);
-        printf("a table with the \"ui\" extension: native mode, 30 registrations, removed at on_close\n");
+        printf("a table with the \"ui\" extension: native mode, 33 registrations, removed at on_close\n");
     }
 
     // ---- the plugin's own sign-in with the launcher's settings, against the fake seat server

@@ -242,10 +242,10 @@ static int g_set_up;           // the last decide_settings set a network up (a s
 static int g_camera;           // use_camera ran: the camera was installed for an MKWMP server at the start
 
 // The settings a decision reads, as one string: what the player can change in the mod's pages (the network, the
-// server, the account, the consent). Kept in memory only, never logged (the PIN is in it).
-enum { SETUP_KEY_MAX = 512 };
+// server and the Identity Provider it names, the account, the consent). Kept in memory only, never logged (the PIN is in it).
+enum { SETUP_KEY_MAX = 800 };
 static void setup_key(const MkwPluginApi *api, char *out, size_t cap) {
-    static const char *const keys[] = {"play_on", "server", "pin_name", "pin", "consent18", "nx_pid"};
+    static const char *const keys[] = {"play_on", "server", "identity", "pin_name", "pin", "consent18", "nx_pid"};
     size_t n = 0;
     out[0] = 0;
     for (size_t i = 0; i < sizeof keys / sizeof keys[0] && n + 1 < cap; i++) {
@@ -308,6 +308,10 @@ static int decide_settings(const MkwPluginApi *api) {
     g_needs_setup = 0;
     SeatdConfig c = {0};
     seatapi_base(server, c.server, sizeof c.server);
+    char identity[256] = "";   // the server's Identity Provider, when it names one: the account is there
+    api->setting_get("identity", identity, sizeof identity);
+    if (!seatapi_accounts_base(c.server, identity, c.accounts, sizeof c.accounts))
+        snprintf(c.accounts, sizeof c.accounts, "%s", c.server);
     snprintf(c.name, sizeof c.name, "%s", name);
     snprintf(c.pin, sizeof c.pin, "%s", pin);
     c.voice = voice_on;
@@ -610,6 +614,7 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
     }
 #ifndef MKWMP_BUILTIN
     // Options > Support > Performance log: this run's slow-frame dumps only (each run names them by frame)
+    mkwmp_support_runtime();
     if (perflog_state(NULL) == 1) {
         perflog_fresh(NULL);
         mkwmp_log("plugin: Performance log is on (mkw.ini): frame timings in logs/mkw.log, slow frames in logs/perf");

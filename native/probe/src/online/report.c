@@ -14,7 +14,7 @@ const char *const kReportReasons[REPORT_REASONS] = {SEATAPI_REPORT_REASONS};
 
 static PlatLock g_lock = PLAT_LOCK_INIT;
 static ReportView g_view;
-static char g_of[256 + SEATAPI_NAME_MAX + 2];   // the server and the name the view is of
+static char g_of[300 + SEATAPI_NAME_MAX + 2];   // the server and the name the view is of
 static struct {
     char name[SEATAPI_NAME_MAX + 1], reason[16], kind[8];
     char details[4 * SEATAPI_REPORT_DETAILS_MAX + 1];
@@ -59,7 +59,7 @@ void report_reset(void) {
 
 static void job(void *arg) {
     int action = (int)(uintptr_t)arg, has = 0, known = 0, kinds = -1;
-    char base[256] = "", token[160] = "", of[sizeof g_of], name[SEATAPI_NAME_MAX + 1], reason[16], kind[8];
+    char base[300] = "", token[160] = "", of[sizeof g_of], name[SEATAPI_NAME_MAX + 1], reason[16], kind[8];
     static char details[sizeof g_job.details];   // the worker's
     OnlineSnapshot s;
     SeatApiReport report = {0};
@@ -73,7 +73,7 @@ static void job(void *arg) {
     if (friendsvc_presence(base, sizeof base, token, sizeof token)) {
         if (action == REPORT_GET) {
             SeatApiStatus status;
-            if (seatapi_status(base, &status).status == 200) {
+            if (seatapi_status(s.server, &status).status == 200) {   // the game server says the kinds
                 kinds = status.report_kinds;
                 free(status.lobby_ca);
             }
