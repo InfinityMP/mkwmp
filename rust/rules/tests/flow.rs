@@ -1284,6 +1284,43 @@ fn a_search_during_a_race_waits_for_its_end() {
     assert_eq!(w.core.counts()["Normal24"].players, 4);
 }
 
+/// Live on 2026-12-10: a newcomer the 22-player lobby had no room for opened another, and the one who waited for the
+/// first lobby's race went there too.
+#[test]
+fn who_waits_keeps_the_place_when_another_lobby_opens() {
+    let w = World::new(Policy::default());
+    let (mut a, b, ussids, session) = pair(&w, "Normal24");
+    let mut others: Vec<Player> = (0..20).map(|i| sign_in(&w, &dev_ticket(&format!("Player{i}")))).collect();
+    for p in &mut others {
+        search(&w, p, "Normal24");
+        assert_eq!(lobby_name(p), session);
+        join_session(&w, p);
+    }
+    let race = start_race(&w, &mut a, &ussids, "k1");
+    let mut c = sign_in(&w, &dev_ticket("Caio"));
+    search(&w, &mut c, "Normal24");
+
+    // 22 seated and a seat kept for Caio: two on one console do not fit.
+    let mut d = sign_in(&w, &dev_ticket("Duda"));
+    let player = Msg::new().bytes(1, "tenants/current/users/current").bytes(2, "attrs");
+    let body = Msg::new()
+        .msg(2, &Msg::new().bytes(2, "tenants/current/matchmakingConfigs/Normal24").msg(4, &player).msg(4, &player))
+        .into_bytes();
+    let reply = w.unary(d.conn, CREATE, Some(&d.token), &body).unwrap();
+    let name = wire::str_field(&reply, 1).unwrap().unwrap();
+    d.ticket = format!("tenants/current/matchmakingTickets/{}", name.rsplit('/').next().unwrap());
+    let (_, rx) = w.call(d.conn, TRACK, Some(&d.token), Some(&Msg::new().bytes(1, &d.ticket).into_bytes()), true);
+    d.track = Some(rx);
+    w.advance(15.0);
+    assert_ne!(lobby_name(&mut d), session);
+    join_session(&w, &mut d);
+    still_searching(&mut c);
+
+    finish_race(&w, &[(&a, ussids[0]), (&b, ussids[1])], &race);
+    w.advance(1.0);
+    assert_eq!(lobby_name(&mut c), session);
+}
+
 /// Live 2026-12-10: the game opens the results of a knockout tour's six rounds at once, at its start.
 #[test]
 fn nobody_enters_a_knockout_tour_between_two_rounds() {
