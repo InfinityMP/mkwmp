@@ -13,7 +13,7 @@ This page describes what the project is and is not. It is not legal advice.
   components (all open source) are listed in [NOTICE.md](../NOTICE.md).
 - **No game content.** The current source tree and the release downloads contain no game code, decompiled code,
   game assets, art, music, fonts, game files, encryption keys or firmware.
-- **Specifications, not copies.** The `.proto` files in `contracts/` describe the messages the game client sends
+- **Specifications, not copies.** The `.proto` files in `npln/contracts/` describe the messages the game client sends
   and accepts, so that an independent server can interoperate with it. They are written by MKWMP.
 
 ## What you need, and what MKWMP doesn't do

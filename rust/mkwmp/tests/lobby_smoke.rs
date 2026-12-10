@@ -280,7 +280,8 @@ fn session_of(assignment: &[u8]) -> String {
 async fn two_players_reach_a_session_through_the_real_process() {
     let (lobby, cert) = start();
     let mut a = sign_in(&lobby, &cert, "dev").await;
-    let mut b = sign_in(&lobby, &cert, lobby::users::SECOND_LOCAL_TOKEN).await;
+    product::install(mkwmp_rules::PRODUCT);
+    let mut b = sign_in(&lobby, &cert, &lobby::users::second_local_token()).await;
     assert_ne!(a.uid, b.uid);
 
     let mut ta = search(&mut a, "Battle24").await;

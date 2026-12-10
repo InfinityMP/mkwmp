@@ -4,7 +4,8 @@
 FROM rust:1-bookworm AS build
 WORKDIR /src
 COPY rust/ rust/
-COPY contracts/ contracts/
+# the shared engine, a git submodule (git submodule update --init)
+COPY npln/ npln/
 # One fixed cache id for the registry and one for the build dir.
 RUN --mount=type=cache,id=mkwmp-cargo-registry,target=/usr/local/cargo/registry \
     --mount=type=cache,id=mkwmp-cargo-target,target=/src/rust/target \

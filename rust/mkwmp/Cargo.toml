@@ -1,6 +1,6 @@
 [package]
 name = "mkwmp"
-version = "0.1.0"
+version.workspace = true
 edition.workspace = true
 license.workspace = true
 
@@ -10,28 +10,22 @@ name = "server"
 path = "src/main.rs"
 
 [dependencies]
-config.workspace = true
-seat = { path = "../seat" }
-beholder = { path = "../beholder" }
-lobby = { path = "../lobby" }
-gateway = { path = "../gateway" }
-tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "ansi"] }
+mkwmp-rules = { path = "../rules" }
+npln-server.workspace = true
 tokio.workspace = true
-reqwest = { version = "0.12", default-features = false, features = ["json"] }
-serde_json = "1"
-ticket = { path = "../ticket" }
-# `mkwmp host`: keys and the lobby's certificate
-rand = "0.8"
-rsa = "0.9"
-rcgen = { version = "0.13", default-features = false, features = ["pem", "ring"] }
-rustls-pki-types = "1"
-time = "0.3"
 
 [dev-dependencies]
-axum = "0.7"
+lobby.workspace = true
+gateway = { path = "../../npln/rust/gateway" }
+config = { path = "../../npln/rust/config" }
+product.workspace = true
 tokio = { version = "1", features = ["full"] }
+axum = "0.7"
+serde_json = "1"
 h2 = "0.4"
 http = "1"
 bytes = "1"
+rcgen = { version = "0.13", default-features = false, features = ["pem", "ring"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-pki-types = "1"
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }

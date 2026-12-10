@@ -146,7 +146,7 @@ Ports: TCP 7000, 8905, 8906 and UDP 3478, 8907, 10025, 49152–49407.
 ## 3. Linux server: Docker Compose
 
 Docker runs the same `server host`. Use any Linux machine with Docker, for example a small VM (1 vCPU, 1 GB). Host networking is required, so the lobby sees each player's real address. Docker Desktop on macOS or Windows can't provide that; on those systems, use the program from section 2 instead.
-    git clone https://github.com/InfinityMP/mkwmp && cd mkwmp
+    git clone --recurse-submodules https://github.com/InfinityMP/mkwmp && cd mkwmp
     cp .env.example .env              # set MKWMP_PUBLIC_IP (and the name / seat count)
     docker compose up -d --build
 
@@ -189,7 +189,7 @@ To lock an abusive player out, `reset-pin` their gamertag (their PIN stops worki
 
 **Voice and camera.** Voice chat and camera pictures are relayed only inside friend rooms; matchmade lobbies get none. A camera picture goes only to mutual friends in the room who asked for it (at most 4 each). The relay forwards both without decoding or storing them. `[lobby] video = false` turns cameras off on your server; `voice_port = 0` turns off both.
 
-**Your players' data.** As the host you hold their gamertags, PIN hashes, friends and reports, and your logs can hold their IP addresses. The server's default [privacy policy](../rust/seat/src/privacy-default.md) is a starting point for your own: tell your players what you keep and for how long. Unused gamertags are deleted after `[registry] expire_days` (30). Backups you make hold the same data.
+**Your players' data.** As the host you hold their gamertags, PIN hashes, friends and reports, and your logs can hold their IP addresses. The server's default [privacy policy](https://github.com/InfinityMP/NobodyPlaysLonelyNow/blob/main/rust/identity/src/privacy-default.md) is a starting point for your own: tell your players what you keep and for how long. Unused gamertags are deleted after `[registry] expire_days` (30). Backups you make hold the same data.
 
 **Backup:** everything is in the `mkwmp-data` volume (`registry.db` and `keys/`). For a consistent copy, stop the seat server first:
 
@@ -197,7 +197,7 @@ To lock an abusive player out, `reset-pin` their gamertag (their PIN stops worki
     docker run --rm -v mkwmp_mkwmp-data:/data -v "$PWD":/out debian tar czf /out/mkwmp-data.tgz -C /data .
     docker compose start server
 
-**Update:** `git pull && docker compose up -d --build`.
+**Update:** `git pull && git submodule update --init && docker compose up -d --build`.
 
 ## 4. A Linux VM with systemd, by hand
 
@@ -207,7 +207,7 @@ To lock an abusive player out, `reset-pin` their gamertag (their PIN stops worki
        useradd --system --home-dir /opt/mkwmp --shell /usr/sbin/nologin mkwmp
        install -d -o mkwmp -g mkwmp /opt/mkwmp/{bin,config,keys}
 
-3. **Build and install the binary.** Build a static Linux binary, for example with `cargo zigbuild --release --manifest-path rust/Cargo.toml -p mkwmp --target x86_64-unknown-linux-musl` (the binary is `rust/target/x86_64-unknown-linux-musl/release/server`), and copy it to `/opt/mkwmp/bin/server`.
+3. **Build and install the binary.** Fetch the engine (`git submodule update --init`), then build a static Linux binary, for example with `cargo zigbuild --release --manifest-path rust/Cargo.toml -p mkwmp --target x86_64-unknown-linux-musl` (the binary is `rust/target/x86_64-unknown-linux-musl/release/server`), and copy it to `/opt/mkwmp/bin/server`.
 4. **Create the keys.** The simplest way is `server host --init-only --data /opt/mkwmp/data --public-ip <IPv4>`. It writes the keys and a complete `server.toml` there, so you can skip to step 6 and point the units at that file. To create them by hand instead:
    - **Ticket signing key:** run `/opt/mkwmp/bin/server keygen k1`. Save line 2 as `/opt/mkwmp/keys/seat-ed25519.key`. Line 4 is the `public_keys` entry.
    - **Lobby token:** `openssl rand -hex 32 > /opt/mkwmp/keys/lobby-tokens.txt`.

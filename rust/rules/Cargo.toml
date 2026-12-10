@@ -1,0 +1,19 @@
+# What is Mario Kart World's own in the lobby, and what is MKWMP's own in the names.
+[package]
+name = "mkwmp-rules"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+product.workspace = true
+lobby.workspace = true
+uuid = { version = "1", features = ["v5"] }
+
+[dev-dependencies]
+lobby = { workspace = true, features = ["testkit"] }
+ticket = { path = "../../npln/rust/ticket" }
+ed25519-dalek = "2"
+base64 = "0.22"
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }

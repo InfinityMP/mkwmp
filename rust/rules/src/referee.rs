@@ -16,7 +16,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use uuid::Uuid;
 
-use crate::value::{Document, Fields, Value};
+use lobby::value::{Document, Fields, Value};
 
 pub const REQUEST: &str = "docs/@@RefereeRequest/";
 pub const RESULT: &str = "docs/@@RefereeResult/";

@@ -1,6 +1,8 @@
-# Only rust/ and contracts/ go into the server image.
+# Only rust/ and npln/ go into the server image.
 *
 !rust/
-!contracts/
+!npln/
 !deploy/docker/
 rust/target/
+npln/rust/target/
+npln/mod-core/

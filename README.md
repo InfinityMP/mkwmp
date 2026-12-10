@@ -204,7 +204,10 @@ The PS5 build defines `MKWMP_BUILTIN`. It has its own platform files (`plat_*_ps
 
 **Server**
 
+The server's engine is [NobodyPlaysLonelyNow](https://github.com/InfinityMP/NobodyPlaysLonelyNow), a git submodule in `npln/`.
+
 ```sh
+git submodule update --init      # once, and after a pull that moves it
 cargo build --release --manifest-path rust/Cargo.toml -p mkwmp
 # -> rust/target/release/server   (host | seat | lobby | beholder | keygen | admin)
 
@@ -220,7 +223,8 @@ docker compose build
 ```sh
 python native/probe/build_plugin.py --test-ui                 # the mod's pages, online core and updater (Windows or Linux)
 python native/probe/build_plugin.py --test                    # the plugin against a fake mkw-recomp (Linux)
-cargo test --manifest-path rust/Cargo.toml --workspace         # server: includes end-to-end runs of the real binary
+cargo test --manifest-path rust/Cargo.toml --workspace         # server: the game's rules, end-to-end runs of the real binary
+cargo test --manifest-path npln/rust/Cargo.toml --workspace    # the engine
 ```
 
 ## Repository layout
@@ -229,12 +233,8 @@ cargo test --manifest-path rust/Cargo.toml --workspace         # server: include
 | --- | --- |
 | [`native/`](native) | the MKWMP mod for mkw-recomp (`probe`), and the voice and camera libraries |
 | [`rust/mkwmp`](rust/mkwmp) | the server binary `server`: `host`, `seat`, `lobby`, `beholder`, `keygen`, `admin` |
-| [`rust/seat`](rust/seat) | seat server: gamertags and PINs (SQLite), friends, presence, seats, queue, signed tickets, reports |
-| [`rust/lobby`](rust/lobby) | game-facing lobby logic: matchmaking, sessions, referee, friend rooms |
-| [`rust/gateway`](rust/gateway) | gRPC over HTTP/2 + TLS, TURN relay, NAT responder, voice and camera relay, rate limits |
-| [`rust/beholder`](rust/beholder) | the public server directory |
-| `rust/{config,contracts,ticket}` | server config, generated protocol types, ticket signing |
-| [`contracts/`](contracts) | the protocol definitions (`.proto`) MKWMP's server speaks |
+| [`rust/rules`](rust/rules) | Mario Kart World's rules for the server: game versions, the referee, friend rooms, groups |
+| `npln/` | the shared engine (git submodule): accounts and friends, seats and the queue, the lobby, its transport, the server directory, and the protocol definitions |
 | [`config/`](config) | example server configuration |
 | `compose.yaml`, [`deploy/`](deploy) | Docker Compose stack, Dockerfile, Caddy, systemd units, the cloud setup script |
 | [`assets/`](assets) | MKWMP's art: logos, banners, illustrations, icons, fonts and screenshots |

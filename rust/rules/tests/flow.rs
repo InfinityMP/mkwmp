@@ -21,6 +21,12 @@ const WRITE: &str = "/nn.npln.gamesync.v1.Gamesync/WriteDocuments";
 const GET: &str = "/nn.npln.gamesync.v1.Gamesync/GetDocument";
 const ISSUE: &str = "/nn.npln.gamesync.v1.Gamesync/IssueToken";
 
+/// The lobby as MKWMP's server runs it.
+fn new_core(cfg: CoreConfig, policy: Policy, clock: Arc<dyn Fn() -> f64 + Send + Sync>) -> Core {
+    product::install(mkwmp_rules::PRODUCT);
+    Core::with_rules_and_clock(cfg, policy, Arc::new(mkwmp_rules::WorldRules), clock)
+}
+
 struct World {
     core: Core,
     clock: Arc<AtomicU64>, // milliseconds
@@ -33,14 +39,14 @@ impl World {
     fn new(policy: Policy) -> Self {
         let clock = Arc::new(AtomicU64::new(1_800_000_000_000));
         let c = clock.clone();
-        let core = Core::with_clock(CoreConfig::default(), policy, Arc::new(move || c.load(Ordering::SeqCst) as f64 / 1000.0));
+        let core = new_core(CoreConfig::default(), policy, Arc::new(move || c.load(Ordering::SeqCst) as f64 / 1000.0));
         Self { core, clock, next: AtomicU64::new(1), peers: Default::default() }
     }
 
     fn with_config(cfg: CoreConfig) -> Self {
         let clock = Arc::new(AtomicU64::new(1_800_000_000_000));
         let c = clock.clone();
-        let core = Core::with_clock(cfg, Policy::default(), Arc::new(move || c.load(Ordering::SeqCst) as f64 / 1000.0));
+        let core = new_core(cfg, Policy::default(), Arc::new(move || c.load(Ordering::SeqCst) as f64 / 1000.0));
         Self { core, clock, next: AtomicU64::new(1), peers: Default::default() }
     }
 
@@ -217,7 +223,7 @@ fn ussid_of(session_reply: &[Vec<u8>]) -> i64 {
 fn two_players_match_play_and_leave() {
     let w = World::new(Policy::default());
     let mut a = sign_in(&w, "dev");
-    let mut b = sign_in(&w, lobby::users::SECOND_LOCAL_TOKEN);
+    let mut b = sign_in(&w, &lobby::users::second_local_token());
     assert_ne!(a.uid, b.uid);
     search(&w, &mut a, "Battle24");
     search(&w, &mut b, "Battle24");
@@ -331,7 +337,7 @@ fn two_players_match_play_and_leave() {
 fn pus_host_is_the_first_seated_member_whatever_the_global_numbers() {
     let w = World::new(Policy::default());
     let mut a = sign_in(&w, "dev");
-    let mut b = sign_in(&w, lobby::users::SECOND_LOCAL_TOKEN);
+    let mut b = sign_in(&w, &lobby::users::second_local_token());
     search(&w, &mut b, "Battle24"); // B is seated first
     search(&w, &mut a, "Battle24");
     w.advance(11.0);
@@ -417,7 +423,7 @@ fn production_requires_a_valid_seat_ticket() {
         ticket_keys: vec![format!("k1:{}", key.public_key_b64())],
         ..CoreConfig::default()
     };
-    let core = Core::with_clock(cfg, Policy::default(), Arc::new(|| 1_800_000_000.0));
+    let core = new_core(cfg, Policy::default(), Arc::new(|| 1_800_000_000.0));
     let w = World { core, clock: Arc::new(AtomicU64::new(0)), next: AtomicU64::new(1), peers: Default::default() };
     let sign = |token: &str| {
         let body = Msg::new().bytes(1, "tenants/t").msg(3, &Msg::new().bytes(1, token)).into_bytes();
@@ -726,7 +732,7 @@ fn game_versions_never_meet() {
     assert_eq!(search_as(&w, &mut e, "ClutchSurvival24", true), Err(9));
 
     // New 1.8.0 services answer empty/OK.
-    for path in lobby::STUBS_180 {
+    for path in lobby::STUBS {
         assert_eq!(w.unary(e.conn, path, Some(&e.token), b""), Ok(Vec::new()), "{path}");
     }
 
@@ -1051,7 +1057,7 @@ fn a_game_claiming_another_name_is_banned_and_dropped_at_once() {
     assert!(get(&w, &ana, &ps).is_none());
     // Its streams ended, its tokens are dead, the name and the address can't sign in.
     let ended = drain(&mut bia.kus.as_mut().unwrap().1);
-    assert!(ended.iter().any(|o| matches!(o, Out::End { grpc_status: BANNED, message: Some(m) } if m == lobby::BAN_MESSAGE)), "{ended:?}");
+    assert!(ended.iter().any(|o| matches!(o, Out::End { grpc_status: BANNED, message: Some(m) } if *m == lobby::ban_message())), "{ended:?}");
     let player = Msg::new().bytes(1, "tenants/current/users/current").bytes(2, "attrs");
     let ticket = Msg::new().msg(2, &Msg::new().bytes(2, "tenants/current/matchmakingConfigs/Battle24").msg(4, &player)).into_bytes();
     assert_eq!(w.unary(bia.conn, CREATE, Some(&bia.token), &ticket), Err(BANNED));

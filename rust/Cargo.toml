@@ -1,6 +1,7 @@
+# The MKWMP server: Mario Kart World's rules and MKWMP's identity on the shared NPLN engine (../npln, a git submodule).
 [workspace]
 resolver = "2"
-members = ["config", "contracts", "ticket", "beholder", "seat", "lobby", "gateway", "mkwmp"]
+members = ["rules", "mkwmp"]
 
 [workspace.package]
 version = "1.9.3"
@@ -8,10 +9,7 @@ edition = "2021"
 license = "GPL-3.0-or-later"
 
 [workspace.dependencies]
-tonic = "0.12"
-tonic-build = "0.12"
-prost = "0.13"
-prost-types = "0.13"
+product = { path = "../npln/rust/product" }
+lobby = { path = "../npln/rust/lobby" }
+npln-server = { path = "../npln/rust/server" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
-contracts = { path = "contracts" }
-config = { path = "config" }
