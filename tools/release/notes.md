@@ -1,3 +1,12 @@
+**mkwmp 2.0.1**: public lobbies fill up.
+
+- **Everyone meets in the same lobby.** On MKWMP servers, players looking for the same mode on the same game version now join one lobby until it has 24 players. Only then does another one open. Before, ten players could end up in six lobbies.
+- **A race is running? You wait for it to end.** The game keeps searching and puts you in when the race is over. That can take a few minutes, and longer in Knockout Tour.
+- **Lobbies stay open when the first player leaves.** Before, nobody new could join after that.
+- **Hosting a server?** The change is in the server, so update yours. There is nothing to set up.
+
+---
+
 **mkwmp 2.0.0**: one gamertag for every Infinity game.
 
 - **Your gamertag now works in StarFoxMP too.** On the official server, your gamertag, PIN and friends are kept by Infinity, an account service shared by both games. Servers run by other people can still keep their own accounts. In Options, the provider "MKWMP" is now called "Infinity".
