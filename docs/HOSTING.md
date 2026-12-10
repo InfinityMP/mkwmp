@@ -248,7 +248,9 @@ To lock an abusive player out, `reset-pin` their gamertag (their PIN stops worki
 
 ## 5. Accounts from an Identity Provider (optional)
 
-By default your server keeps its own accounts: players register a gamertag and a PIN on it, and nothing here is needed. With an Identity Provider, players use the account they already have there, with the same friends on every server and game that trusts it. Use a provider only with its operator's agreement.
+By default your server keeps its own accounts: players register a gamertag and a PIN on it, and nothing here is needed. With an Identity Provider, players use the account they already have there, with the same friends on every server and game that trusts it.
+
+**Infinity's provider, `https://id.anarqz.dev`, is open to community servers.** It is the one the official MKWMP and StarFoxMP servers use, so your players keep the gamertag, PIN and friends they have there. This is your choice: your own accounts stay the default. Use any other provider only with its operator's agreement.
 
 Add this to `server.toml`:
 
@@ -256,7 +258,7 @@ Add this to `server.toml`:
     endpoint = "https://mkw.example.net"     # your server's public address, exactly as players reach it
 
     [identity]
-    url = "https://id.example.net"           # the provider's public address, without a path
+    url = "https://id.anarqz.dev"            # the provider's public address, without a path
     # internal_url = "http://127.0.0.1:7999" # only if the provider runs on this same machine
 
 - **`endpoint` is required**, listed or not: the provider signs each player's sign-in for that address alone, so it must be exactly the one players use (`http` or `https`, host, and port if there is one). The server refuses to start without it. If `server.toml` already has an `[announce]` section, as section 1 writes, keep it and only check its `endpoint`. Being listed still depends on `beholder_url`.
@@ -274,7 +276,7 @@ To check it, `curl <your address>/seat/v1/status` must show the provider's addre
 
 Gamertags already registered on your server stay in `registry.db` but are not used while `[identity]` is set, and they are not copied to the provider. `admin` commands on your server only reach what your server keeps.
 
-**PINs of older mods.** MKWMP 2.0.0 and newer send the PIN only to the provider. A 1.9.x mod sends it to your server, which passes it on, so use HTTPS (1.5). If the provider runs on another machine, it sees all those players at your server's address, so together they share the limits for one address: 5 new gamertags an hour, 10 wrong PINs in 15 minutes, and 120 reads a minute. On a busy server some of them will be refused for a while (HTTP 429). Players on 2.0.0 and newer are counted one by one.
+**PINs of older mods.** MKWMP 2.0.0 and newer send the PIN only to the provider. A 1.9.x mod sends it to your server, which passes it on. That means a server's host could see the PINs of those players, and for a shared account that PIN works on every server that uses it: ask your players to update, and use HTTPS (1.5). If the provider runs on another machine, it sees all those players at your server's address, so together they share the limits for one address: 5 new gamertags an hour, 10 wrong PINs in 15 minutes, and 120 reads a minute. On a busy server some of them will be refused for a while (HTTP 429). Players on 2.0.0 and newer are counted one by one.
 
 If the provider is down, players already seated keep playing; new sign-ins and friends wait. How it works, and how to run one: [The Identity Provider](https://github.com/InfinityMP/NobodyPlaysLonelyNow/blob/main/docs/identity-provider.md).
 
