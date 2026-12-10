@@ -22,6 +22,7 @@
 #include "guesthook.h"
 #include "hacks.h"
 #include "kartrace.h"
+#include "natcheck.h"
 #include "nextendo.h"
 #include "nnssl.h"
 #include "nxfriends.h"
@@ -1435,6 +1436,13 @@ static void pia_trace(int send, PlatSock s, unsigned bytes, const struct sockadd
              ntohs(sa->sin_port), bytes);
 }
 
+// A socket's port on this PC (0: not known).
+static unsigned local_port(PlatSock s) {
+    struct sockaddr_in local;
+    plat_socklen_t ll = sizeof local;
+    return getsockname(s, (struct sockaddr *)&local, &ll) ? 0 : ntohs(local.sin_port);
+}
+
 static void ov_pia_sendto(Cpu *c) {
     PlatSock s = fd_get((int)arg_x(c, 0));
     const char *buf = arg_p(c, 1);
@@ -1512,6 +1520,7 @@ static void ov_pia_sendto(Cpu *c) {
     int sent = sendto(s, (const char *)b, (int)len, 0, (struct sockaddr *)&sa, sizeof sa);
     int raw = sent < 0 ? plat_net_errno() : 0;
     if (sent < 0) guest_errno(c) = pia_errno(plat_net_error());
+    if (is_probe) natcheck_sent(b, local_port(s), sent == 16, plat_ms());   // counted only (ui/natwatch.c reports)
     pia_trace(1, s, (unsigned)len, &sa, sent, raw);
     ret_x(c, (uint64_t)(int64_t)sent);
 }
@@ -1531,6 +1540,7 @@ static void ov_pia_recvfrom(Cpu *c) {
     if (!b) { guest_errno(c) = G_EAGAIN; ret_x(c, UINT64_MAX); return; }
     int got = recvfrom(s, (char *)b, (int)(cap < BOUNCE_CAP ? cap : BOUNCE_CAP), 0, (struct sockaddr *)&sa, &addrlen);
     if (got > 0) memcpy(buf, b, (size_t)got);
+    if (got == 16 && !b[0] && !b[1] && !b[2]) natcheck_received(b, local_port(s), plat_ms());
     if (got < 0) {
         int raw = plat_net_errno(), err = plat_net_error();
         guest_errno(c) = pia_errno(err);
@@ -2018,6 +2028,7 @@ static void profile_dispatch(Cpu *c) {
         guest_readable((const void *)(uintptr_t)c->x[1], 7 * sizeof(uint32_t))) {
         uint32_t event[7];
         memcpy(event, (const void *)(uintptr_t)c->x[1], sizeof event);
+        if (event[0] == 4 && event[2] == NATCHECK_ERROR) natcheck_error(plat_ms());   // the game gave up: 2318-0201
         if (event[0])
             mlog("controller event kind=%u detail=%#x/%#x/%#x/%#x/%#x/%#x caller=%#llx",
                         event[0], event[1], event[2], event[3], event[4], event[5], event[6],
