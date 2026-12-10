@@ -1,3 +1,11 @@
+**mkwmp 2.0.2**: public lobbies stay open until they are full.
+
+- **Lobbies no longer split early.** In 2.0.1, a lobby could stop taking players after a few of them failed to connect, and the next search opened a second one. Now a lobby takes players until it has 24.
+- **A change for players who can't connect directly to others.** Some networks need the server to pass the game's traffic along. We changed how the server does that, which may help if you keep getting sent back to the menu right after joining. Please tell us if it still happens.
+- **Hosting a server?** Both changes are in the server, so update yours. There is nothing to set up.
+
+---
+
 **mkwmp 2.0.1**: public lobbies fill up.
 
 - **Everyone meets in the same lobby.** On MKWMP servers, players looking for the same mode on the same game version now join one lobby until it has 24 players. Only then does another one open. Before, ten players could end up in six lobbies.

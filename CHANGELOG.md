@@ -2,6 +2,13 @@
 
 What changed in each MKWMP release, newest first.
 
+## 2.0.2 — 2026-12-10
+
+- Server: a public lobby never closes to newcomers before it is full. In 2.0.1, three players who could not connect after
+  the lobby's first player had left closed it, and the next search opened another lobby.
+- Server: the relay no longer pads the packets it sends to players (UDP does not need it). It may help players whose
+  network needs the relay; not confirmed in the game yet.
+
 ## 2.0.1 — 2026-12-10
 
 - **Public matchmaking fills one lobby.** Players of the same mode and game version now meet in one lobby until it has 24; only then does another open. Before, a lobby took nobody between its start and the end of its first race, and never again once its first player had left, so ten players could sit in six lobbies. Someone who searches during a race waits for it to end and then joins. This is how the server works, with no setting: `capacity`, `maxu`, `rejoin` and `join_window_secs` in `[lobby.policy]` are ignored.
