@@ -80,6 +80,12 @@ impl GameRules for WorldRules {
         "Private24"
     }
 
+    /// CANCELLED, as every released lobby answers. The game probably takes the engine's own answer (the ticket as cancelled,
+    /// and OK) too, but was never seen to.
+    fn cancelled_search_status(&self) -> Option<u32> {
+        Some(lobby::code::CANCELLED)
+    }
+
     /// The creator's own attributes (`rom_id`, `course_id`, `user_name`) plus the integer `rule` = 3 (a group lobby
     /// with the course vote). The game never writes `rule`; without it a joiner reads rule 0, a public race lobby, and
     /// stalls on its way in. Attributes = `{1: entry{1 key, 2 Value}}`.
