@@ -14,6 +14,7 @@
 //     waits, withdraw, the server's refusals), fed as rosterhook.c and achook.c feed them in native mode.
 // Nothing here talks to a real server, and every file is under the folder given.
 #undef NDEBUG
+#include "../src/plat_http.h"
 #include "fake_ui.h"
 
 #include "../src/online/core.h"
@@ -731,6 +732,11 @@ static void test_pages(void) {
     fake_ui_setting("pin_name", "Luz");
     fake_ui_setting("pin", "333333");
     fake_ui_setting("consent18", "1");
+    {   // as the server has it
+        char url[160], out[64];
+        snprintf(url, sizeof url, "%s/test/v1/config", g_server);
+        assert(plat_http("POST", url, NULL, "{\"accept\":[\"Luz\"]}", out, sizeof out, 5000).status == 204);
+    }
     assert(mkwmp_ui_start(fake_ui_api(), "1.7.0-test"));
     WAIT(nx_loaded() && account_read());
     char base[256], token[160];

@@ -237,6 +237,9 @@ static void account(const char *name, const char *pin) {
     fake_ui_setting("pin_name", name);
     fake_ui_setting("pin", pin);
     fake_ui_setting("consent18", "1");
+    char json[64];
+    snprintf(json, sizeof json, "{\"accept\":[\"%s\"]}", name);   // as the server has it
+    fake_post(json);
 }
 // A press on the page that asks the server for something: built again once it ended.
 static void act(void) {

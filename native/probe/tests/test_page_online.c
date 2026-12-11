@@ -11,6 +11,7 @@
 //   - the entries that come later, and the registrations.
 // The seat itself is the game's (seatd.c): the page is told. Nothing here talks to a real server.
 #undef NDEBUG
+#include "../src/plat_http.h"
 #include "fake_ui.h"
 
 #include "../src/online/core.h"
@@ -131,6 +132,11 @@ int main(int argc, char **argv) {
     fake_ui_setting("pin_name", "Luz");
     fake_ui_setting("pin", "333333");
     fake_ui_setting("consent18", "1");
+    {   // as the server has it
+        char url[160], out[64];
+        snprintf(url, sizeof url, "%s/test/v1/config", server);
+        assert(plat_http("POST", url, NULL, "{\"accept\":[\"Luz\"]}", out, sizeof out, 5000).status == 204);
+    }
     assert(mkwmp_ui_start(fake_ui_api(), "test"));
     ready();
     char head[512];

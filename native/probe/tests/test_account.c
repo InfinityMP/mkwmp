@@ -15,6 +15,7 @@
 //     in the middle of an action.
 // The PIN is never in the core's snapshot, and nothing here talks to a real server.
 #undef NDEBUG
+#include "../src/ui/page_online.h"
 #include "fake_ui.h"
 
 #include "../src/online/account.h"
@@ -569,6 +570,14 @@ static void test_page(void) {
     s = snap();
     assert(!s.consent && !s.acct.privacy_accepted && strcmp(s.acct.privacy_version, old_version) && setting_is("consent18", "0"));
     assert(setting_is(slot_key(g_server, "consent"), "0") && setting_none(slot_key(g_server, "privacy")));
+    assert(done(account_set_consent(1, s.acct.privacy_version)) == ACCOUNT_CONSENT_STORED && snap().consent);
+    // a seat refused for a policy that is a new one: the mod's pages ask for it again
+    server_config("{\"text\":\"# Privacy\\n\\nOne more policy.\\n\"}");
+    mkwmp_online_seat(&(SeatdSeat){.state = SEATD_SEAT_REFUSED, .code = "PRIVACY_REQUIRED", .message = "accept it first"});
+    for (uint64_t until = plat_ms() + 10000; snap().consent && plat_ms() < until; plat_sleep_ms(5)) {}
+    s = snap();
+    assert(!s.consent && setting_is("consent18", "0") && s.acct.privacy_known && !s.acct.privacy_accepted);
+    mkwmp_online_seat(NULL);
     assert(done(account_set_consent(1, s.acct.privacy_version)) == ACCOUNT_CONSENT_STORED && snap().consent);
     assert(done(account_set_consent(0, NULL)) == ACCOUNT_CONSENT_WITHDRAWN && !snap().consent && setting_is("consent18", "0"));
     server_config("{\"legacy\":true}");   // a server that keeps none: here alone

@@ -204,6 +204,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         with LOCK:
             p, b = self.path, self.body()
+            if p in ("/test/v1/config", "/test/v1/friends"):   # the fake's own: who accepted the policy of now
+                ACCEPTED.update({n: version() for n in b.get("accept", [])})
             if p == "/test/v1/config":   # the fake's own: the tests set the policy
                 for k in ("text", "enforce", "legacy"):
                     if k in b:

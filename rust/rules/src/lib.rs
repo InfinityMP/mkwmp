@@ -12,7 +12,7 @@ use referee::Referee;
 /// with `mkw1.`, user ids come from `mkwmp-user/<gamertag>`, the server reads `MKWMP_*` and keeps its files in
 /// `mkwmp-data`. Only the directory knows the game by another id (`game`), since 2026-12.
 pub const PRODUCT: product::Product =
-    product::Product { name: "MKWMP", id: "mkwmp", game: "mkwrecompmp", ticket_prefix: "mkw1", env_prefix: "MKWMP", version: env!("CARGO_PKG_VERSION") };
+    product::Product { name: "MKWRecompMP", id: "mkwmp", game: "mkwrecompmp", ticket_prefix: "mkw1", env_prefix: "MKWMP", version: env!("CARGO_PKG_VERSION") };
 
 /// The tenant the game signs in to.
 pub const TENANT: &str = "tenants/t-e96531c6-lp1";

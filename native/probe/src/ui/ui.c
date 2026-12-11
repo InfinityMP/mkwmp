@@ -321,7 +321,9 @@ void mkwmp_ui_stop(void) {
 // once at each start, on the worker, and never while PLAY goes to the other network.
 static void job_follow(void *arg) {
     (void)arg;
-    if (nextendo_provider() == NX_PLAY_MKWMP) servers_follow();
+    if (nextendo_provider() != NX_PLAY_MKWMP) return;
+    servers_follow();
+    account_consent_sync(0);   // behind it: a new privacy policy has to be accepted again
 }
 
 int mkwmp_ui_start(const MkwUiApi *ui, const char *version) {

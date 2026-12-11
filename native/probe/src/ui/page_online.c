@@ -111,6 +111,7 @@ void mkwmp_online_seat(const SeatdSeat *seat) {
         break;
     case SEATD_SEAT_REFUSED:
         if (moved || strcmp(was.code, now.code)) ui_toast(MKW_UI_TONE_ERROR, "seat", kOnline.refused, refusal_text(&now));
+        if (!strcmp(now.code, "PRIVACY_REQUIRED")) account_consent_sync(1);   // the pages ask for it again
         break;
     case SEATD_SEAT_UNAVAILABLE:
         if (moved) ui_toast(MKW_UI_TONE_WARN, "seat", kOnline.toast_offline, kOnline.unavailable_text);

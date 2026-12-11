@@ -447,6 +447,11 @@ static void test_skip(void) {
 
 // ---- already set up; the game's process; a runtime without documents; a server without a policy
 static void test_set_up_before(void) {
+    {   // as the server has it
+        char url[160], out[64];
+        snprintf(url, sizeof url, "%s/test/v1/config", g_seat);
+        assert(plat_http("POST", url, NULL, "{\"accept\":[\"Rafa\"]}", out, sizeof out, 5000).status == 204);
+    }
     start(MKW_UI_HOST_LAUNCHER, "mkwmp");
     fake_ui_setting("server", g_seat);
     fake_ui_setting("pin_name", "Rafa");

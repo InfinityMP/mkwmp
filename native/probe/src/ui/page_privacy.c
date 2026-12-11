@@ -223,7 +223,8 @@ void page_privacy_consent_rows(const MkwUiBuilder *b, const OnlineSnapshot *s, c
     }
     if (!has_account) b->text(b, MKW_UI_TONE_WARN, T(S_NO_PROFILE));
 
-    b->disabled(b, busy || !has_account || in_game);
+    // (in a game that went online it can still be given: a new policy, or a seat refused for it, waits for that)
+    b->disabled(b, busy || !has_account || (in_game && accepted));
     int on = accepted;
     snprintf(id, sizeof id, "%s.consent", prefix);
     if (b->row_toggle(b, id, T(S_SWITCH), T(accepted ? S_CAPTION_ON : S_CAPTION_OFF), &on)) {

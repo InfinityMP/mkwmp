@@ -250,9 +250,8 @@ elif [ ! -s "$DATA/privacy.md" ]; then
   cat > "$DATA/privacy.md" <<EOF
 # Privacy policy of "$NAME"
 
-This MKWMP server is run by its host, not by the game's publisher and not by the MKWMP project. Edit this file
-($DATA/privacy.md) to describe your server, then run the deploy script again (or restart
-mkwmp-seat). Players are asked to accept it again whenever it changes.
+This server is run by its host, not by the game's publisher and not by the project that makes the mod. When this
+policy changes, the mod asks you to accept it again.
 
 ## Who can use it
 
@@ -281,7 +280,7 @@ Voice and camera pictures are relayed live to the players in your friend room an
 
 Your friends see whether you're playing, online or offline. Players in your lobby see your gamertag and,
 as in any online game, may see your IP address. Only the host sees reports. This server lists itself
-in the public MKWMP server directory with its name, address and how many seats are taken: no player
+in a public server directory with its name, address and how many seats are taken: no player
 data.
 
 ## How long it is kept
@@ -291,15 +290,15 @@ filed.
 
 ## Your choices
 
-Deleting your account in the launcher removes your gamertag, PIN hash, friends and the reports you
-filed. You can withdraw your acceptance of this policy in the launcher.
+Deleting your account in the mod removes your gamertag, PIN hash, friends and the reports you
+filed. You can withdraw your acceptance of this policy in the mod.
 
 ## Contact
 
 The host of this server: (add how players can reach you).
 EOF
   chown "$SVC_USER:$SVC_USER" "$DATA/privacy.md"; chmod 600 "$DATA/privacy.md"
-  warn "wrote a privacy policy template to $DATA/privacy.md: edit it to describe your server"
+  warn "wrote a privacy policy template to $DATA/privacy.md: edit it to describe your server, then restart mkwmp-seat (players are asked to accept every change)"
 fi
 
 {
