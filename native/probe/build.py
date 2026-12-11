@@ -25,7 +25,8 @@ sys.path.insert(0, str(MODCORE))
 from modcore import product_defines  # noqa: E402
 
 # src/updater/updater.c's kKeys has the same release key
-PRODUCT = dict(id="mkwmp", name="MKWRecompMP", repo="InfinityMP/MKWRecompMP", env="MKWMP", runtime="mkw-recomp",
+# game: the id at Beholder and the Identity Provider; id stays for the accounts, the folders and the release files
+PRODUCT = dict(id="mkwmp", game="mkwrecompmp", name="MKWRecompMP", repo="InfinityMP/MKWRecompMP", env="MKWMP", runtime="mkw-recomp",
                runtime_key_prefix="MKW_", form_network="Nextendo Network",
                default_server="http://216.238.102.237:7000",   # the official server, on a plain address since 2026-12-06
                retired_server="https://mkw.anarqz.dev",        # its old address, whose name no longer resolves

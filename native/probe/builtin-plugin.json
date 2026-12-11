@@ -111,7 +111,8 @@
     "NPLN_FORM_NETWORK=\"Nextendo Network\"",
     "NPLN_DEFAULT_SERVER=\"http://216.238.102.237:7000\"",
     "NPLN_RETIRED_SERVER=\"https://mkw.anarqz.dev\"",
-    "NPLN_RELEASE_KEY=\"release1:Zuvb-AuF9DcXEzXRSu49EFrb2ilCQnJl1e4ApQJI9Dw\""
+    "NPLN_RELEASE_KEY=\"release1:Zuvb-AuF9DcXEzXRSu49EFrb2ilCQnJl1e4ApQJI9Dw\"",
+    "NPLN_PRODUCT_GAME=\"mkwrecompmp\""
   ],
   "cflags": [
     "-Wno-unused-parameter"

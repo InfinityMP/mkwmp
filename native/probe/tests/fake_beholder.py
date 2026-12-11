@@ -16,9 +16,9 @@ Control, on the beholder's port (all answer 200 "ok"):
     /ctl/mode?m=ok|503|junk|big   what the listing answers: the list, a 503, a body that is not a list, 70 KB of it
     /ctl/extras?on=1|0   list the four extra servers too
     /ctl/reverse?on=1|0  the latency order of the servers turned around (S1 farthest)
-    /ctl/v1only?on=1|0   an older beholder: /v2/mkwmp/listings answers 404, only /beholder/v1/servers lists
+    /ctl/v1only?on=1|0   an older beholder: /v2/mkwrecompmp/listings answers 404, only /beholder/v1/servers lists
 
-The listing is served both ways: GET /v2/mkwmp/listings (v2: players, meta.queued) and GET /beholder/v1/servers (v1).
+The listing is served both ways: GET /v2/mkwrecompmp/listings (v2: players, meta.queued) and GET /beholder/v1/servers (v1).
 
 Not the real servers (rust/seat, rust/beholder): only what the mod's client asks for.
 """
@@ -113,12 +113,12 @@ class Beholder(BaseHTTPRequestHandler):
         if STATE["extras"]:
             for name in ("plain", "old", "noping", "gone"):
                 items.append(item(f"key-{name}", name.title(), f"http://127.0.0.1:{PORTS[name]}"))
-        return {"game": "mkwmp", "kind": "server", "items": items} if v2 else {"items": items}
+        return {"game": "mkwrecompmp", "kind": "server", "items": items} if v2 else {"items": items}
 
     def do_GET(self):
         url = urlparse(self.path)
         query = parse_qs(url.query)
-        if url.path in ("/beholder/v1/servers", "/v2/mkwmp/listings"):
+        if url.path in ("/beholder/v1/servers", "/v2/mkwrecompmp/listings"):
             note(self.server.server_port, url.path)
             v2 = url.path.startswith("/v2/")
             if v2 and STATE["v1only"]:

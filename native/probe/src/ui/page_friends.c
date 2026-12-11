@@ -173,8 +173,8 @@ static void more_line(const MkwUiBuilder *b, int total, int shown) {
 static uint32_t friend_tone(int offline) { return offline ? MKW_UI_TONE_DIM : MKW_UI_TONE_OK; }
 
 // Whether a friend who plays is in this game: an account can be in any game of its Identity Provider, and a server with
-// its own accounts says no game.
-static int in_this_game(const char *game) { return !game[0] || !strcmp(game, "mkwmp"); }
+// its own accounts says no game. The Identity Provider tells this one by the id it had first (NPLN_PRODUCT_ID).
+static int in_this_game(const char *game) { return !game[0] || !strcmp(game, NPLN_PRODUCT_GAME) || !strcmp(game, NPLN_PRODUCT_ID); }
 
 static const char *state_text(const SeatApiFriend *f, char *out, size_t cap) {
     if (strcmp(f->state, "playing")) return !strcmp(f->state, "online") ? kFriends.online : kFriends.offline;

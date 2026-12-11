@@ -10,9 +10,9 @@ use referee::Referee;
 
 /// MKWMP's names. They are on the wire and on disk since its first release, so they never change: seat tickets start
 /// with `mkw1.`, user ids come from `mkwmp-user/<gamertag>`, the server reads `MKWMP_*` and keeps its files in
-/// `mkwmp-data`.
+/// `mkwmp-data`. Only the directory knows the game by another id (`game`), since 2026-12.
 pub const PRODUCT: product::Product =
-    product::Product { name: "MKWMP", id: "mkwmp", ticket_prefix: "mkw1", env_prefix: "MKWMP", version: env!("CARGO_PKG_VERSION") };
+    product::Product { name: "MKWMP", id: "mkwmp", game: "mkwrecompmp", ticket_prefix: "mkw1", env_prefix: "MKWMP", version: env!("CARGO_PKG_VERSION") };
 
 /// The tenant the game signs in to.
 pub const TENANT: &str = "tenants/t-e96531c6-lp1";
@@ -192,6 +192,7 @@ mod tests {
     #[test]
     fn the_names_players_and_servers_depend_on() {
         assert_eq!((PRODUCT.id, PRODUCT.ticket_prefix, PRODUCT.env_prefix), ("mkwmp", "mkw1", "MKWMP"));
+        assert_eq!(PRODUCT.game, "mkwrecompmp");
         product::install(PRODUCT);
         // uuid5(URL, "mkwmp-user/" + lowercase name): what the mod computes too (native/probe/src/uuid5.h).
         let want = uuid::Uuid::new_v5(&uuid::Uuid::NAMESPACE_URL, b"mkwmp-user/alex").to_string();

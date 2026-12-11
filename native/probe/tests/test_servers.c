@@ -203,8 +203,8 @@ static void test_parse(void) {
     assert(!strcmp(out[1].name, "Evil \xF0\x9F\x98\x80") && !strcmp(out[1].address, "http://Moon.example.org:8080") && out[1].capacity == 0);
     assert(!strcmp(out[2].name, "http://noname.example.org") && out[2].capacity == 100000 && out[2].seated == 0);   // clamped; 1.5 is not a count
 
-    // a v2 item (/v2/mkwmp/listings): players and meta.queued
-    const char *v2 = "{\"game\":\"mkwmp\",\"kind\":\"server\",\"items\":[{\"id\":\"k9\",\"publicKey\":\"k9\",\"name\":\"V2\","
+    // a v2 item (/v2/mkwrecompmp/listings): players and meta.queued
+    const char *v2 = "{\"game\":\"mkwrecompmp\",\"kind\":\"server\",\"items\":[{\"id\":\"k9\",\"publicKey\":\"k9\",\"name\":\"V2\","
                      "\"endpoint\":\"https://v2.example.org\",\"region\":\"eu\",\"version\":\"1.8.0\",\"players\":5,\"capacity\":32,"
                      "\"meta\":{\"queued\":2},\"firstSeen\":\"2026-12-06T10:00:00Z\",\"lastSeen\":\"2026-12-06T10:00:30Z\"}]}";
     ServerEntry one;
@@ -315,7 +315,7 @@ static int listings(const Ports *p) {
     static char log[1 << 18];
     snprintf(log, sizeof log, "%s", ctl(p, "/ctl/log"));
     int n = 0;
-    for (char *line = strtok(log, "\n"); line; line = strtok(NULL, "\n")) n += strstr(line, "/v2/mkwmp/listings") != NULL;
+    for (char *line = strtok(log, "\n"); line; line = strtok(NULL, "\n")) n += strstr(line, "/v2/mkwrecompmp/listings") != NULL;
     return n;
 }
 

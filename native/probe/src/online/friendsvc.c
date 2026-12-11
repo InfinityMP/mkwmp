@@ -184,7 +184,7 @@ static void activity_tell(const char *base, const char *token) {
     char server[256] = "";
     online_core_setting_get("server", server, sizeof server);
     int on = plat_load(&g_playing) && server[0];
-    SeatApiResult r = seatapi_activity(base, token, on ? "mkwmp" : NULL, on ? server : NULL, 0);
+    SeatApiResult r = seatapi_activity(base, token, on ? NPLN_PRODUCT_GAME : NULL, on ? server : NULL, 0);
     if (!ok_status(r.status)) online_core_log("friends: the activity was not taken: %d %s", r.status, r.code);
 }
 static void job_playing(void *arg) {
