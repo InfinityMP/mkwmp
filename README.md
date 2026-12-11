@@ -96,7 +96,7 @@ The mod updates itself from GitHub releases, on the Stable or the Alpha channel 
 
 You need **[mkw-recomp](https://github.com/adriadam10/mkw-recomp/releases/latest) 0.1.21 or newer**, set up and working. The mod plays game versions **1.9.0** (mkw-recomp 0.1.22 or newer) and **1.8.0** online, and players meet others on the same game version only.
 
-Up to version 2.0.2 the mod was called MKWMP, and mkw-recomp's Mods page shows it under that name.
+Up to version 2.0.2 the mod was called **MKWMP**: an older version shows under that name in Mods.
 
 1. Download **`mkwmp-mod-<version>.zip`** from the [latest release](https://github.com/InfinityMP/MKWRecompMP/releases/latest).
 2. Extract it into mkw-recomp's **`mods`** folder, so you get `mods/mkwmp/mod.json`. (Or use mkw-recomp's **Mods › Installed › Import zip**.)

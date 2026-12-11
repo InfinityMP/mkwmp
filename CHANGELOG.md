@@ -1,6 +1,13 @@
-# MKWMP changelog
+# MKWRecompMP changelog
 
-What changed in each MKWMP release, newest first.
+What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
+
+## 2.0.3 — 2026-12-11
+
+- **MKWMP is now MKWRecompMP**, the online mod for mkw-recomp: in mkw-recomp's Mods page, in the mod's pages in every language, in the updater and in the reports. The mod's id and folder stay `mkwmp`, and so do the settings, the accounts and the release files.
+- **The repository is InfinityMP/MKWRecompMP.** The update check, the updater, the bug form, the server's setup script and the docs use it; InfinityMP/mkwmp redirects there.
+- **Network id `mkwrecompmp`.** The mod and the servers use it at the server directory and at Infinity. Both take the old one, `mkwmp`, for the same game: the server list and the friends are shared with older versions.
+- Server: a player who waits for a race to end keeps the place in that lobby when another one opens. Before, the next search could move the player into the new lobby.
 
 ## 2.0.2 — 2026-12-10
 

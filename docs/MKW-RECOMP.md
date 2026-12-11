@@ -1,7 +1,7 @@
 # Play MKWRecompMP on mkw-recomp
 
-MKWRecompMP is the online mod for mkw-recomp. Up to version 2.0.2 it was called MKWMP, and mkw-recomp's
-Mods page shows it under that name.
+MKWRecompMP is the online mod for mkw-recomp. Up to version 2.0.2 it was called **MKWMP**: an older
+version shows under that name in Mods.
 
 The MKWMP launcher's interface was merged into **[mkw-recomp](https://github.com/adriadam10/mkw-recomp)** itself
 (release **0.1.21**: the new controller-first start screen and in-game menu). You no longer need the MKWMP launcher:

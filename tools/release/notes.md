@@ -1,3 +1,12 @@
+**MKWRecompMP 2.0.3**: MKWMP is now MKWRecompMP, the online mod for mkw-recomp.
+
+- **A new name, the same mod.** It shows as **MKWRecompMP** in mkw-recomp's Mods page, in its own pages and in its messages. Your gamertag, PIN, friends and settings stay as they are.
+- **A new address.** The project is now at [InfinityMP/MKWRecompMP](https://github.com/InfinityMP/MKWRecompMP), and updates come from there. The old address still leads to it.
+- **Waiting for a race to end? You keep your place.** On servers with this version, if another lobby opens while you wait, you still join the one you were waiting for. Before, you could end up in the new, nearly empty one.
+- **Hosting a server?** Update it for the lobby fix. There is nothing to set up, and servers on older versions stay in the same list.
+
+---
+
 **mkwmp 2.0.2**: public lobbies stay open until they are full.
 
 - **Lobbies no longer split early.** In 2.0.1, a lobby could stop taking players after a few of them failed to connect, and the next search opened a second one. Now a lobby takes players until it has 24.

@@ -5,8 +5,8 @@
 # In order:
 #   1. the version is VERSION's: X.Y.Z (tag v<version>, "Latest") or X.Y.Z-rc.N (tag alpha-v<version>, a GitHub
 #      prerelease that is never "Latest"); anything else is refused;
-#   2. the draft release <tag> is created when there is none (target: this checkout's HEAD; title "mkwmp <version>";
-#      notes: the top section of tools/release/notes.md, up to its first "---", which must name "mkwmp <version>");
+#   2. the draft release <tag> is created when there is none (target: this checkout's HEAD; title "MKWRecompMP <version>";
+#      notes: the top section of tools/release/notes.md, up to its first "---", which must name "MKWRecompMP <version>");
 #   3. the server: cargo zigbuild of the crate mkwmp (bin `server`) for Linux (x86_64-unknown-linux-musl, static) and
 #      Windows (x86_64-pc-windows-gnu);
 #   4. the mod: tools/release/windows.ps1 -NoUpload (voice, camera, the plugin for both systems, the package);
@@ -47,7 +47,7 @@ foreach ($line in Get-Content -LiteralPath "$repo/tools/release/notes.md" -Encod
     if ($line -match '^---\s*$') { break }
     $top.Add($line)
 }
-if (-not ($top -join "`n").Contains("mkwmp $version")) { throw "tools/release/notes.md: the top section is not mkwmp $version" }
+if (-not ($top -join "`n").Contains("MKWRecompMP $version")) { throw "tools/release/notes.md: the top section is not MKWRecompMP $version" }
 [IO.File]::WriteAllText($notes, ($top -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
 # The release is found by its tag (gh release view): the API's release list did not return the 1.7.1 draft, and the
 # asset check then asked for the assets of an empty id (v1.7.0 and v1.7.1 were published by hand after it).
@@ -56,7 +56,7 @@ if (-not $draft) {
     if ($DryRun) { Write-Host "dry run: no draft $tag yet (a real run creates it)" }
     else {
         $flags = @(if ($alpha) { '--prerelease', '--latest=false' } else { '--latest' })   # @(): one flag stays an array (a string would splat as characters)
-        Invoke-Native 'gh release create' { gh release create $tag --draft @flags --target (git rev-parse HEAD) --title "mkwmp $version" --notes-file $notes }
+        Invoke-Native 'gh release create' { gh release create $tag --draft @flags --target (git rev-parse HEAD) --title "MKWRecompMP $version" --notes-file $notes }
     }
 } elseif ($draft -ne 'true') {
     throw "$tag is already published: a version is never released twice"
