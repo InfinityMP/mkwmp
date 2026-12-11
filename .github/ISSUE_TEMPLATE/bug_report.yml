@@ -1,5 +1,5 @@
 name: Bug report
-description: Something broke while playing with the MKWMP mod
+description: Something broke while playing with the MKWRecompMP mod
 labels: ["bug"]
 body:
   - type: markdown
@@ -45,7 +45,7 @@ body:
     id: version
     attributes:
       label: Versions
-      description: The MKWMP mod's version (Mods › MKWMP › Options › About) and mkw-recomp's (its start screen's Settings › About).
+      description: The MKWRecompMP mod's version (Mods › MKWMP › Options › About) and mkw-recomp's (its start screen's Settings › About).
       placeholder: "MKWMP 1.7.0, mkw-recomp 0.1.21"
     validations:
       required: true

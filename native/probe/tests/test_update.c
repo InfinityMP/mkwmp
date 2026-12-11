@@ -42,7 +42,7 @@
 #define SEP "/"
 #endif
 // The text that ends every refusal or failure of the updater: the way by hand, for the release found (1.1.0 here)
-#define BY_HAND "Install it by hand: download mkwmp-mod-1.1.0.zip from github.com/InfinityMP/mkwmp/releases and import it in the Mods page."
+#define BY_HAND "Install it by hand: download mkwmp-mod-1.1.0.zip from github.com/InfinityMP/MKWRecompMP/releases and import it in the Mods page."
 
 static char g_text[16384], g_base[128], g_mod[700], g_data[700], g_game[700];
 static char g_exe[900], g_args[500];
@@ -217,11 +217,11 @@ int main(int argc, char **argv) {
     // the rest of About: the license, its creator, the repository (opened in the player's browser by the runtime)
     assert(has("section \"License\"\ntext normal \"Free software under the GNU General Public License, version 3 or later (GPL-3.0-or-later)") &&
            has("text normal \"Created by Alexandre (anarqz) and contributors.\"\n") &&
-           has("section \"Links\"\nrow_action about.github \"MKWMP on GitHub\" \"github.com/InfinityMP/mkwmp\"\n") &&
+           has("section \"Links\"\nrow_action about.github \"MKWMP on GitHub\" \"github.com/InfinityMP/MKWRecompMP\"\n") &&
            has("text dim \"Runs on mkw-recomp 0.2.0-mkwmp (\"ui\" extension, version 1).\"\n"));
     fake_ui_press("about.github");
     page();
-    assert(!strcmp(fake_ui_opened_url(), "https://github.com/InfinityMP/mkwmp"));
+    assert(!strcmp(fake_ui_opened_url(), "https://github.com/InfinityMP/MKWRecompMP"));
     assert(fake_ui_close() == 1);
     // the answer is kept: the next start, and the game, ask nothing
     start(MKW_UI_HOST_LAUNCHER, "1.0.0");

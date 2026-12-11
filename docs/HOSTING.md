@@ -1,10 +1,10 @@
 # Hosting mkwmp
 
-An MKWMP server runs the online services that MKW (under mkw-recomp) connects to, in place of the official ones. It is one program, `server` (`server.exe` on Windows), with two parts. The quickest way to run one on the internet is a small cloud VM and one command (section 1). `server host` runs both parts in one process (sections 2 and 3); `server seat` and `server lobby` run them separately (sections 1 and 4):
+An MKWRecompMP server runs the online services that MKW (under mkw-recomp) connects to, in place of the official ones. It is one program, `server` (`server.exe` on Windows), with two parts. The quickest way to run one on the internet is a small cloud VM and one command (section 1). `server host` runs both parts in one process (sections 2 and 3); `server seat` and `server lobby` run them separately (sections 1 and 4):
 
 | Part | What it does | Reached by | Ports |
 | --- | --- | --- | --- |
-| `server seat` | gamertags + PINs, friends, seats, queue, signed seat tickets | the MKWMP mod, over HTTP(S) | TCP 7000 |
+| `server seat` | gamertags + PINs, friends, seats, queue, signed seat tickets | the MKWRecompMP mod, over HTTP(S) | TCP 7000 |
 | `server lobby` | the game's online services: matchmaking, sessions, Gamesync, TURN relay, NAT check, voice chat and camera relay (friend rooms only) | the game, directly | TCP 8905, 8906; UDP 3478, 8907, 10025, 49152–49407 |
 
 Gamertags, hashed PINs and friendships are kept in one SQLite file. Seats and queues live in memory: after a restart, players' mods rejoin on their own.
@@ -66,11 +66,11 @@ Outbound traffic must stay open: the VM downloads the release, and the server an
 Log in and run it as root:
 
     ssh root@<public IPv4>
-    curl -fsSL https://raw.githubusercontent.com/InfinityMP/mkwmp/main/deploy/deploy-mkwmp-server.sh | sudo bash
+    curl -fsSL https://raw.githubusercontent.com/InfinityMP/MKWRecompMP/main/deploy/deploy-mkwmp-server.sh | sudo bash
 
 It asks for the server name and region, then:
 
-1. downloads the server (`mkwmp-server-<version>.zip`, which holds `server` for Linux and `server.exe` for Windows) from the latest release and checks it against the release's `SHA256SUMS`, whose Ed25519 signature must verify with the MKWMP release key pinned in the script (it stops otherwise);
+1. downloads the server (`mkwmp-server-<version>.zip`, which holds `server` for Linux and `server.exe` for Windows) from the latest release and checks it against the release's `SHA256SUMS`, whose Ed25519 signature must verify with the MKWRecompMP release key pinned in the script (it stops otherwise);
 2. creates the `mkwmp` user and `/var/lib/mkwmp` (keys, `registry.db`, `server.toml`, `privacy.md`);
 3. installs two services, `mkwmp-seat` (the mod) and `mkwmp-lobby` (the game), and keeps their logs 7 days;
 4. opens the ports above in ufw (SSH stays open);
@@ -81,7 +81,7 @@ At the end it prints the address players use: `http://<public IPv4>:7000`.
 
 Without questions (all optional):
 
-    curl -fsSL https://raw.githubusercontent.com/InfinityMP/mkwmp/main/deploy/deploy-mkwmp-server.sh | sudo bash -s -- \
+    curl -fsSL https://raw.githubusercontent.com/InfinityMP/MKWRecompMP/main/deploy/deploy-mkwmp-server.sh | sudo bash -s -- \
       --name "Friday kart" --region eu-west --capacity 24 --yes
 
 | Option | |
@@ -129,7 +129,7 @@ Players then use `https://mkw.example.net`. The game's own ports (8905, 8906 and
 
 ## 2. On your PC: `server host`
 
-Download `mkwmp-server-<version>.zip` from the [latest release](https://github.com/InfinityMP/mkwmp/releases/latest) and unzip it into a folder of its own, or build it yourself (see the README). It holds `server.exe` (Windows) and `server` (Linux). Run it with no arguments; on Windows you can double-click `server.exe`. It runs the same as `server host`:
+Download `mkwmp-server-<version>.zip` from the [latest release](https://github.com/InfinityMP/MKWRecompMP/releases/latest) and unzip it into a folder of its own, or build it yourself (see the README). It holds `server.exe` (Windows) and `server` (Linux). Run it with no arguments; on Windows you can double-click `server.exe`. It runs the same as `server host`:
 
 1. **First run:** it asks for the IPv4 address players reach this machine at.
    - **Friends over the internet:** your public IP. Also forward the ports below on your router to this PC.
@@ -153,7 +153,7 @@ A server run this way is not in the public server list: give your players its ad
 ## 3. Linux server: Docker Compose
 
 Docker runs the same `server host`. Use any Linux machine with Docker, for example a small VM (1 vCPU, 1 GB). Host networking is required, so the lobby sees each player's real address. Docker Desktop on macOS or Windows can't provide that; on those systems, use the program from section 2 instead.
-    git clone --recurse-submodules https://github.com/InfinityMP/mkwmp && cd mkwmp
+    git clone --recurse-submodules https://github.com/InfinityMP/MKWRecompMP && cd MKWRecompMP
     cp .env.example .env              # set MKWMP_PUBLIC_IP (and the name / seat count)
     docker compose up -d --build
 
@@ -178,7 +178,7 @@ Docker runs the same `server host`. Use any Linux machine with Docker, for examp
     docker compose exec server server admin reset-pin <name> --config /data/server.toml
     docker compose exec server server admin release <name> --config /data/server.toml
 
-**Voice-chat and camera reports.** Players report abuse from the MKWMP mod's options (voice or camera); each player has at most one waiting, and `admin reports` shows which kind. Review them from the same machine:
+**Voice-chat and camera reports.** Players report abuse from the MKWRecompMP mod's options (voice or camera); each player has at most one waiting, and `admin reports` shows which kind. Review them from the same machine:
 
     docker compose exec server server admin reports --config /data/server.toml          # open ones (or: closed, all)
     docker compose exec server server admin close-report <id> warned in DM --config /data/server.toml
@@ -250,7 +250,7 @@ To lock an abusive player out, `reset-pin` their gamertag (their PIN stops worki
 
 By default your server keeps its own accounts: players register a gamertag and a PIN on it, and nothing here is needed. With an Identity Provider, players use the account they already have there, with the same friends on every server and game that trusts it.
 
-**Infinity's provider, `https://id.anarqz.dev`, is open to community servers.** It is the one the official MKWMP and StarFoxMP servers use, so your players keep the gamertag, PIN and friends they have there. This is your choice: your own accounts stay the default. Use any other provider only with its operator's agreement.
+**Infinity's provider, `https://id.anarqz.dev`, is open to community servers.** It is the one the official MKWRecompMP and StarFoxMP servers use, so your players keep the gamertag, PIN and friends they have there. This is your choice: your own accounts stay the default. Use any other provider only with its operator's agreement.
 
 Add this to `server.toml`:
 
@@ -276,7 +276,7 @@ To check it, `curl <your address>/seat/v1/status` must show the provider's addre
 
 Gamertags already registered on your server stay in `registry.db` but are not used while `[identity]` is set, and they are not copied to the provider. `admin` commands on your server only reach what your server keeps.
 
-**PINs of older mods.** MKWMP 2.0.0 and newer send the PIN only to the provider. A 1.9.x mod sends it to your server, which passes it on. That means a server's host could see the PINs of those players, and for a shared account that PIN works on every server that uses it: ask your players to update, and use HTTPS (1.5). If the provider runs on another machine, it sees all those players at your server's address, so together they share the limits for one address: 5 new gamertags an hour, 10 wrong PINs in 15 minutes, and 120 reads a minute. On a busy server some of them will be refused for a while (HTTP 429). Players on 2.0.0 and newer are counted one by one.
+**PINs of older mods.** MKWRecompMP 2.0.0 and newer send the PIN only to the provider. A 1.9.x mod sends it to your server, which passes it on. That means a server's host could see the PINs of those players, and for a shared account that PIN works on every server that uses it: ask your players to update, and use HTTPS (1.5). If the provider runs on another machine, it sees all those players at your server's address, so together they share the limits for one address: 5 new gamertags an hour, 10 wrong PINs in 15 minutes, and 120 reads a minute. On a busy server some of them will be refused for a while (HTTP 429). Players on 2.0.0 and newer are counted one by one.
 
 If the provider is down, players already seated keep playing; new sign-ins and friends wait. How it works, and how to run one: [The Identity Provider](https://github.com/InfinityMP/NobodyPlaysLonelyNow/blob/main/docs/identity-provider.md).
 

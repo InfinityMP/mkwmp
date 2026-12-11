@@ -17,7 +17,7 @@ there are 24 seats, and the mix has a per-talker leveler and a limiter (`voice_l
 `native/probe/src/ingame/` (the launcher's toasts and its overlay page drawn in the game's own frames) is ported
 from Infinity's overlay (`overlay/src/v4/`: `toasts_v4.cpp`, `overlay_v4.cpp`, `kit_v4.*`, `toast_model.h`,
 `overlay_model.h`), by the same author, GPL-3.0. The changes are: it draws through mkw-recomp's plugin API instead of a
-DXGI hook, talks to the (now retired) MKWMP launcher with the mod's own HTTP, and its page has MKWMP's panes (Game, Current Lobby).
+DXGI hook, talks to the (now retired) MKWMP launcher with the mod's own HTTP, and its page has MKWRecompMP's panes (Game, Current Lobby).
 
 ## Third-party components
 
@@ -40,13 +40,13 @@ The release zip includes those texts under `licenses/`.
 
 ## MKWMP-PS5 and PortWorld-PS5
 
-On the PS5 the MKWMP mod runs inside MKWMP-PS5 (github.com/anarqz/mkwmp-ps5), a native PS5 port of the game built on
+On the PS5 the MKWRecompMP mod runs inside MKWMP-PS5, a native PS5 port of the game built on
 PortWorld-PS5 by elmonomalvad0 (github.com/elmonomalvad0/PortWorld-PS5), released under the GNU General Public
 License, version 3 or later. MKWMP-PS5 carries this repository as a git submodule and links the mod into its own title
 as a built-in plugin, from `native/probe/builtin-plugin.json` (written by `native/probe/build_builtin.py`). This
 repository contains no PortWorld code, and the mod's releases do not ship it. A title built from both is a combined
 work under the GPL, version 3 or later: whoever distributes it must offer the complete corresponding source of both.
-MKWMP is not affiliated with or endorsed by PortWorld's author or by the game's publisher.
+MKWRecompMP is not affiliated with or endorsed by PortWorld's author or by the game's publisher.
 
 The PS5 build reads the console's random numbers (`kern.arandom`) and looks names up through the console's own
 resolver, as PS5SX2's HTTPS client does (Swordpdf/PS5SX2, GPL-3.0-or-later). Only the approach was followed; none of
@@ -56,10 +56,9 @@ its code was copied.
 
 Built on mkw-recomp by Adrià (github.com/adriadam10/mkw-recomp), MIT.
 
-The MKWMP mod is a plugin that mkw-recomp loads from its `mods` folder; MKWMP does not ship
+The MKWRecompMP mod is a plugin that mkw-recomp loads from its `mods` folder; MKWRecompMP does not ship
 mkw-recomp, which players install themselves. mkw-recomp is under the MIT License; its notice is
-below. mkw-recomp contains no game code or assets: it builds the game on the player's device from
-the player's own copy. MKWMP is not affiliated with or endorsed by mkw-recomp's author or by the
+below. mkw-recomp contains no game code or assets. MKWRecompMP is not affiliated with or endorsed by mkw-recomp's author or by the
 game's publisher.
 
 ```

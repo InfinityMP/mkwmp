@@ -104,7 +104,7 @@
     "MKWMP_VERSION=\"dev\"",
     "NPLN_PRODUCT_ID=\"mkwmp\"",
     "NPLN_PRODUCT_NAME=\"MKWMP\"",
-    "NPLN_PRODUCT_REPO=\"InfinityMP/mkwmp\"",
+    "NPLN_PRODUCT_REPO=\"InfinityMP/MKWRecompMP\"",
     "NPLN_PRODUCT_ENV=\"MKWMP\"",
     "NPLN_RUNTIME_NAME=\"mkw-recomp\"",
     "NPLN_RUNTIME_KEY_PREFIX=\"MKW_\"",

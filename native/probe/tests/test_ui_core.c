@@ -343,7 +343,7 @@ static void test_ui(uint32_t host) {
              "text normal \"Created by Alexandre (anarqz) and contributors.\"\n"
              "text dim \"A fan project, not affiliated with or endorsed by the makers of the game. It contains none of the game's files.\"\n"
              "section \"Links\"\n"
-             "row_action about.github \"MKWMP on GitHub\" \"github.com/InfinityMP/mkwmp\"\n"
+             "row_action about.github \"MKWMP on GitHub\" \"github.com/InfinityMP/MKWRecompMP\"\n"
              "row_action about.discord \"MKWMP on Discord\" \"discord.gg/8G8DEZ9Ukr\"\n"
              "section \"Details\"\n"
              "text dim \"Runs on mkw-recomp 0.2.0-mkwmp (\"ui\" extension, version 1).\"\n"

@@ -10,7 +10,7 @@ As a program:
     fake_release.py key                 the test key as the updater's list has keys ("test1:<base64url>")
     fake_release.py pem                 the same key as the shell updater has keys (the body of a PEM block)
     fake_release.py serve <port file>   a release list and a seat status on 127.0.0.1, for tests/test_update.c:
-        GET /<scenario>/repos/InfinityMP/mkwmp/releases   the list of that scenario (SCENARIOS)
+        GET /<scenario>/repos/InfinityMP/MKWRecompMP/releases   the list of that scenario (SCENARIOS)
         GET /min/<version>/seat/v1/status             a seat status with minModVersion (version "none": without)
         GET /hits                                     how many lists were asked for
 """
@@ -187,7 +187,7 @@ def serve(port_file):
             parts = path.strip("/").split("/")
             if path == "/hits":
                 return self.answer(200, {"hits": hits[0]})
-            if path.endswith("/repos/InfinityMP/mkwmp/releases") and len(parts) == 5:
+            if path.endswith("/repos/InfinityMP/MKWRecompMP/releases") and len(parts) == 5:
                 hits[0] += 1
                 if parts[0] == "broken":
                     return self.answer(500, {"message": "down"})

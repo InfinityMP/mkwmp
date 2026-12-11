@@ -84,7 +84,7 @@ static const char *const kKeys[] = {
 };
 enum { N_KEYS = sizeof kKeys / sizeof kKeys[0] };
 
-#define RELEASES "https://github.com/InfinityMP/mkwmp/releases/download"
+#define RELEASES "https://github.com/InfinityMP/MKWRecompMP/releases/download"
 #define WORK_DIR ".mkwmp-update"
 enum { PATH_CAP = 1024, MAX_DOWNLOAD_MB = 2048 };
 enum { EXIT_OK, EXIT_USAGE, EXIT_VERIFY, EXIT_RUNNING, EXIT_ROLLED_BACK, EXIT_INCOMPLETE, EXIT_OTHER };

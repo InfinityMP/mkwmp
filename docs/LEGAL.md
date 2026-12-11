@@ -1,37 +1,36 @@
 # Interoperability and legal notes
 
-MKWMP is an unofficial, community-made online service for the mkw-recomp PC runtime of MKW. It is
-not affiliated with, endorsed by or sponsored by the game's publisher. All trademarks belong to their owners; MKWMP
+MKWRecompMP is an unofficial, community-made online service for the mkw-recomp PC runtime of MKW. It is
+not affiliated with, endorsed by or sponsored by the game's publisher. All trademarks belong to their owners; MKWRecompMP
 names the game only to say which game it works with.
 
 This page describes what the project is and is not. It is not legal advice.
 
-## What MKWMP contains
+## What MKWRecompMP contains
 
 - **Its own code only.** The launcher, the server, the game patch (`winmm.dll`), the mkw-recomp mod
-  (`mkwmp-mod.zip`) and the voice and camera libraries (`mkwmp-voice`, `mkwmp-camera`) are written by MKWMP contributors and published under GPL-3.0-or-later. The third-party
+  (`mkwmp-mod.zip`) and the voice and camera libraries (`mkwmp-voice`, `mkwmp-camera`) are written by MKWRecompMP contributors and published under GPL-3.0-or-later. The third-party
   components (all open source) are listed in [NOTICE.md](../NOTICE.md).
 - **No game content.** The current source tree and the release downloads contain no game code, decompiled code,
   game assets, art, music, fonts, game files, encryption keys or firmware.
 - **Specifications, not copies.** The `.proto` files in `npln/contracts/` describe the messages the game client sends
-  and accepts, so that an independent server can interoperate with it. They are written by MKWMP.
+  and accepts, so that an independent server can interoperate with it. They are written by MKWRecompMP.
 
-## What you need, and what MKWMP doesn't do
+## What you need, and what MKWRecompMP doesn't do
 
-- You need your **own legally obtained copy** of MKW for the handheld console, already set up with mkw-recomp, which is a separate
-  project.
-- MKWMP does **not** obtain, dump, decrypt or distribute games, and it doesn't explain how to. It doesn't provide
-  or ask for keys or firmware.
+- You need **mkw-recomp**, set up and working. It is a separate project, with its own requirements and its own guide.
+- MKWRecompMP does **not** obtain, dump, decrypt or distribute games, and it doesn't explain how to. It doesn't provide
+  or ask for keys or firmware. Don't ask for or share ROMs or keys here.
 - The game patch **adds its own files** next to the game and doesn't modify the game's own files. SETTINGS → GAME
   PATCH → UNINSTALL removes them (a `winmm.dll` that was there before is kept as a backup and put back).
 
 ## Where it connects
 
-- The game patch sends the game's online connections to the **MKWMP server the player picked** (the official one,
-  or one they or a friend host). MKWMP's components do not connect to the official servers.
-- The game still asks for its usual server names. The patch resolves them to the MKWMP server, and that server's
+- The game patch sends the game's online connections to the **MKWRecompMP server the player picked** (the official one,
+  or one they or a friend host). MKWRecompMP's components do not connect to the official servers.
+- The game still asks for its usual server names. The patch resolves them to the MKWRecompMP server, and that server's
   own certificate, which only the patched game trusts, answers for those names.
-- The launcher talks to that MKWMP server and to GitHub (signed updates and the project's star count).
+- The launcher talks to that MKWRecompMP server and to GitHub (signed updates and the project's star count).
 
 ## How it was made
 

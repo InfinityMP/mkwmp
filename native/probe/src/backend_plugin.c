@@ -543,7 +543,7 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
     if (api->game_version && !game_version_supported(api->game_version)) {
         char reason[160];
         snprintf(reason, sizeof reason,
-                 "MKWMP does not support Mario Kart World %s yet: play version 1.9.0 or 1.8.0 to play online",
+                 "MKWMP does not support MKW %s yet: play version 1.9.0 or 1.8.0 to play online",
                  api->game_version);
         return refuse(message, reason);
     }

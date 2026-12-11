@@ -13,7 +13,7 @@ static const struct {
     const char *title, *text;
 } kVersionEn = {
     .title = K("nxversion.title", "Nextendo doesn't accept this game version"),
-    .text = K("nxversion.text", "Nextendo Network refused Mario Kart World %s (\"game version mismatch\"). "
+    .text = K("nxversion.text", "Nextendo Network refused MKW %s (\"game version mismatch\"). "
                                 "Play on MKWMP servers (Mods > MKWMP > Options > Servers) until Nextendo accepts this "
                                 "version."),
 };

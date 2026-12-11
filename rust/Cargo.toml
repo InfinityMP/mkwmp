@@ -1,4 +1,4 @@
-# The MKWMP server: Mario Kart World's rules and MKWMP's identity on the shared NPLN engine (../npln, a git submodule).
+# The MKWMP server: MKW's rules and MKWMP's identity on the shared NPLN engine (../npln, a git submodule).
 [workspace]
 resolver = "2"
 members = ["rules", "mkwmp"]

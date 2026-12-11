@@ -1,4 +1,4 @@
-//! Mario Kart World on the shared NPLN engine: MKWMP's identity ([`PRODUCT`]) and the game's rules ([`WorldRules`]).
+//! MKW on the shared NPLN engine: MKWMP's identity ([`PRODUCT`]) and the game's rules ([`WorldRules`]).
 
 pub mod referee;
 
@@ -57,7 +57,7 @@ fn own_player_static(name: &str, writer: &str, ussid: u32) -> Option<bool> {
     Some(id == writer || id.parse::<u32>().is_ok_and(|n| n == ussid))
 }
 
-/// Mario Kart World's rules.
+/// MKW's rules.
 pub struct WorldRules;
 
 impl GameRules for WorldRules {

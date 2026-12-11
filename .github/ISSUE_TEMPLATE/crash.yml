@@ -1,5 +1,5 @@
 name: Crash report
-description: The game stopped unexpectedly while the MKWMP mod was on
+description: The game stopped unexpectedly while the MKWRecompMP mod was on
 labels: ["crash"]
 body:
   - type: markdown

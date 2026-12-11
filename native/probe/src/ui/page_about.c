@@ -11,7 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define REPO_URL "https://github.com/InfinityMP/mkwmp"
+#define REPO_URL "https://github.com/InfinityMP/MKWRecompMP"
 #define CREATOR "Alexandre (anarqz)"
 
 // English, one table for the page (the menu language comes from strings.h).
@@ -188,7 +188,7 @@ static void build_about(const MkwUiBuilder *b, void *user) {
     b->text(b, MKW_UI_TONE_DIM, kAbout.not_affiliated);
 
     b->section(b, kAbout.links);
-    if (b->row_action(b, "about.github", kAbout.github, "github.com/InfinityMP/mkwmp", kAbout.github_desc)) ui_open_url(REPO_URL);
+    if (b->row_action(b, "about.github", kAbout.github, "github.com/InfinityMP/MKWRecompMP", kAbout.github_desc)) ui_open_url(REPO_URL);
     if (b->row_action(b, "about.discord", TR("community.title", "MKWMP on Discord"), "discord.gg/8G8DEZ9Ukr", NULL))
         ui_open_url(MKWMP_COMMUNITY_URL);
 

@@ -1,4 +1,4 @@
-# What is Mario Kart World's own in the lobby, and what is MKWMP's own in the names.
+# What is MKW's own in the lobby, and what is MKWMP's own in the names.
 [package]
 name = "mkwmp-rules"
 version.workspace = true

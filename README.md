@@ -4,32 +4,32 @@
 
 <br>
 
-<img src="assets/site/art/logo.png" alt="MKWMP" width="420">
+<img src="assets/site/art/logo.png" alt="MKWRecompMP" width="420">
 
 ### Race online. On your terms.
 
-**MKW online on your PC.** MKWMP is a mod for [mkw-recomp](https://github.com/adriadam10/mkw-recomp)<br>
-that takes the game online, on Nextendo Network or on community MKWMP servers,<br>
+**MKWRecompMP, the online mod for [mkw-recomp](https://github.com/adriadam10/mkw-recomp).**<br>
+It takes the game online, on Nextendo Network or on community MKWRecompMP servers,<br>
 with friends, voice chat and camera.
 
 <br>
 
 [![Discord](https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/gDuReeg3TG)
-[![Latest release](https://img.shields.io/github/v/release/InfinityMP/mkwmp?style=for-the-badge&logo=github&label=release&color=1553FA)](https://github.com/InfinityMP/mkwmp/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/InfinityMP/mkwmp/total?style=for-the-badge&color=00B4D8)](https://github.com/InfinityMP/mkwmp/releases)
-[![License: GPL-3.0](https://img.shields.io/github/license/InfinityMP/mkwmp?style=for-the-badge&color=7B61FF)](LICENSE)
-[![Stars](https://img.shields.io/github/stars/InfinityMP/mkwmp?style=for-the-badge&color=F5A623)](https://github.com/InfinityMP/mkwmp/stargazers)
+[![Latest release](https://img.shields.io/github/v/release/InfinityMP/MKWRecompMP?style=for-the-badge&logo=github&label=release&color=1553FA)](https://github.com/InfinityMP/MKWRecompMP/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/InfinityMP/MKWRecompMP/total?style=for-the-badge&color=00B4D8)](https://github.com/InfinityMP/MKWRecompMP/releases)
+[![License: GPL-3.0](https://img.shields.io/github/license/InfinityMP/MKWRecompMP?style=for-the-badge&color=7B61FF)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/InfinityMP/MKWRecompMP?style=for-the-badge&color=F5A623)](https://github.com/InfinityMP/MKWRecompMP/stargazers)
 
 ![Windows](https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square&logo=windows&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux%20%26%20Steam%20Deck-x64-1A9FFF?style=flat-square&logo=linux&logoColor=white)
 ![mkw-recomp](https://img.shields.io/badge/mkw--recomp-0.1.21%2B-E4002B?style=flat-square)
 ![Rust](https://img.shields.io/badge/server-Rust-B7410E?style=flat-square&logo=rust&logoColor=white)
 
-**[Download the mod](https://github.com/InfinityMP/mkwmp/releases/latest)** ·
+**[Download the mod](https://github.com/InfinityMP/MKWRecompMP/releases/latest)** ·
 **[Install guide](docs/MKW-RECOMP.md)** ·
 **[Host a server](docs/HOSTING.md)** ·
 **[What's new](CHANGELOG.md)** ·
-**[Report a bug](https://github.com/InfinityMP/mkwmp/issues/new/choose)** ·
+**[Report a bug](https://github.com/InfinityMP/MKWRecompMP/issues/new/choose)** ·
 **[Discord](https://discord.gg/gDuReeg3TG)**
 
 <br>
@@ -39,7 +39,7 @@ with friends, voice chat and camera.
 </div>
 
 > [!NOTE]
-> MKWMP is an independent, open-source community project, **not affiliated with or endorsed by the game's publisher**, and it doesn't use the official servers. You need your **own copy of MKW** for the handheld console. MKWMP ships none of the game's code or assets and never downloads the game. All trademarks belong to their owners. See [Interoperability and legal notes](docs/LEGAL.md).
+> MKWRecompMP is an independent, open-source community project, **not affiliated with or endorsed by the game's publisher**, and it doesn't use the official servers. Our mods contain no game files; don't ask for or share ROMs or keys. All trademarks belong to their owners. See [Interoperability and legal notes](docs/LEGAL.md).
 
 ## Contents
 
@@ -65,12 +65,12 @@ Drop it into mkw-recomp's <code>mods</code> folder. Its pages live in mkw-recomp
 <td width="33%" valign="top">
 <img src="assets/site/art/step-online.webp" width="72" alt=""><br>
 <b>One gamertag, two networks</b><br>
-Play on Infinity's MKWMP servers, the default, with a gamertag and a 6-digit PIN that also work in StarFoxMP. Or link your Nextendo account and play on Nextendo Network.
+Play on Infinity's MKWRecompMP servers, the default, with a gamertag and a 6-digit PIN that also work in StarFoxMP. Or link your Nextendo account and play on Nextendo Network.
 </td>
 <td width="33%" valign="top">
 <img src="assets/site/art/step-server.webp" width="72" alt=""><br>
 <b>Community servers</b><br>
-Anyone can host an MKWMP server. Public servers list themselves in a live directory, and the mod shows the nearest first.
+Anyone can host an MKWRecompMP server. Public servers list themselves in a live directory, and the mod shows the nearest first.
 </td>
 </tr>
 <tr>
@@ -94,14 +94,16 @@ The mod updates itself from GitHub releases, on the Stable or the Alpha channel 
 
 ## Get started
 
-You need your own copy of **MKW** for the handheld console, **version 1.9.0 or 1.8.0**, and **[mkw-recomp](https://github.com/adriadam10/mkw-recomp/releases/latest) 0.1.21 or newer** set up with it (0.1.22 or newer for 1.9.0). Players meet others on the same game version only.
+You need **[mkw-recomp](https://github.com/adriadam10/mkw-recomp/releases/latest) 0.1.21 or newer**, set up and working. The mod plays game versions **1.9.0** (mkw-recomp 0.1.22 or newer) and **1.8.0** online, and players meet others on the same game version only.
 
-1. Download **`mkwmp-mod-<version>.zip`** from the [latest release](https://github.com/InfinityMP/mkwmp/releases/latest).
+MKWRecompMP was called MKWMP until December 2026: mkw-recomp's Mods page and the mod's own texts still say **MKWMP**.
+
+1. Download **`mkwmp-mod-<version>.zip`** from the [latest release](https://github.com/InfinityMP/MKWRecompMP/releases/latest).
 2. Extract it into mkw-recomp's **`mods`** folder, so you get `mods/mkwmp/mod.json`. (Or use mkw-recomp's **Mods › Installed › Import zip**.)
-3. Start mkw-recomp, make sure **MKWMP** is on in Mods, and open **Mods › MKWMP › Options** to pick an MKWMP server and register a gamertag, or to link your Nextendo account.
+3. Start mkw-recomp, make sure **MKWMP** is on in Mods, and open **Mods › MKWMP › Options** to pick an MKWRecompMP server and register a gamertag, or to link your Nextendo account.
 4. Press **Play** and go to Online Play.
 
-The step-by-step guide, including how to move over from the old MKWMP launcher with your gamertag and PIN: **[Play MKWMP on mkw-recomp](docs/MKW-RECOMP.md)**.
+The step-by-step guide, including how to move over from the old MKWMP launcher with your gamertag and PIN: **[Play MKWRecompMP on mkw-recomp](docs/MKW-RECOMP.md)**.
 
 > [!TIP]
 > The MKWMP launcher is retired: its interface was merged into mkw-recomp 0.1.21. Releases from 1.7.0 ship only the mod and the server.
@@ -114,7 +116,7 @@ The whole server is one program, **`server`** (`server.exe` on Windows), in the 
 
 | Where | How | Good for |
 | --- | --- | --- |
-| **A cloud VM** (Vultr, Ubuntu 24.04, about US$5 a month) | `curl -fsSL https://raw.githubusercontent.com/InfinityMP/mkwmp/main/deploy/deploy-mkwmp-server.sh \| sudo bash` | a public server for dozens of players, listed in everyone's mod; optional HTTPS with `--domain` |
+| **A cloud VM** (Vultr, Ubuntu 24.04, about US$5 a month) | `curl -fsSL https://raw.githubusercontent.com/InfinityMP/MKWRecompMP/main/deploy/deploy-mkwmp-server.sh \| sudo bash` | a public server for dozens of players, listed in everyone's mod; optional HTTPS with `--domain` |
 | **Your own PC** (Windows or Linux) | unzip `mkwmp-server-<version>.zip`, run `server.exe` (or `./server`) | friends and LAN parties |
 | **Docker Compose** (any Linux host) | `cp .env.example .env` (set `MKWMP_PUBLIC_IP`), then `docker compose up -d --build` | your own VM or home server |
 
@@ -153,9 +155,9 @@ Everything else, including running the two parts separately under systemd and tr
 ## How it works
 
 ```
- player PC                                         MKWMP server (anyone can host one)
+ player PC                                         MKWRecompMP server (anyone can host one)
 ┌───────────────────────────────┐   seat API (HTTP/S)   ┌──────────────────────────────────────┐
-│ mkw-recomp + the MKWMP mod    │ ────────────────────► │ server seat                          │
+│ mkw-recomp + MKWRecompMP      │ ────────────────────► │ server seat                          │
 │  gamertag + PIN, friends,     │ ◄── queue / ticket ── │  seats + queue, signed tickets,      │
 │  server list, updates         │                       │  its own bans; accounts too, unless  │
 │                               │                       │  an Identity Provider keeps them     │
@@ -172,9 +174,9 @@ Everything else, including running the two parts separately under systemd and tr
  the mod ◄── a sign-in signed for one server ── then shown to that server for a seat
 ```
 
-- The **MKWMP mod**, loaded by mkw-recomp through its plugin API, draws its pages in mkw-recomp's own interface. On an MKWMP server it takes a seat (or waits in the queue) and hands the game a ticket signed with the server's Ed25519 key, then points the game's online services at that server's lobby. On Nextendo Network it signs in with your linked Nextendo account. It doesn't modify the game's files.
-- The **lobby** is a from-scratch reimplementation of the online services MKW expects (MKWMP never connects to the official servers): sign-in, matchmaking across any number of lobbies, sessions, match results, friend rooms, and a TURN relay for players who can't reach each other directly.
-- The **Identity Provider** keeps the accounts: gamertag, PIN hash, friends, reports and the consent to its privacy policy. Infinity's (`id.anarqz.dev`) serves the official MKWMP and StarFoxMP servers, so one gamertag works in both games. The mod sends the PIN only there and gives the game server a short-lived signed token. A community server keeps its own accounts unless its host chooses a provider. [How it works](https://github.com/InfinityMP/NobodyPlaysLonelyNow/blob/main/docs/identity-provider.md).
+- The **MKWRecompMP mod**, loaded by mkw-recomp through its plugin API, draws its pages in mkw-recomp's own interface. On an MKWRecompMP server it takes a seat (or waits in the queue) and hands the game a ticket signed with the server's Ed25519 key, then points the game's online services at that server's lobby. On Nextendo Network it signs in with your linked Nextendo account. It doesn't modify the game's files.
+- The **lobby** is a from-scratch reimplementation of the online services MKW expects (MKWRecompMP never connects to the official servers): sign-in, matchmaking across any number of lobbies, sessions, match results, friend rooms, and a TURN relay for players who can't reach each other directly.
+- The **Identity Provider** keeps the accounts: gamertag, PIN hash, friends, reports and the consent to its privacy policy. Infinity's (`id.anarqz.dev`) serves the official MKWRecompMP and StarFoxMP servers, so one gamertag works in both games. The mod sends the PIN only there and gives the game server a short-lived signed token. A community server keeps its own accounts unless its host chooses a provider. [How it works](https://github.com/InfinityMP/NobodyPlaysLonelyNow/blob/main/docs/identity-provider.md).
 - **[Beholder](https://github.com/InfinityMP/beholder)** is the server directory: public servers announce themselves at `beholder.anarqz.dev`, and the mod lists them.
 
 ## Build it yourself
@@ -184,9 +186,9 @@ Everything builds from this repository. Releases are built by hand from the same
 | Part | Needs |
 | --- | --- |
 | Server (`rust/`) | [Rust](https://rustup.rs) stable. The protobuf compiler is vendored. [cargo-zigbuild](https://github.com/rust-cross/cargo-zigbuild) for cross builds |
-| MKWMP mod (`native/`) | [Zig](https://ziglang.org) 0.15 and Python 3 |
+| MKWRecompMP mod (`native/`) | [Zig](https://ziglang.org) 0.15 and Python 3 |
 
-**MKWMP mod**
+**MKWRecompMP mod**
 
 ```sh
 python native/voice/fetch.py                                   # once: the voice library's sources
@@ -195,7 +197,7 @@ python native/probe/build_plugin.py --target all --package     # -> native/probe
 
 `--zig PATH` picks the Zig binary. `native/voice` and `native/camera` build the voice and camera libraries the mod packs when they're present.
 
-**On the PS5 ([MKWMP-PS5](https://github.com/anarqz/mkwmp-ps5))**
+**On the PS5 (MKWMP-PS5)**
 
 MKWMP-PS5 is a native PS5 port of the game, built on [PortWorld-PS5](https://github.com/elmonomalvad0/PortWorld-PS5) by elmonomalvad0. It carries this repository as a git submodule. The console loads no libraries, so MKWMP-PS5 links the mod into its own title as a built-in plugin instead of loading it from a `mods` folder:
 
@@ -236,13 +238,13 @@ cargo test --manifest-path npln/rust/Cargo.toml --workspace    # the engine
 
 | Path | What's there |
 | --- | --- |
-| [`native/`](native) | the MKWMP mod for mkw-recomp (`probe`), and the voice and camera libraries |
+| [`native/`](native) | the MKWRecompMP mod for mkw-recomp (`probe`), and the voice and camera libraries |
 | [`rust/mkwmp`](rust/mkwmp) | the server binary `server`: `host`, `seat`, `lobby`, `keygen`, `admin`, and `beholder`, the older v1 directory (the public one is [InfinityMP/beholder](https://github.com/InfinityMP/beholder)) |
-| [`rust/rules`](rust/rules) | Mario Kart World's rules for the server: game versions, the referee, friend rooms, groups |
+| [`rust/rules`](rust/rules) | MKW's rules for the server: game versions, the referee, friend rooms, groups |
 | `npln/` | the shared engine (git submodule): accounts and friends, seats and the queue, the lobby, its transport, the server directory, and the protocol definitions |
 | [`config/`](config) | example server configuration |
 | `compose.yaml`, [`deploy/`](deploy) | Docker Compose stack, Dockerfile, Caddy, systemd units, the cloud setup script |
-| [`assets/`](assets) | MKWMP's art: logos, banners, illustrations, icons, fonts and screenshots |
+| [`assets/`](assets) | MKWRecompMP's art: logos, banners, illustrations, icons, fonts and screenshots |
 | [`tools/`](tools) | release scripts, mkw-recomp checks, the mod's translations |
 | [`docs/`](docs) | guides and API contracts (below) |
 | `resources/` | the original Python reference lobby and older prototypes |
@@ -253,21 +255,21 @@ cargo test --manifest-path npln/rust/Cargo.toml --workspace    # the engine
 | --- | --- |
 | [MKW-RECOMP.md](docs/MKW-RECOMP.md) | installing the mod in mkw-recomp, and moving over from the old launcher |
 | [HOSTING.md](docs/HOSTING.md) | every way to run a server: cloud VM, your PC, Docker, systemd by hand |
-| [LEGAL.md](docs/LEGAL.md) | interoperability notes: what MKWMP contains and doesn't do |
+| [LEGAL.md](docs/LEGAL.md) | interoperability notes: what MKWRecompMP contains and doesn't do |
 | [CHANGELOG.md](CHANGELOG.md) | what changed in each release |
 
 ## Reporting a bug
 
-Open an [issue](https://github.com/InfinityMP/mkwmp/issues/new/choose) and fill in the form. Attach the mod's log (`mods/mkwmp/mkwmp.log` in mkw-recomp's folder) and mkw-recomp's (`logs/mkw.log`); after a crash, also `mkwmp-crash.log` and its dump. Never paste your PIN or a token.
+Open an [issue](https://github.com/InfinityMP/MKWRecompMP/issues/new/choose) and fill in the form. Attach the mod's log (`mods/mkwmp/mkwmp.log` in mkw-recomp's folder) and mkw-recomp's (`logs/mkw.log`); after a crash, also `mkwmp-crash.log` and its dump. Never paste your PIN or a token.
 
 Requests that help obtain or copy games, keys or firmware, unlock paid content or cheat against other players are out of scope ([LEGAL.md](docs/LEGAL.md#out-of-scope)).
 
 ## Credits and license
 
-- Built on **[mkw-recomp](https://github.com/adriadam10/mkw-recomp)**, a static recompilation of MKW by [Adrià](https://github.com/adriadam10), released under the MIT License. Its new interface (0.1.21) comes from MKWMP's launcher.
-- On the PS5, MKWMP runs inside **[MKWMP-PS5](https://github.com/anarqz/mkwmp-ps5)**, a native PS5 port of the game built on **[PortWorld-PS5](https://github.com/elmonomalvad0/PortWorld-PS5)** by [elmonomalvad0](https://github.com/elmonomalvad0), released under the GNU General Public License, version 3 or later. MKWMP-PS5 builds this mod into its title (see "On the PS5" above). This repository contains none of PortWorld's code. A PS5 title built with the mod is a combined work under the GPL, version 3 or later: whoever distributes one must offer its complete source, both the port's and MKWMP's.
-- Third-party components and their licenses: [NOTICE.md](NOTICE.md). The art in this repository is MKWMP's own.
+- Built on **[mkw-recomp](https://github.com/adriadam10/mkw-recomp)**, a static recompilation of MKW by [Adrià](https://github.com/adriadam10), released under the MIT License. Its new interface (0.1.21) comes from MKWRecompMP's launcher.
+- On the PS5, MKWRecompMP runs inside **MKWMP-PS5**, a native PS5 port of the game built on **[PortWorld-PS5](https://github.com/elmonomalvad0/PortWorld-PS5)** by [elmonomalvad0](https://github.com/elmonomalvad0), released under the GNU General Public License, version 3 or later. MKWMP-PS5 builds this mod into its title (see "On the PS5" above). This repository contains none of PortWorld's code. A PS5 title built with the mod is a combined work under the GPL, version 3 or later: whoever distributes one must offer its complete source, both the port's and MKWRecompMP's.
+- Third-party components and their licenses: [NOTICE.md](NOTICE.md). The art in this repository is MKWRecompMP's own.
 
-MKWMP is free software under the **GNU General Public License, version 3 or later**. See [LICENSE](LICENSE).
+MKWRecompMP is free software under the **GNU General Public License, version 3 or later**. See [LICENSE](LICENSE).
 
-<p align="center"><img src="assets/site/art/glyph.png" alt="MKWMP" width="56"></p>
+<p align="center"><img src="assets/site/art/glyph.png" alt="MKWRecompMP" width="56"></p>
