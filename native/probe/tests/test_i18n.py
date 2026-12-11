@@ -5,7 +5,7 @@ catalogs (native/probe/i18n/<lang>.json, which mkw-recomp reads from mods/mkwmp/
 
 The launcher's catalogs (tools/i18n/launcher/*.json, kept from the retired launcher): one file per language of the selector, English has no
 empty text, every catalog has exactly the keys of English with the same placeholders and nothing empty, the names that
-are never translated (MKWMP, mkw-recomp, MKW) stay in the texts that have them.
+are never translated (MKWRecompMP, mkw-recomp, MKW) stay in the texts that have them.
 
 The mod's catalogs: every K("key", "text") and TR("key", "text") of the sources is a key of en.json with that text and
 nothing else is; every language has exactly the keys of en.json, nothing empty, the placeholders of the English text
@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "i18n"))
 import mod_catalog as m  # noqa: E402
 
 LOCALES = ["en", "de", "es", "fr", "it", "nl", "pl", "pt-BR", "pt-PT", "tr", "ru", "ja", "ko", "zh-Hans", "zh-Hant"]  # Core/Locales.cs
-NAMES = ["MKWMP", "mkw-recomp", "MKW"]
+NAMES = ["MKWRecompMP", "mkw-recomp", "MKW"]
 # what a mod text keeps as it is, whatever the language
 MOD_NAMES = NAMES + ["Nextendo", "nextendo.network", "mkwmp-voice", "mkwmp-camera", "Discord", "PIN", "SW-1234-5678-9012"]
 # never spelled, in any script: the console maker's name and the game's full name

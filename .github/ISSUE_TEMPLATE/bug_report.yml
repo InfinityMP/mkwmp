@@ -45,8 +45,8 @@ body:
     id: version
     attributes:
       label: Versions
-      description: The MKWRecompMP mod's version (Mods › MKWMP › Options › About) and mkw-recomp's (its start screen's Settings › About).
-      placeholder: "MKWMP 1.7.0, mkw-recomp 0.1.21"
+      description: The MKWRecompMP mod's version (Mods › MKWRecompMP › Options › About) and mkw-recomp's (its start screen's Settings › About).
+      placeholder: "MKWRecompMP 2.0.3, mkw-recomp 0.1.21"
     validations:
       required: true
   - type: dropdown
@@ -84,7 +84,7 @@ body:
     attributes:
       label: Logs (required)
       description: |
-        The easiest way: **Mods › MKWMP › Options › Support › Found a Bug?** saves everything as `mkwmp-bug-<time>.zip` on your Desktop (no PIN, ticket or token) and opens this form. Drag that zip here.
+        The easiest way: **Mods › MKWRecompMP › Options › Support › Found a Bug?** saves everything as `mkwmp-bug-<time>.zip` on your Desktop (no PIN, ticket or token) and opens this form. Drag that zip here.
         For FPS drops or stutters, turn on **Performance log** on the same page first, play until it happens, then press Found a Bug?.
         Without the mod's page, attach these from mkw-recomp's folder, soon after the problem (older runs are overwritten):
         - `mods/mkwmp/mkwmp.log` (the mod's log)

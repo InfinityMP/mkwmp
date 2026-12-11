@@ -145,7 +145,7 @@ SeatState seat_acquire(SeatReply *out, int max_wait_ms) {
         if (out->state == SEAT_SEATED) {
             mkwmp_event("seat: seated, lobby %s, ticket %u bytes", out->lobby[0] ? out->lobby : "(config)",
                       (unsigned)strlen(out->ticket));
-            if (tell(SEAT_SEATED)) notify_push(NOTIFY_SUCCESS, "Connected to MKWMP: you have a seat");
+            if (tell(SEAT_SEATED)) notify_push(NOTIFY_SUCCESS, "Connected to MKWRecompMP: you have a seat");
             return out->state;
         }
         if (out->state == SEAT_REFUSED) {
@@ -157,7 +157,7 @@ SeatState seat_acquire(SeatReply *out, int max_wait_ms) {
             int direct = mkwmp_config()->direct;
             mkwmp_event("seat: %s unavailable", direct ? "seat server" : "launcher or seat server");
             if (tell(SEAT_UNAVAILABLE))
-                notify_push(NOTIFY_WARN, direct ? "MKWMP server not reachable: playing offline"
+                notify_push(NOTIFY_WARN, direct ? "MKWRecompMP server not reachable: playing offline"
                                                 : "MKWMP launcher not reachable");
             return out->state;
         }
@@ -204,7 +204,7 @@ void seat_keepalive_start(void) {
 // not at Online Play, so the queue is waited out in the menus. A thread: the game goes on meanwhile.
 static void take_early(void *unused) {
     (void)unused;
-    notify_push(NOTIFY_INFO, "Connecting to MKWMP...");
+    notify_push(NOTIFY_INFO, "Connecting to MKWRecompMP...");
     SeatReply r;
     if (seat_acquire(&r, 60 * 60 * 1000) == SEAT_SEATED) seat_keepalive_start();
 }

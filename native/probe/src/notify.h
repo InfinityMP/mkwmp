@@ -1,4 +1,4 @@
-// The mod's status lines ("Connected to MKWMP", "4th in queue", friends coming online, ...). They are logged to
+// The mod's status lines ("Connected to MKWRecompMP", "4th in queue", friends coming online, ...). They are logged to
 // mkwmp.log and kept in a small queue; nothing of them is shown in the game (the mod draws nothing there: the
 // launcher shows the player's status itself). A transport (seat.c, seatd.c) feeds notify_push.
 #ifndef MKWMP_NOTIFY_H

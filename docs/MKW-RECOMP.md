@@ -1,7 +1,7 @@
 # Play MKWRecompMP on mkw-recomp
 
-MKWRecompMP is the online mod for mkw-recomp. It was called MKWMP until December 2026: mkw-recomp's Mods page and the
-mod's own texts still say **MKWMP**.
+MKWRecompMP is the online mod for mkw-recomp. Up to version 2.0.2 it was called MKWMP, and mkw-recomp's
+Mods page shows it under that name.
 
 The MKWMP launcher's interface was merged into **[mkw-recomp](https://github.com/adriadam10/mkw-recomp)** itself
 (release **0.1.21**: the new controller-first start screen and in-game menu). You no longer need the MKWMP launcher:
@@ -16,7 +16,7 @@ inside mkw-recomp.
 Your MKWRecompMP profile is your **gamertag** and its **6-digit PIN**. The mod signs in with them; without the PIN, nobody
 can get that gamertag back.
 
-With MKWRecompMP 2.0.0 the official server's accounts moved to **Infinity**, one account for MKWRecompMP and StarFoxMP, and they
+With MKWRecompMP 2.0.0 the official server's accounts moved to **Infinity**, one account for MKWRecompMP and SpaceAnimalsMP, and they
 **started fresh**: friends have to be added again. Your old gamertag and PIN still work: the first time you enter them,
 the mod registers them again, unless someone else took the gamertag in the meantime.
 
@@ -90,7 +90,7 @@ The mod's pages live in mkw-recomp's **new** interface, which is off by default 
 
 1. Start mkw-recomp. If the start screen offers the new interface (**Try it**), take it. Otherwise open
    **Settings › General › Interface** and choose **New (preview)**.
-2. Open **Mods** and make sure **MKWMP** is on. mkw-recomp marks it as a mod with a native plugin (a program of its
+2. Open **Mods** and make sure **MKWRecompMP** is on. mkw-recomp marks it as a mod with a native plugin (a program of its
    own): it is MKWRecompMP's, the same code the launcher shipped. Restart the game if mkw-recomp asks.
 3. The mod's welcome takes you through the rest, once:
    - **Network**: **Infinity** is the default: MKWRecompMP's servers, with a gamertag and a PIN. To play on **Nextendo
@@ -101,7 +101,7 @@ The mod's pages live in mkw-recomp's **new** interface, which is off by default 
 
    You can switch between Infinity and Nextendo Network at any time in **Options › Servers**.
 
-Everything is under **Mods › MKWMP › Options** afterwards: Profile, Servers, Privacy, Voice & Camera, Notifications,
+Everything is under **Mods › MKWRecompMP › Options** afterwards: Profile, Servers, Privacy, Voice & Camera, Notifications,
 Anti-cheat, About. Friends are on the home screen (the dock, and **Y**).
 
 ## 5. Play
@@ -112,7 +112,7 @@ together on a controller, as set in **Settings › Controls › Menu shortcut**)
 
 ## Updates
 
-- **The mod** updates itself: **Mods › MKWMP › Options › About** shows a new version and installs it. From
+- **The mod** updates itself: **Mods › MKWRecompMP › Options › About** shows a new version and installs it. From
   mkw-recomp's start screen (Windows) there is nothing to close: the next **Play** runs the new version; from the game
   it restarts the game. **Update channel** there picks **Stable** (finished versions) or **Alpha** (test versions too).
   New versions are also on [MKWRecompMP's releases](https://github.com/InfinityMP/MKWRecompMP/releases).
@@ -130,12 +130,12 @@ folder gone. On Windows, also remove the launcher's shortcuts (Start menu, deskt
 
 - **The mod does not show in Mods**: the folder must be `mods/mkwmp/mod.json`, not `mods/mkwmp-mod-<version>/mkwmp/`
   or `mods/mod.json`.
-- **"MKWMP needs mkw-recomp 0.1.20 or newer"**: your mkw-recomp is older. Update it (0.1.22 or newer for game 1.9.0).
-- **"MKWMP does not support MKW X yet"**: play game version 1.9.0 or 1.8.0 online; a newer version needs
+- **"MKWRecompMP needs mkw-recomp 0.1.20 or newer"**: your mkw-recomp is older. Update it (0.1.22 or newer for game 1.9.0).
+- **"MKWRecompMP does not support MKW X yet"**: play game version 1.9.0 or 1.8.0 online; a newer version needs
   a newer mod release.
 - **No Options or Online pages**: the classic interface is on. Switch to **New (preview)** (step 4).
 - **Wrong PIN**: check the gamertag and the PIN. At Infinity, one gamertag and PIN work on every server and game that
-  uses it, the official MKWRecompMP and StarFoxMP servers included. A community server with its own accounts has its own
+  uses it, the official MKWRecompMP and SpaceAnimalsMP servers included. A community server with its own accounts has its own
   gamertags: the PIN you got there works only there.
 - **A gamertag you haven't used for long**: it expires after 365 days at Infinity, or 30 days on a server with its own
   accounts (its host can change that). It comes back with its PIN, unless someone else registered it.

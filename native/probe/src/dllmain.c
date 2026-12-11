@@ -47,7 +47,7 @@ static void probe_init(void) {
         log_init();
         resolved = coff_resolve_runtime();
         if (coff_symbol("plugins_load")) {
-            mkwmp_log("the MKWMP mod is enabled in this game (%s): the mod is in charge, this winmm.dll stays dormant "
+            mkwmp_log("the MKWRecompMP mod is enabled in this game (%s): the mod is in charge, this winmm.dll stays dormant "
                       "(no overrides, no hooks)", plugin);
             return;
         }
@@ -58,7 +58,7 @@ static void probe_init(void) {
     crash_install(NULL, 1);
     crumb_state("loader", "winmm");
     if (mod)
-        mkwmp_log("the MKWMP mod is enabled (%s) but this mkw-recomp has no plugin loader: winmm.dll stays in charge",
+        mkwmp_log("the MKWRecompMP mod is enabled (%s) but this mkw-recomp has no plugin loader: winmm.dll stays in charge",
                   plugin);
     if (resolved < 0) resolved = coff_resolve_runtime();
     if (resolved) {

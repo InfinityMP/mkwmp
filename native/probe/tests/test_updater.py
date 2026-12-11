@@ -54,7 +54,7 @@ def runtime_exe(label, game_id=GAME_ID):
 
 
 def mod_json(version):
-    return ('{\n  "title": "MKWMP online play",\n  "version": "%s",\n  "has_plugin": true\n}\n' % version).encode()
+    return ('{\n  "title": "MKWRecompMP",\n  "version": "%s",\n  "has_plugin": true\n}\n' % version).encode()
 
 
 OLD_EXE = runtime_exe("old")

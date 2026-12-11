@@ -29,7 +29,7 @@ static char g_text[16384], g_dump[16384];
 
 static const struct {
     const char *title, *summary, *plain, *none;
-} kSample = {K("friends.title", "Friends"), K("friends.summary", "%d of %d online"), "MKWMP", NULL};
+} kSample = {K("friends.title", "Friends"), K("friends.summary", "%d of %d online"), "MKWRecompMP", NULL};
 MKWMP_STR_TABLE(kLoc, kSample)
 #define kLoc (*kLoc_get_())
 
@@ -73,7 +73,7 @@ int main(int argc, char **argv) {
     assert(!mkwmp_str_keyed("Current Lobby") && !mkwmp_str_key("Current Lobby") && !strcmp(mkwmp_str_en("Current Lobby"), "Current Lobby"));
     assert(!mkwmp_str_keyed(NULL) && !mkwmp_str_key(NULL) && !strcmp(mkwmp_str_en(NULL), "") && !strcmp(mkwmp_str(NULL), ""));
     assert(!mkwmp_str_keyed("") && !strcmp(mkwmp_str(""), ""));
-    const char *plain = "MKWMP";
+    const char *plain = "MKWRecompMP";
     assert(mkwmp_str(plain) == plain);
     const char *numbered = K("welcome.name_section", "3. Your gamertag");   // a digit after the NUL is not an escape
     assert(!strcmp(mkwmp_str_en(numbered), "3. Your gamertag"));
@@ -176,7 +176,7 @@ int main(int argc, char **argv) {
     snprintf(about_en, sizeof about_en, "%s", g_text);
     int regs = fake_ui_dump(dump_en, sizeof dump_en);
     assert(strstr(dump_en, "nav options/servers \"Servers\"") && strstr(dump_en, "nav online/lobby \"Current Lobby\""));
-    assert(strstr(dump_en, "page options sidebar \"MKWMP\"") && strstr(dump_en, "tab online \"Online\""));
+    assert(strstr(dump_en, "page options sidebar \"MKWRecompMP\"") && strstr(dump_en, "tab online \"Online\""));
 
     fake_ui_set_language("pt-BR");
     assert(build("online/lobby") >= 2);
@@ -194,7 +194,7 @@ int main(int argc, char **argv) {
     assert(strstr(g_dump, "nav online/lobby \"Sala atual\"") && strstr(g_dump, "nav options/about \"Sobre\""));
     snprintf(want, sizeof want, "page friends content \"%s\"", in("pt-BR", "friends.title"));
     assert(strstr(g_dump, want));
-    assert(strstr(g_dump, "page options sidebar \"MKWMP\""));   // a name: no key
+    assert(strstr(g_dump, "page options sidebar \"MKWRecompMP\""));   // a name: no key
 
     fake_ui_set_language("ja");
     assert(build("online/lobby") >= 2);

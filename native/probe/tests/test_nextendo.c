@@ -35,7 +35,7 @@ static void test_config(void) {
     mkwmp_config_parse("backend = \"something\"\n", &c);   // unknown: an MKWMP server
     assert(c.backend == BACKEND_MKWMP);
     // the contract's file (section 3), its comments too
-    mkwmp_config_parse("backend = \"nextendo\"                # absent or \"mkwmp\" = MKWMP server (unchanged behaviour)\n"
+    mkwmp_config_parse("backend = \"nextendo\"                # absent or \"mkwmp\" = MKWRecompMP server (unchanged behaviour)\n"
                        "nextendo_ca = \"nextendo-ca.pem\"     # beside mkwmp.toml: ca_pem from network-config, PEM\n", &c);
     assert(c.backend == BACKEND_NEXTENDO && !strcmp(c.nextendo_ca, "nextendo-ca.pem"));
     mkwmp_config_parse("backend = \"mkwmp\"   # \"nextendo\"\n", &c);

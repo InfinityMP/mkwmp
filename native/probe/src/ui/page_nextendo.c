@@ -123,7 +123,7 @@ void mkwmp_nextendo_content(const MkwUiBuilder *b) {
     if (!v.linked) {
         b->text(b, MKW_UI_TONE_NORMAL, TR("nextendo.sign_in_with_your_nextendo_account", "Link your Nextendo account to race online on Nextendo Network."));
         b->text(b, MKW_UI_TONE_DIM, TR("nextendo.the_sign_in_opens_nextendo_network", "Linking opens nextendo.network in your browser and stays on this device. Nothing of it is "
-                                    "sent to MKWMP servers."));
+                                    "sent to MKWRecompMP servers."));
         if (locked) {
             b->text(b, MKW_UI_TONE_WARN, mkwmp_setup_locked_text());
             b->disabled(b, 1);
@@ -224,7 +224,7 @@ static void build_blocked(const MkwUiBuilder *b, void *user) {
     NxView v;
     nextendo_view(&v);
     if (!v.mode) {
-        b->text(b, MKW_UI_TONE_NORMAL, TR("nextendo.blocked_players_are_kept_on", "Blocked players are kept on Nextendo Network. MKWMP servers have no block list."));
+        b->text(b, MKW_UI_TONE_NORMAL, TR("nextendo.blocked_players_are_kept_on", "Blocked players are kept on Nextendo Network. MKWRecompMP servers have no block list."));
         return;
     }
     if (b->opened) nx_friends_open();   // the list is asked for when the page opens (at most once a minute)

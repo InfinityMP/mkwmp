@@ -100,9 +100,9 @@ static const char *update_part(void) {
     *license = 0;
     return g_text;
 }
-#define ABOUT_HEAD(version) "section \"About\"\ncard about.mod \"MKWMP " version "\" \"The MKWMP mod: online play for MKW in mkw-recomp, on " \
-                            "Nextendo Network or on a community MKWMP server, with friends, voice and camera.\" icon=info normal\n" \
-                            "text dim \"MKWMP is part of InfinityMP, an initiative that brings online play to games through mods.\"\n"
+#define ABOUT_HEAD(version) "section \"About\"\ncard about.mod \"MKWRecompMP " version "\" \"The MKWRecompMP mod: online play for MKW in mkw-recomp, on " \
+                            "Nextendo Network or on a community MKWRecompMP server, with friends, voice and camera.\" icon=info normal\n" \
+                            "text dim \"MKWRecompMP is part of InfinityMP, an initiative that brings online play to games through mods.\"\n"
 // The registrations hold line (want 1) or do not (want 0), now or within a moment: the home card is registered by
 // the thread that finished the check, just after the view changed.
 static int registered(const char *line, int want) {
@@ -213,11 +213,11 @@ int main(int argc, char **argv) {
                                    "button upd.install \"Update\" primary\nsection \"What is new\"\n",
                     strlen(ABOUT_HEAD("1.0.0") "card upd.available \"Version 1.1.0 is available\" \"You have 1.0.0.\" icon=download info\n"
                            "button upd.install \"Update\" primary\nsection \"What is new\"\n")));
-    assert(registered("home update card \"MKWMP update\" \"Version 1.1.0 is out. Open Mods > MKWMP > Options > About.\" icon=download page=options order=90 tone=info\n", 1));
+    assert(registered("home update card \"MKWRecompMP update\" \"Version 1.1.0 is out. Open Mods > MKWRecompMP > Options > About.\" icon=download page=options order=90 tone=info\n", 1));
     // the rest of About: the license, its creator, the repository (opened in the player's browser by the runtime)
     assert(has("section \"License\"\ntext normal \"Free software under the GNU General Public License, version 3 or later (GPL-3.0-or-later)") &&
            has("text normal \"Created by Alexandre (anarqz) and contributors.\"\n") &&
-           has("section \"Links\"\nrow_action about.github \"MKWMP on GitHub\" \"github.com/InfinityMP/MKWRecompMP\"\n") &&
+           has("section \"Links\"\nrow_action about.github \"MKWRecompMP on GitHub\" \"github.com/InfinityMP/MKWRecompMP\"\n") &&
            has("text dim \"Runs on mkw-recomp 0.2.0-mkwmp (\"ui\" extension, version 1).\"\n"));
     fake_ui_press("about.github");
     page();
@@ -300,7 +300,7 @@ int main(int argc, char **argv) {
     fake_ui_press("upd.install");
     page();
     assert(g_spawns == 1 && g_quits == 0);
-    assert(has("text warn \"The updater could not be started. Install MKWMP again to repair it.\"\n") && has("button upd.install"));
+    assert(has("text warn \"The updater could not be started. Install MKWRecompMP again to repair it.\"\n") && has("button upd.install"));
     g_spawn_ok = 1;
     fake_ui_press("upd.install");
     page();
@@ -311,7 +311,7 @@ int main(int argc, char **argv) {
     update_view(&v);
     assert(v.state == UPDATE_STARTED && !update_check() && !update_install());
     assert(!strcmp(update_part(), ABOUT_HEAD("1.0.0")
-                           "card upd.started \"Updating to MKWMP 1.1.0\" \"Close the game now. The update is checked and installed once the "
+                           "card upd.started \"Updating to MKWRecompMP 1.1.0\" \"Close the game now. The update is checked and installed once the "
                            "game is closed, then the game starts again.\" icon=download info\n"));
     fake_ui_press("upd.install");
     page();
@@ -341,7 +341,7 @@ int main(int argc, char **argv) {
     update_view(&v);
     assert(v.state == UPDATE_STARTED && v.live && !update_install());
     page();
-    assert(has("card upd.started \"Updating to MKWMP 1.1.0\" \"Downloading, checking and installing the update. Nothing to close: "
+    assert(has("card upd.started \"Updating to MKWRecompMP 1.1.0\" \"Downloading, checking and installing the update. Nothing to close: "
                "the next Play uses it.\" icon=download info\n"));
     const char *ok = "code=0\nversion=1.1.0\nmessage=\n";
     assert(plat_write_private(result, ok, strlen(ok)));
@@ -351,24 +351,24 @@ int main(int argc, char **argv) {
     }
     assert(v.state == UPDATE_INSTALLED);
     page();
-    assert(has("card upd.installed \"MKWMP 1.1.0 is installed\" \"Press Play: the game starts with the new version.\" icon=download ok\n") &&
+    assert(has("card upd.installed \"MKWRecompMP 1.1.0 is installed\" \"Press Play: the game starts with the new version.\" icon=download ok\n") &&
            !has("upd.check"));
-    assert(registered("toast mod-updated ok \"MKWMP 1.1.0 is installed\"", 1));
+    assert(registered("toast mod-updated ok \"MKWRecompMP 1.1.0 is installed\"", 1));
     assert(fake_ui_close() == 1);
     // a failed one: back to Update, with the updater's words
     start(MKW_UI_HOST_LAUNCHER, "1.0.0");
     assert(settled().state == UPDATE_AVAILABLE);
     fake_ui_press("upd.install");
     page();
-    const char *bad = "code=2\nversion=1.1.0\nmessage=The update's signature is not MKWMP's. Nothing was changed.\n";
+    const char *bad = "code=2\nversion=1.1.0\nmessage=The update's signature is not MKWRecompMP's. Nothing was changed.\n";
     assert(plat_write_private(result, bad, strlen(bad)));
     for (uint64_t until = plat_ms() + 10000; plat_ms() < until; plat_sleep_ms(20)) {
         update_view(&v);
         if (v.state != UPDATE_STARTED) break;
     }
-    assert(v.state == UPDATE_AVAILABLE && !strcmp(v.error, "The update's signature is not MKWMP's. Nothing was changed. " BY_HAND));
+    assert(v.state == UPDATE_AVAILABLE && !strcmp(v.error, "The update's signature is not MKWRecompMP's. Nothing was changed. " BY_HAND));
     page();
-    assert(has("text warn \"The update's signature is not MKWMP's. Nothing was changed. " BY_HAND "\"\n") && has("button upd.install"));
+    assert(has("text warn \"The update's signature is not MKWRecompMP's. Nothing was changed. " BY_HAND "\"\n") && has("button upd.install"));
     assert(fake_ui_close() == 1);
     plat_remove(result);
     // an updater that could not use the game's folder answers in the mod's own (updater-result.txt)
@@ -396,20 +396,20 @@ int main(int argc, char **argv) {
     update_check();
     v = settled();
     assert(v.state == UPDATE_CURRENT && !v.latest[0] && !update_install());
-    assert(!strcmp(update_part(), ABOUT_HEAD("1.0.0") "card upd.current \"You're on the latest version\" \"MKWMP 1.0.0 is the newest version.\" "
+    assert(!strcmp(update_part(), ABOUT_HEAD("1.0.0") "card upd.current \"You're on the latest version\" \"MKWRecompMP 1.0.0 is the newest version.\" "
                                   "icon=download ok\nbutton upd.check \"Check now\" normal\nrow_choice upd.channel \"Update channel\" 0 [Stable|Alpha]\n"));
     assert(registered("home update", 0));
     api("nopackage");
     update_check();
     v = settled();
     assert(v.state == UPDATE_AVAILABLE && !strcmp(v.latest, "1.3.0") && !v.has_package && !v.can_install && !update_install());
-    assert(!has("upd.install") && has("text dim \"This release has no package the mod can install by itself. Update MKWMP the way you installed it.\"\n"));
+    assert(!has("upd.install") && has("text dim \"This release has no package the mod can install by itself. Update MKWRecompMP the way you installed it.\"\n"));
     api("newer");
     put(UPDATER_FILE, NULL);
     update_check();
     v = settled();
     assert(v.state == UPDATE_AVAILABLE && !strcmp(v.latest, "1.1.0") && v.has_package && !v.can_install && !update_install());
-    assert(!has("upd.install") && has("text dim \"The mod's updater is not in its folder. Install MKWMP again to update.\"\n"));
+    assert(!has("upd.install") && has("text dim \"The mod's updater is not in its folder. Install MKWRecompMP again to update.\"\n"));
     put(UPDATER_FILE, "the updater");
     // a list that cannot be read leaves what was found, and says so
     api("broken");
@@ -438,11 +438,11 @@ int main(int argc, char **argv) {
     assert(!update_online_refusal(why, sizeof why));
     snprintf(server, sizeof server, "%s/min/2.0.0", g_base);
     assert(update_online_gate(server, why, sizeof why) == 1);
-    assert(!strcmp(why, "This server lets MKWMP 2.0.0 or newer play online; you have 1.1.0. Update in Mods > MKWMP > Options > About. "
+    assert(!strcmp(why, "This server lets MKWRecompMP 2.0.0 or newer play online; you have 1.1.0. Update in Mods > MKWRecompMP > Options > About. "
                         "You can still play offline."));
     update_view(&v);
     assert(v.online_blocked && !strcmp(v.min_version, "2.0.0") && !strcmp(v.min_server, server));
-    snprintf(line, sizeof line, "card upd.required \"Update needed to play online\" \"%s lets MKWMP 2.0.0 or newer play online; you have 1.1.0. "
+    snprintf(line, sizeof line, "card upd.required \"Update needed to play online\" \"%s lets MKWRecompMP 2.0.0 or newer play online; you have 1.1.0. "
                                 "You can still play offline.\" icon=shield error\n", server);
     assert(has(line));
     snprintf(server, sizeof server, "%s/min/1.1.0", g_base);   // exactly this version: let in
@@ -455,7 +455,7 @@ int main(int argc, char **argv) {
     snprintf(server, sizeof server, "%s/min/soon", g_base);   // nothing this mod can compare: nothing
     assert(!update_online_gate(server, why, sizeof why));
     update_seat_status("a.test", "{\"name\":\"A\",\"minModVersion\":\"3.0.0\"}");
-    assert(update_online_refusal(why, sizeof why) && strstr(why, "MKWMP 3.0.0 or newer"));
+    assert(update_online_refusal(why, sizeof why) && strstr(why, "MKWRecompMP 3.0.0 or newer"));
     assert(fake_ui_close() == 1);
     start(MKW_UI_HOST_GAME, "3.0.0");   // updated: let in
     assert(!update_online_refusal(why, sizeof why));
@@ -475,8 +475,8 @@ int main(int argc, char **argv) {
     assert(update_check_once() == 1);
     v = settled();
     assert(v.state == UPDATE_AVAILABLE && !strcmp(v.latest, "1.1.0") && hits() == asked + 1);
-    assert(registered("toast mod-update info \"MKWMP update available\" \"A new update for MKWMP (version 1.1.0) is available. Update it in "
-                      "the mod's options: Mods > MKWMP > Options > About.\" page=options\n", 1));
+    assert(registered("toast mod-update info \"MKWRecompMP update available\" \"A new update for MKWRecompMP (version 1.1.0) is available. Update it in "
+                      "the mod's options: Mods > MKWRecompMP > Options > About.\" page=options\n", 1));
     char opens[64];
     assert(fake_ui_activate(MKW_UI_TOAST, "mod-update", opens, sizeof opens) && !strcmp(opens, "options"));
     assert(ui_remove(MKW_UI_TOAST, "mod-update") == 1);
@@ -497,7 +497,7 @@ int main(int argc, char **argv) {
 
     // Options > What's New: CHANGELOG.md cut into releases, newest first, a card's highlights and the notes
     static const char log[] =
-        "# MKWMP changelog\r\n\r\nWhat changed.\r\n\r\n"
+        "# MKWRecompMP changelog\r\n\r\nWhat changed.\r\n\r\n"
         "## 1.7.1 \xE2\x80\x94 2026-12-02\r\n\r\n"
         "- **No more freezes online.** The mod wrote `mkwmp.log` on the thread.\r\n"
         "- A plain item. Its second sentence.\r\n"

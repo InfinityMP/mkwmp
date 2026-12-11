@@ -23,12 +23,12 @@ static const struct {
         *account_on, *reading, *not_set_up, *toast_title, *toast_text;
 } kAboutEn = {
     .title = K("about.title", "About"),
-    .what = K("about.what", "The MKWMP mod: online play for MKW in mkw-recomp, on Nextendo Network or on a community MKWMP server, "
+    .what = K("about.what", "The MKWRecompMP mod: online play for MKW in mkw-recomp, on Nextendo Network or on a community MKWRecompMP server, "
                             "with friends, voice and camera."),
-    .version = K("updates.version", "MKWMP %s"),
+    .version = K("updates.version", "MKWRecompMP %s"),
     .checking = K("updates.checking", "Looking for a newer version..."),
     .latest = K("about.latest", "You're on the latest version"),
-    .latest_text = K("about.latest_text", "MKWMP %s is the newest version."),
+    .latest_text = K("about.latest_text", "MKWRecompMP %s is the newest version."),
     .dev = K("updates.dev", "This is a development build. It is not compared with the releases."),
     .available = K("about.available", "Version %s is available"),
     .available_text = K("updates.available_text", "You have %s."),
@@ -36,11 +36,11 @@ static const struct {
     .install = K("updates.install", "Update and restart"),
     .install_now = K("updates.install_now", "Update"),
     .live_text = K("updates.live_text", "Downloading, checking and installing the update. Nothing to close: the next Play uses it."),
-    .installed = K("updates.installed", "MKWMP %s is installed"),
+    .installed = K("updates.installed", "MKWRecompMP %s is installed"),
     .installed_text = K("updates.installed_text", "Press Play: the game starts with the new version."),
-    .no_package = K("updates.no_package", "This release has no package the mod can install by itself. Update MKWMP the way you installed it."),
-    .no_updater = K("updates.no_updater", "The mod's updater is not in its folder. Install MKWMP again to update."),
-    .started = K("updates.started", "Updating to MKWMP %s"),
+    .no_package = K("updates.no_package", "This release has no package the mod can install by itself. Update MKWRecompMP the way you installed it."),
+    .no_updater = K("updates.no_updater", "The mod's updater is not in its folder. Install MKWRecompMP again to update."),
+    .started = K("updates.started", "Updating to MKWRecompMP %s"),
     .started_text = K("updates.started_text", "Close the game now. The update is checked and installed once the game is closed, then the game starts again."),
     .check = K("updates.check", "Check now"),
     .channel = K("updates.channel", "Update channel"),
@@ -48,9 +48,9 @@ static const struct {
     .stable = K("updates.stable", "Stable"),
     .alpha = K("updates.alpha", "Alpha"),
     .required = K("updates.required", "Update needed to play online"),
-    .required_text = K("updates.required_text", "%s lets MKWMP %s or newer play online; you have %s. You can still play offline."),
-    .home = K("updates.home", "MKWMP update"),
-    .home_text = K("about.home_text", "Version %s is out. Open Mods > MKWMP > Options > About."),
+    .required_text = K("updates.required_text", "%s lets MKWRecompMP %s or newer play online; you have %s. You can still play offline."),
+    .home = K("updates.home", "MKWRecompMP update"),
+    .home_text = K("about.home_text", "Version %s is out. Open Mods > MKWRecompMP > Options > About."),
     .in_game = K("updates.in_game", "The update is installed after the game is closed."),
     .license = K("about.license", "License"),
     .gpl = K("about.gpl", "Free software under the GNU General Public License, version 3 or later (GPL-3.0-or-later): you may use, study, "
@@ -58,7 +58,7 @@ static const struct {
     .creator = K("about.creator", "Created by %s and contributors."),
     .not_affiliated = K("about.not_affiliated", "A fan project, not affiliated with or endorsed by the makers of the game. It contains none of the game's files."),
     .links = K("about.links", "Links"),
-    .github = K("about.github", "MKWMP on GitHub"),
+    .github = K("about.github", "MKWRecompMP on GitHub"),
     .github_desc = K("about.github_desc", "Opens the project's page in your browser: the source code, the releases and their notes, and where to report a problem."),
     .details = K("about.details", "Details"),
     .runtime = K("about.runtime", "Runs on mkw-recomp %s (\"ui\" extension, version %u)."),
@@ -70,8 +70,8 @@ static const struct {
     .account_on = K("about.account_on", "%s on %s"),
     .reading = K("about.reading", "Reading..."),
     .not_set_up = K("about.not_set_up", "Not set up"),
-    .toast_title = K("about.toast_title", "MKWMP update available"),
-    .toast_text = K("about.toast_text", "A new update for MKWMP (version %s) is available. Update it in the mod's options: Mods > MKWMP > Options > About."),
+    .toast_title = K("about.toast_title", "MKWRecompMP update available"),
+    .toast_text = K("about.toast_text", "A new update for MKWRecompMP (version %s) is available. Update it in the mod's options: Mods > MKWRecompMP > Options > About."),
 };
 MKWMP_STR_TABLE(kAbout, kAboutEn)
 #define kAbout (*kAbout_get_())
@@ -177,7 +177,7 @@ static void build_about(const MkwUiBuilder *b, void *user) {
     b->section(b, kAbout.title);
     snprintf(title, sizeof title, kAbout.version, mkwmp_ui_version());
     b->card(b, "about.mod", title, kAbout.what, &info, MKW_UI_TONE_NORMAL);
-    b->text(b, MKW_UI_TONE_DIM, TR("about.infinitymp", "MKWMP is part of InfinityMP, an initiative that brings online play to games "
+    b->text(b, MKW_UI_TONE_DIM, TR("about.infinitymp", "MKWRecompMP is part of InfinityMP, an initiative that brings online play to games "
                                                        "through mods."));
     build_update(b, &v);
 
@@ -189,7 +189,7 @@ static void build_about(const MkwUiBuilder *b, void *user) {
 
     b->section(b, kAbout.links);
     if (b->row_action(b, "about.github", kAbout.github, "github.com/InfinityMP/MKWRecompMP", kAbout.github_desc)) ui_open_url(REPO_URL);
-    if (b->row_action(b, "about.discord", TR("community.title", "MKWMP on Discord"), "discord.gg/8G8DEZ9Ukr", NULL))
+    if (b->row_action(b, "about.discord", TR("community.title", "MKWRecompMP on Discord"), "discord.gg/8G8DEZ9Ukr", NULL))
         ui_open_url(MKWMP_COMMUNITY_URL);
 
     b->section(b, kAbout.details);

@@ -396,7 +396,7 @@ int main(int argc, char **argv) {
     wait_setting("camera_view", "1");
     wait_for("options/voice", "row_choice camera.device \"Camera\" 0 [First camera|Front camera|USB camera]");
     assert(has("row_toggle camera.mine \"Show my camera\" on\n"));
-    assert(has("text warn \"The camera stays off until you accept the privacy policy (Mods > MKWMP > Options > Privacy).\"\n"));
+    assert(has("text warn \"The camera stays off until you accept the privacy policy (Mods > MKWRecompMP > Options > Privacy).\"\n"));
     assert(has("row_action camera.test \"Test camera\" \"Open\"\n"));
     fake_ui_value_int("camera.mine", 0);
     build("options/voice", 0);

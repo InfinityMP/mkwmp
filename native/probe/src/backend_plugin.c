@@ -283,20 +283,20 @@ static int decide_settings(const MkwPluginApi *api) {
             mkwmp_config_use_nextendo(nx_name);
             launcher_set_direct(nx_local_request);
             nextendo_set_source(nextendo_auth_session);
-            mkwmp_log("plugin: online play goes to Nextendo Network with the account linked in the mod's pages: no MKWMP "
+            mkwmp_log("plugin: online play goes to Nextendo Network with the account linked in the mod's pages: no MKWRecompMP "
                       "server is contacted, no seat is taken");   // never who: logs go into reports
             return 1;
         }
         if (nextendo_play_on(play_on, server, pin) == NX_PLAY_NEXTENDO) {
             mkwmp_log("plugin: online play is set to Nextendo Network and no account is linked: the game stays offline "
-                      "(link one in the Online tab or Mods > MKWMP > Options > Profile)");
+                      "(link one in the Online tab or Mods > MKWRecompMP > Options > Profile)");
             return 0;
         }
     }
     int lang_pt = api->language && (!strcmp(api->language, "pt-BR") || !strcmp(api->language, "pt"));
     if (strcmp(consent, "1") || !seatapi_name_ok(name) || !seatapi_pin_ok(pin)) {
         g_needs_setup = !mkwmp_config()->present;   // a mkwmp.toml (the launcher's) still works without them
-        mkwmp_log("plugin: no MKWMP account in the mod's settings (consent %s, %s): %s",
+        mkwmp_log("plugin: no MKWRecompMP account in the mod's settings (consent %s, %s): %s",
                   strcmp(consent, "1") ? "no" : "yes", seatapi_name_ok(name) && seatapi_pin_ok(pin) ? "signed up" : "not signed up",
                   g_needs_setup ? "online play stays off" : "using mkwmp.toml");
         return 0;
@@ -507,7 +507,7 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
     if (!api) return 1;
     // version 1's table ends with the overlay; version 2 adds the player, the language and the mod's settings
     if (api_version < 1 || api->size < offsetof(MkwPluginApi, language))
-        return refuse(message, "MKWMP needs a newer mkw-recomp (plugin API version 1)");
+        return refuse(message, "MKWRecompMP needs a newer mkw-recomp (plugin API version 1)");
 
     plat_set_home(api->mod_dir);   // mkwmp.log, mkwmp.env, the voice library: the mod's folder
     probe_log_start();
@@ -528,7 +528,7 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
                       api->port_version, MKWMP_RECOMP_MIN);
         } else {
             char reason[160];
-            snprintf(reason, sizeof reason, "MKWMP needs mkw-recomp %s or newer (this is %s): update mkw-recomp",
+            snprintf(reason, sizeof reason, "MKWRecompMP needs mkw-recomp %s or newer (this is %s): update mkw-recomp",
                      MKWMP_RECOMP_MIN, api->port_version);
             return refuse(message, reason);
         }
@@ -543,7 +543,7 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
     if (api->game_version && !game_version_supported(api->game_version)) {
         char reason[160];
         snprintf(reason, sizeof reason,
-                 "MKWMP does not support MKW %s yet: play version 1.9.0 or 1.8.0 to play online",
+                 "MKWRecompMP does not support MKW %s yet: play version 1.9.0 or 1.8.0 to play online",
                  api->game_version);
         return refuse(message, reason);
     }
@@ -563,7 +563,7 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
                         : !api->guest_modules ? "guest_modules" : !api->on_game_loaded ? "on_game_loaded" : NULL;
     if (missing) {
         char reason[128];
-        snprintf(reason, sizeof reason, "MKWMP: this mkw-recomp's plugin API has no %s; online play is off", missing);
+        snprintf(reason, sizeof reason, "MKWRecompMP: this mkw-recomp's plugin API has no %s; online play is off", missing);
         return refuse(message, reason);
     }
     g_api = api;
@@ -611,7 +611,7 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
         char dbg[8] = "";
         if (api->setting_get(MKWMP_DEBUG_SETTING, dbg, sizeof dbg) && mkwmp_debug_setting_on(dbg)) {
             plat_setenv("MKWMP_TRACE_EDGES", "1");
-            mkwmp_log("plugin: Debug Mode is on (Mods > MKWMP > Options > Support): the mod's detailed trace, slower, larger logs");
+            mkwmp_log("plugin: Debug Mode is on (Mods > MKWRecompMP > Options > Support): the mod's detailed trace, slower, larger logs");
         }
     }
 #ifndef MKWMP_BUILTIN
@@ -625,7 +625,7 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
 
     log_line("runtime resolved from the plugin API");
     int n = probe_register();
-    if (n < 0) return refuse(message, "MKWMP does not fit this mkw-recomp (see mods/<mod>/mkwmp.log); online play is off");
+    if (n < 0) return refuse(message, "MKWRecompMP does not fit this mkw-recomp (see mods/<mod>/mkwmp.log); online play is off");
     g_active = n > 0;
     // The mode: after the last refusal (none above leaves a UI to take back), before what depends on it. A launcher is
     // in charge when mkwmp.toml still names one here: use_settings forgot one that does not answer (on plugin API 1 it
@@ -707,8 +707,8 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
 // then, and in native mode the UI already runs on that table.
 // Returns 0 also when the mod registers nothing (launcher mode): declining would tell the player something is wrong.
 MKW_PLUGIN_EXPORT int mkw_ui_init(const MkwUiApi *ui, uint32_t ui_version, const char **message) {
-    static const char too_old[] = "MKWMP needs a newer mkw-recomp for its pages (\"ui\" extension version 1)";
-    static const char no_start[] = "MKWMP could not start its pages (see the log)";
+    static const char too_old[] = "MKWRecompMP needs a newer mkw-recomp for its pages (\"ui\" extension version 1)";
+    static const char no_start[] = "MKWRecompMP could not start its pages (see the log)";
     if (!ui || ui_version < MKW_UI_VERSION || !mkwmp_ui_table_ok(ui)) {
         if (message) *message = too_old;
         return 1;

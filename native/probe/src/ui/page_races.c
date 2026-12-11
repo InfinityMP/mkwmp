@@ -22,7 +22,7 @@ static const struct {
     .reading = K("races.reading", "Reading..."),
     .empty = K("races.empty", "No online races in the last 48 hours. The players of your next online races will be listed here."),
     .nextendo = "Nextendo Network",
-    .mkwmp = K("races.mkwmp", "MKWMP server"),
+    .mkwmp = K("races.mkwmp", "MKWRecompMP server"),
     .row = K("races.row", "Players: %d"),
     .renamed = K("races.renamed", "Name changes: %d"),
     .clear = K("races.clear", "Clear History"),

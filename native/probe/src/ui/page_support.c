@@ -138,7 +138,7 @@ static void job_report(void *arg) {
     online_core_setting_get("server", server, sizeof server);
     online_core_setting_get(MKWMP_DEBUG_SETTING, v, sizeof v);
     if (!strcmp(play_on, "nextendo")) snprintf(p->network, sizeof p->network, "Nextendo Network");
-    else if (server[0]) snprintf(p->network, sizeof p->network, "MKWMP server %s", server);
+    else if (server[0]) snprintf(p->network, sizeof p->network, "MKWRecompMP server %s", server);
     snprintf(p->mod_dir, sizeof p->mod_dir, "%s", mkwmp_ui_mod_dir());
     snprintf(p->version, sizeof p->version, "%s", mkwmp_ui_version());
     snprintf(p->recomp, sizeof p->recomp, "%s", mkwmp_ui_port_version());

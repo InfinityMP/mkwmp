@@ -250,7 +250,7 @@ To lock an abusive player out, `reset-pin` their gamertag (their PIN stops worki
 
 By default your server keeps its own accounts: players register a gamertag and a PIN on it, and nothing here is needed. With an Identity Provider, players use the account they already have there, with the same friends on every server and game that trusts it.
 
-**Infinity's provider, `https://id.anarqz.dev`, is open to community servers.** It is the one the official MKWRecompMP and StarFoxMP servers use, so your players keep the gamertag, PIN and friends they have there. This is your choice: your own accounts stay the default. Use any other provider only with its operator's agreement.
+**Infinity's provider, `https://id.anarqz.dev`, is open to community servers.** It is the one the official MKWRecompMP and SpaceAnimalsMP servers use, so your players keep the gamertag, PIN and friends they have there. This is your choice: your own accounts stay the default. Use any other provider only with its operator's agreement.
 
 Add this to `server.toml`:
 

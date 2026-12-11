@@ -185,9 +185,9 @@ static void test_pure(void) {
         {403, "HTTP_403", ACCOUNT_OP_DELETE, ACCOUNT_E_PIN_WRONG, "Wrong PIN for this gamertag"},   // a gateway's own 403
         {403, "HTTP_403", ACCOUNT_OP_REGISTER, ACCOUNT_E_REFUSED, "The server refused: the server's words"},
         {0, "OFFLINE", ACCOUNT_OP_REGISTER, ACCOUNT_E_UNREACHABLE, "Server unreachable: retry"},
-        {0, "BAD_ANSWER", ACCOUNT_OP_REGISTER, ACCOUNT_E_BAD_ANSWER, "The answer was not an MKWMP server's: check the server (Options > Servers)."},
-        {200, "", ACCOUNT_OP_REGISTER, ACCOUNT_E_BAD_ANSWER, "The answer was not an MKWMP server's: check the server (Options > Servers)."},
-        {302, "", ACCOUNT_OP_CHECK, ACCOUNT_E_BAD_ANSWER, "The answer was not an MKWMP server's: check the server (Options > Servers)."},
+        {0, "BAD_ANSWER", ACCOUNT_OP_REGISTER, ACCOUNT_E_BAD_ANSWER, "The answer was not an MKWRecompMP server's: check the server (Options > Servers)."},
+        {200, "", ACCOUNT_OP_REGISTER, ACCOUNT_E_BAD_ANSWER, "The answer was not an MKWRecompMP server's: check the server (Options > Servers)."},
+        {302, "", ACCOUNT_OP_CHECK, ACCOUNT_E_BAD_ANSWER, "The answer was not an MKWRecompMP server's: check the server (Options > Servers)."},
     };
     char line[400];
     for (size_t i = 0; i < sizeof codes / sizeof codes[0]; i++) {
@@ -484,7 +484,7 @@ static void test_page(void) {
         {"T_broken", ACCOUNT_E_SERVER, "text error \"The server is in trouble right now: try again later.\"\n", 0},
         {"T_refused", ACCOUNT_E_REFUSED, "text error \"The server refused: request invalid\"\n", 0},
         {"T_inuse", ACCOUNT_E_NAME_IN_USE, "text error \"This gamertag is online from somewhere else right now.\"\n", 0},
-        {"T_garbage", ACCOUNT_E_BAD_ANSWER, "text error \"The answer was not an MKWMP server's: check the server (Options > Servers).\"\n", 0},
+        {"T_garbage", ACCOUNT_E_BAD_ANSWER, "text error \"The answer was not an MKWRecompMP server's: check the server (Options > Servers).\"\n", 0},
     };
     for (size_t i = 0; i < sizeof refusals / sizeof refusals[0]; i++) {
         type("profile.name", refusals[i].name);

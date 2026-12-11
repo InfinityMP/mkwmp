@@ -47,7 +47,7 @@ static const struct {
     .title = K("lobby.title", "Current Lobby"),
     .empty = K("lobby.empty", "You're not in an online lobby. While you play online, the players in your lobby are listed here."),
     .nextendo = "Nextendo Network",
-    .mkwmp = K("lobby.mkwmp", "MKWMP server"),
+    .mkwmp = K("lobby.mkwmp", "MKWRecompMP server"),
     .players = K("lobby.players", "PLAYERS" DOT "%d"),
     .you = K("lobby.you", "You"),
     .no_name = K("lobby.no_name", "(no name)"),
@@ -140,7 +140,7 @@ uint32_t mkwmp_player_picture(int nextendo, const char *uid, int local) {
     return pid > 0 ? avatar_texture(pid) : 0;
 }
 
-// "Nextendo Network", or "MKWMP server · mkw.example.net".
+// "Nextendo Network", or "MKWRecompMP server · mkw.example.net".
 static void network_label(int nextendo, const char *server, char *out, size_t cap) {
     if (nextendo) snprintf(out, cap, "%s", kLobby.nextendo);
     else if (server[0]) snprintf(out, cap, "%s" DOT "%s", kLobby.mkwmp, server);

@@ -12,7 +12,7 @@ body:
     attributes:
       label: Crash report
       description: |
-        The last record of `mkwmp-crash.log` (in mkw-recomp's folder or in `mods/mkwmp/`): the crash (exception, module and offset), its id and UTC time, the versions (MKWMP, mkw-recomp, game, OS, GPU), the top of the stack, the room.
+        The last record of `mkwmp-crash.log` (in mkw-recomp's folder or in `mods/mkwmp/`): the crash (exception, module and offset), its id and UTC time, the versions (MKWRecompMP, mkw-recomp, game, OS, GPU), the top of the stack, the room.
     validations:
       required: true
   - type: textarea

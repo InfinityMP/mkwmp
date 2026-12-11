@@ -27,7 +27,7 @@ static const struct {
     .title = K("report.title", "Report Abuse"),
     .nextendo = K("report.nextendo", "On Nextendo Network a report goes to Nextendo's staff: open a player in Current Lobby or Previous Races and "
                 "use Copy Report."),
-    .gate = K("report.gate", "Register your gamertag and accept the server's privacy policy to report a player (Mods > MKWMP > Options > Profile)."),
+    .gate = K("report.gate", "Register your gamertag and accept the server's privacy policy to report a player (Mods > MKWRecompMP > Options > Profile)."),
     .checking = K("report.checking", "Checking..."),
     .cant_check = K("report.cant_check", "Can't check right now."),
     .retry = K("report.retry", "Try Again"),
@@ -56,7 +56,7 @@ static const struct {
     .error = {K("report.error.0", "Can't reach the server right now."), K("report.error.1", "You already have a report waiting."), K("report.error.2", "Nobody has that gamertag on this server."),
               K("report.error.3", "You cannot report yourself."), K("report.error.4", "The server did not take this report. Check the gamertag."), K("report.error.5", "There is no report to withdraw."),
               K("report.error.6", "Too many reports today. Wait %d min, then try again."),
-              K("report.error.7", "Accept the server's privacy policy first (Mods > MKWMP > Options > Privacy)."), K("report.error.8", "The server refused: %s")},
+              K("report.error.7", "Accept the server's privacy policy first (Mods > MKWRecompMP > Options > Privacy)."), K("report.error.8", "The server refused: %s")},
 };
 MKWMP_STR_TABLE(kReport, kReportEn)
 #define kReport (*kReport_get_())

@@ -17,10 +17,10 @@
 static const struct {
     const char *title, *heading, *text, *join, *later, *invited;
 } kCommunityEn = {
-    .title = K("community.title", "MKWMP on Discord"),
+    .title = K("community.title", "MKWRecompMP on Discord"),
     .heading = K("community.heading", "Join the official server"),
-    .text = K("community.text", "MKWMP has a new home, and so do the features coming next. Don't miss a single update: join "
-                                "the official server and follow MKWMP and other multiplayer mods."),
+    .text = K("community.text", "MKWRecompMP has a new home, and so do the features coming next. Don't miss a single update: join "
+                                "the official server and follow MKWRecompMP and other multiplayer mods."),
     .join = K("community.join", "Join the Discord server"),
     .later = K("community.later", "Not now"),
     .invited = K("community.invited", "You've been invited to join"),   // the line above "Infinity" on the card

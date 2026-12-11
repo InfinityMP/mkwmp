@@ -121,7 +121,7 @@ void lobby_time_iso(int64_t ms, char out[28]);           // "2026-11-27T12:00:00
 // "2026-11-27T12:00:00[.fff][Z|+hh:mm]" (a blank for the T, no zone: UTC). 1 parsed.
 int lobby_time_parse(const char *text, int64_t *ms);
 
-// "Nextendo Network (nextendo.network)" / "MKWMP server mkw.example.net": a report's own wording.
+// "Nextendo Network (nextendo.network)" / "MKWRecompMP server mkw.example.net": a report's own wording.
 void lobby_network_text(int nextendo, const char *server, char *out, size_t cap);
 // The text a player copies to report someone of their lobby: the id, every name seen under it in this online session
 // with when it was first seen, the HIGH flags, the network, the mod's version. Plain English (whoever reviews it reads

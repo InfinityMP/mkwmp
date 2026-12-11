@@ -60,12 +60,12 @@ with friends, voice chat and camera.
 <td width="33%" valign="top">
 <img src="assets/site/art/empty-mods.webp" width="72" alt=""><br>
 <b>Just a mod</b><br>
-Drop it into mkw-recomp's <code>mods</code> folder. Its pages live in mkw-recomp's own menus: Mods › MKWMP › Options, and an Online tab in the game.
+Drop it into mkw-recomp's <code>mods</code> folder. Its pages live in mkw-recomp's own menus: Mods › MKWRecompMP › Options, and an Online tab in the game.
 </td>
 <td width="33%" valign="top">
 <img src="assets/site/art/step-online.webp" width="72" alt=""><br>
 <b>One gamertag, two networks</b><br>
-Play on Infinity's MKWRecompMP servers, the default, with a gamertag and a 6-digit PIN that also work in StarFoxMP. Or link your Nextendo account and play on Nextendo Network.
+Play on Infinity's MKWRecompMP servers, the default, with a gamertag and a 6-digit PIN that also work in SpaceAnimalsMP. Or link your Nextendo account and play on Nextendo Network.
 </td>
 <td width="33%" valign="top">
 <img src="assets/site/art/step-server.webp" width="72" alt=""><br>
@@ -96,11 +96,11 @@ The mod updates itself from GitHub releases, on the Stable or the Alpha channel 
 
 You need **[mkw-recomp](https://github.com/adriadam10/mkw-recomp/releases/latest) 0.1.21 or newer**, set up and working. The mod plays game versions **1.9.0** (mkw-recomp 0.1.22 or newer) and **1.8.0** online, and players meet others on the same game version only.
 
-MKWRecompMP was called MKWMP until December 2026: mkw-recomp's Mods page and the mod's own texts still say **MKWMP**.
+Up to version 2.0.2 the mod was called MKWMP, and mkw-recomp's Mods page shows it under that name.
 
 1. Download **`mkwmp-mod-<version>.zip`** from the [latest release](https://github.com/InfinityMP/MKWRecompMP/releases/latest).
 2. Extract it into mkw-recomp's **`mods`** folder, so you get `mods/mkwmp/mod.json`. (Or use mkw-recomp's **Mods › Installed › Import zip**.)
-3. Start mkw-recomp, make sure **MKWMP** is on in Mods, and open **Mods › MKWMP › Options** to pick an MKWRecompMP server and register a gamertag, or to link your Nextendo account.
+3. Start mkw-recomp, make sure **MKWRecompMP** is on in Mods, and open **Mods › MKWRecompMP › Options** to pick an MKWRecompMP server and register a gamertag, or to link your Nextendo account.
 4. Press **Play** and go to Online Play.
 
 The step-by-step guide, including how to move over from the old MKWMP launcher with your gamertag and PIN: **[Play MKWRecompMP on mkw-recomp](docs/MKW-RECOMP.md)**.
@@ -176,7 +176,7 @@ Everything else, including running the two parts separately under systemd and tr
 
 - The **MKWRecompMP mod**, loaded by mkw-recomp through its plugin API, draws its pages in mkw-recomp's own interface. On an MKWRecompMP server it takes a seat (or waits in the queue) and hands the game a ticket signed with the server's Ed25519 key, then points the game's online services at that server's lobby. On Nextendo Network it signs in with your linked Nextendo account. It doesn't modify the game's files.
 - The **lobby** is a from-scratch reimplementation of the online services MKW expects (MKWRecompMP never connects to the official servers): sign-in, matchmaking across any number of lobbies, sessions, match results, friend rooms, and a TURN relay for players who can't reach each other directly.
-- The **Identity Provider** keeps the accounts: gamertag, PIN hash, friends, reports and the consent to its privacy policy. Infinity's (`id.anarqz.dev`) serves the official MKWRecompMP and StarFoxMP servers, so one gamertag works in both games. The mod sends the PIN only there and gives the game server a short-lived signed token. A community server keeps its own accounts unless its host chooses a provider. [How it works](https://github.com/InfinityMP/NobodyPlaysLonelyNow/blob/main/docs/identity-provider.md).
+- The **Identity Provider** keeps the accounts: gamertag, PIN hash, friends, reports and the consent to its privacy policy. Infinity's (`id.anarqz.dev`) serves the official MKWRecompMP and SpaceAnimalsMP servers, so one gamertag works in both games. The mod sends the PIN only there and gives the game server a short-lived signed token. A community server keeps its own accounts unless its host chooses a provider. [How it works](https://github.com/InfinityMP/NobodyPlaysLonelyNow/blob/main/docs/identity-provider.md).
 - **[Beholder](https://github.com/InfinityMP/beholder)** is the server directory: public servers announce themselves at `beholder.anarqz.dev`, and the mod lists them.
 
 ## Build it yourself

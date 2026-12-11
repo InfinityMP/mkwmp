@@ -543,7 +543,7 @@ static void hook_camera_check(Cpu *c) {
         if (after == 2)
             mkwmp_log("camera: set-up: Online Play chosen: the game asked whether a camera is attached and was told yes; its "
                       "\"Use the camera?\" prompt opens now (Camera On puts the face above the kart)%s", slot ? "" :
-                      " (not by MKWMP's answer)");
+                      " (not by MKWRecompMP's answer)");
         else
             mkwmp_log("camera: set-up: Online Play chosen: the game asked whether a camera is attached and was told no (%s): "
                       "no \"Use the camera?\" prompt, so no face above this player's kart, here or for the others",

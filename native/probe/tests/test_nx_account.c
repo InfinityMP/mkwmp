@@ -49,7 +49,7 @@ static char g_text[16384];
 
 // ui/pages.c's part for this test: the Options page and this package's entry, nothing of the other packages.
 int mkwmp_ui_pages_register(void) {
-    if (!ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_SIDEBAR_CONTENT, .id = "options", .title = "MKWMP"})) return 0;
+    if (!ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_SIDEBAR_CONTENT, .id = "options", .title = "MKWRecompMP"})) return 0;
     page_profile_register(10);         // the account while Nextendo is the provider
     mkwmp_page_servers_register(20);   // the provider choice, with the Nextendo network's state
     mkwmp_page_nextendo_register(60);
@@ -570,7 +570,7 @@ static void sign_in_and_use(void) {
     assert(mkwmp_ui_start(fake_ui_api(), "test") && nextendo_service_threads() == 1);
     nx_avatars_enable(0);   // the page turned them on (the fake has textures): the pictures section below does it itself
     fake_ui_dump(g_text, sizeof g_text);
-    EXPECT_TEXT(g_text, "page options sidebar \"MKWMP\"\nnav options/profile \"Profile\" icon=user order=10\nnav options/servers \"Servers\" icon=globe order=20\npage hidden-servers content \"Hidden servers\"\n"
+    EXPECT_TEXT(g_text, "page options sidebar \"MKWRecompMP\"\nnav options/profile \"Profile\" icon=user order=10\nnav options/servers \"Servers\" icon=globe order=20\npage hidden-servers content \"Hidden servers\"\n"
                         "page blocked content \"Blocked Players\"\n");
     WAIT(view().loaded);
     assert(!view().linked && view().play_on == NX_PLAY_NEXTENDO && !view().mode && !view().in_game);
@@ -584,7 +584,7 @@ static void sign_in_and_use(void) {
     EXPECT_TEXT(g_text,
                 "section \"Nextendo Network\"\n"
                 "text normal \"Link your Nextendo account to race online on Nextendo Network.\"\n"
-                "text dim \"Linking opens nextendo.network in your browser and stays on this device. Nothing of it is sent to MKWMP servers.\"\n"
+                "text dim \"Linking opens nextendo.network in your browser and stays on this device. Nothing of it is sent to MKWRecompMP servers.\"\n"
                 "button nx.signin \"Link Nextendo account\" primary\n"
                 "row_action nx.create \"Create a Nextendo Account\"\n");
     NxSession *session = calloc(1, sizeof *session);
@@ -592,7 +592,7 @@ static void sign_in_and_use(void) {
     nextendo_auth_session(session);
     assert(session->state == NX_REFUSED && !strcmp(session->reason, "unlinked") && calls("/api/oauth/token") == 0);
     assert(fake_ui_build(MKW_UI_PAGE, "blocked", 1, g_text, sizeof g_text) == 1);
-    EXPECT_TEXT(g_text, "text normal \"Blocked players are kept on Nextendo Network. MKWMP servers have no block list.\"\n");
+    EXPECT_TEXT(g_text, "text normal \"Blocked players are kept on Nextendo Network. MKWRecompMP servers have no block list.\"\n");
 
     // ---- a sign-in where no browser opens (Steam's Game Mode): the address is on the page; cancelled
     fake_ui_press("nx.signin");

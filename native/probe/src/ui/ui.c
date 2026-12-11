@@ -356,7 +356,7 @@ int mkwmp_ui_start(const MkwUiApi *ui, const char *version) {
                 plat_lock_shared(&g_lock);
                 int n = g_nrecords;
                 plat_unlock_shared(&g_lock);
-                ui->log(ui->ctx, "ui: MKWMP %s in %s (\"ui\" %u): the online core runs, %d registration(s)", g_version,
+                ui->log(ui->ctx, "ui: MKWRecompMP %s in %s (\"ui\" %u): the online core runs, %d registration(s)", g_version,
                         ui->host == MKW_UI_HOST_GAME ? "the game" : "the start screen", (unsigned)ui->version, n);
             }
         }

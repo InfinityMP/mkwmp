@@ -119,7 +119,7 @@ size_t hacks_refusal_text(unsigned mask, int native, char *out, size_t cap) {
     const int many = strchr(words, ',') != NULL;
     int w;
     if (!native)   // the runtime's menu is closed to players (menu_redirect): the launcher takes them out at its next online start
-        w = snprintf(out, cap, "%s %s on: online play is off while " MKWMP_RUNTIME_NAME "'s hacks are on. Close the game and press PLAY in MKWMP: it turns %s off.",
+        w = snprintf(out, cap, "%s %s on: online play is off while " MKWMP_RUNTIME_NAME "'s hacks are on. Close the game and press PLAY in MKWRecompMP: it turns %s off.",
                      words, many ? "are" : "is", many ? "them" : "it");
     else   // what only applies when the game starts needs the game started again
         w = snprintf(out, cap, "%s %s on: online play is off while " MKWMP_RUNTIME_NAME "'s hacks are on. Turn %s off in Settings > Hacks%s.", words,

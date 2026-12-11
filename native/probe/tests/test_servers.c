@@ -50,7 +50,7 @@
 
 // the pages' registration without pages.c (the options page, then this package's entries)
 int mkwmp_ui_pages_register(void) {
-    if (!ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_SIDEBAR_CONTENT, .id = "options", .title = "MKWMP"})) return 0;
+    if (!ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_SIDEBAR_CONTENT, .id = "options", .title = "MKWRecompMP"})) return 0;
     return mkwmp_page_servers_register(20);
 }
 
@@ -721,7 +721,7 @@ static void test_pages(const Ports *a) {
                     "row_action srv.refresh \"Refresh the list\"\n"
                     "row_action srv.hidden \"Hidden servers\" \"0\"\n"
                     "row_text srv.beholder \"Announcer address\" \"%s\" cap=256 flags=0 hint=\"empty: the default\"\n"
-                    "text dim \"The small directory MKWMP servers announce themselves to. Leave it empty unless you run your own.\"\n",
+                    "text dim \"The small directory MKWRecompMP servers announce themselves to. Leave it empty unless you run your own.\"\n",
                  url);
     EXPECT_TEXT(g_text, want);
 
@@ -775,10 +775,10 @@ static void test_pages(const Ports *a) {
     snprintf(base, sizeof base, "127.0.0.1:%d", a->servers[1]);
     fake_ui_value_text("srv.address", base);
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    assert(strstr(g_text, "text dim \"Asking the server...\"") || strstr(g_text, "This is an MKWMP server."));
+    assert(strstr(g_text, "text dim \"Asking the server...\"") || strstr(g_text, "This is an MKWRecompMP server."));
     WAIT(typed_done() && V.typed_state == SERVERS_TYPED_OK);
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
-    assert(strstr(g_text, "text ok \"fake-1: This is an MKWMP server.\"") && strstr(g_text, "button srv.use_typed \"Use this server\" primary"));
+    assert(strstr(g_text, "text ok \"fake-1: This is an MKWRecompMP server.\"") && strstr(g_text, "button srv.use_typed \"Use this server\" primary"));
     fake_ui_press("srv.use_typed");
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/servers", 0, g_text, sizeof g_text) > 0);
     snprintf(line, sizeof line, "http://127.0.0.1:%d", a->servers[1]);

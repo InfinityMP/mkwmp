@@ -431,7 +431,7 @@ static void TestModel() {
     CHECK(v.seq == 1 && v.start == "lobby" && v.shortcut == "guide_or_select_start" && v.clock == "10:21 PM");
     CHECK(v.entries.size() == 2 && v.entries[0].key == "game" && v.entries[1].key == "lobby" && v.entries[1].icon == "friends");
     CHECK(v.palette.background == 0xFFEBEBEB && v.palette.accent_soft == 0x1F1E64E6 && v.palette.dim == 0x73000000);
-    CHECK(v.text.title == "MKWMP" && v.text.back_to_game == "Back to the Game" && v.text.game_settings == "Game Settings");
+    CHECK(v.text.title == "MKWRecompMP" && v.text.back_to_game == "Back to the Game" && v.text.game_settings == "Game Settings");
     CHECK(v.game.name == "MKW" && v.game.quit.present && v.game.quit.title == "Quit MKW?");
     CHECK(v.lobby.in_lobby && v.lobby.network == "mkwmp" && v.lobby.players.size() == 6);
     CHECK(v.lobby.players[0].you && !v.lobby.players[0].can_report && v.lobby.players[0].disc == 0xFFC23B6B);

@@ -152,7 +152,7 @@ int main(void) {
     char text[400];
     CHECK(hacks_refusal_text(0, 1, text, sizeof text) == 0 && !text[0]);
     hacks_refusal_text(HACK_TURBO, 0, text, sizeof text);
-    CHECK(!strcmp(text, "Turbo is on: online play is off while mkw-recomp's hacks are on. Close the game and press PLAY in MKWMP: it turns it off."));
+    CHECK(!strcmp(text, "Turbo is on: online play is off while mkw-recomp's hacks are on. Close the game and press PLAY in MKWRecompMP: it turns it off."));
     hacks_refusal_text(HACK_TURBO | HACK_FREEZE, 1, text, sizeof text);
     CHECK(!strcmp(text, "Turbo, Freeze keys are on: online play is off while mkw-recomp's hacks are on. Turn them off in Settings > Hacks, then choose Online Play again."));
     hacks_refusal_text(HACK_SEED, 1, text, sizeof text);   // applies when the game starts only
@@ -166,7 +166,7 @@ int main(void) {
     hacks_set_native(1, fake_report);
     CHECK(hacks_going_online() == HACK_LOGIC_HZ && g_reports == 1 && g_reported == HACK_LOGIC_HZ);
     CHECK(g_toasts == 4 && strstr(g_toast, "A logic rate other than 60 is on") && strstr(g_toast, "Turn it off in Settings > Hacks, then start the game again.") &&
-          !strstr(g_toast, "PLAY in MKWMP"));
+          !strstr(g_toast, "PLAY in MKWRecompMP"));
     CHECK(hacks_going_online() == HACK_LOGIC_HZ && g_reports == 1 && g_toasts == 4);   // the same refusal: told once
     g_lock_mask = 0;
     CHECK(hacks_going_online() == 0 && g_reports == 2 && g_reported == 0 && g_toasts == 4);   // allowed again: the card goes

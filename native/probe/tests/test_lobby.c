@@ -258,7 +258,7 @@ static void test_flags(void) {
     assert(member("p2") && M.n_flags == 3);
     lobby_view(&LV);
     lobby_report_text(&LV, &M, "1.7.0", g_now, g_text, sizeof g_text);
-    HAS("Flagged by the MKWMP mod's cheat checks in this online session (2):\n- 2026-11-27 12:00:00 UTC: 4 Lightning within 90 s; "
+    HAS("Flagged by the MKWRecompMP mod's cheat checks in this online session (2):\n- 2026-11-27 12:00:00 UTC: 4 Lightning within 90 s; "
         "the game allows 3 (rule I3)\n");
     assert(!strstr(g_text, "fast"));                   // a LOW flag is not in it
     lobby_report_brief(&M, 500, g_text, sizeof g_text);
@@ -281,7 +281,7 @@ static void test_lobby_report(void) {
     HAS(want);
     HAS("Name shown now: \"xX_Drift_Xx\"\n");
     HAS("Network: Nextendo Network (nextendo.network)\n");
-    HAS("Mod: MKWMP 1.7.0\n");
+    HAS("Mod: MKWRecompMP 1.7.0\n");
     HAS("in this online session (2):\n- \"Turbo\": first seen 2026-11-27 12:00:00 UTC\n- \"xX_Drift_Xx\": first seen 2026-11-27 12:02:00 UTC\n");
     assert(!strstr(g_text, Ana));   // nobody else is in it
     snprintf(want, sizeof want, "Player ID %s. Names used: Turbo, xX_Drift_Xx", Cheat);
@@ -290,7 +290,7 @@ static void test_lobby_report(void) {
     assert(lobby_report_brief(&M, 20, g_text, sizeof g_text) == 20);
     char network[300];
     lobby_network_text(0, "mkw.example.net", network, sizeof network);
-    assert(!strcmp(network, "MKWMP server mkw.example.net"));
+    assert(!strcmp(network, "MKWRecompMP server mkw.example.net"));
     lobby_end();
     g_now -= 2 * MIN;
     printf("report (lobby): the id, the names of this session and the network\n");
@@ -380,7 +380,7 @@ static void test_race_per_match(void) {
     assert(races_player(&RL, Cheat, &H));
     races_report_text(&RL, &H, "1.7.0", g_text, sizeof g_text);
     char want[400];
-    snprintf(want, sizeof want, "Player ID: %s\nNetwork: Nextendo Network (nextendo.network)\nMod: MKWMP 1.7.0\n", Cheat);
+    snprintf(want, sizeof want, "Player ID: %s\nNetwork: Nextendo Network (nextendo.network)\nMod: MKWRecompMP 1.7.0\n", Cheat);
     HAS(want);
     HAS("Names shown under this Player ID (2):\n- \"Turbo\": first seen 2026-11-27 12:00:00 UTC, last seen 2026-11-27 12:03:00 UTC\n"
         "- \"xX_Drift_Xx\": first seen 2026-11-27 12:08:00 UTC, last seen 2026-11-27 12:09:00 UTC\n");
@@ -743,7 +743,7 @@ static void test_pages(void) {
     ROSTER(ROSTER_EV_CHANGE, "", {Cheat, "Rafa", 0}, {Ana, "Luz", 1}, {Rin, "", 0});
     assert(fake_ui_invalidations() > inv);
     snprintf(want, sizeof want,
-             "section \"Current Lobby\"\ntext dim \"MKWMP server" DOT "%s\"\nsection \"PLAYERS" DOT "3\"\nlist_begin lb.list\n"
+             "section \"Current Lobby\"\ntext dim \"MKWRecompMP server" DOT "%s\"\nsection \"PLAYERS" DOT "3\"\nlist_begin lb.list\n"
              "list_item lb.p2 \"Luz\" \"You\" icon=avatar\nlist_item lb.p1 \"Rafa\" \"\" icon=avatar\nlist_item lb.p3 \"(no name)\" \"\" icon=avatar\n"
              "list_end\nrow_action lb.report \"Report Abuse\"\n", host);
     LOBBY(0);
@@ -887,14 +887,14 @@ static void test_pages(void) {
     snprintf(item, sizeof item, "rc.%s", shown.races[0].id);
     WAIT((RACES(1), strstr(g_text, item)));
     snprintf(want, sizeof want, "list_begin rc.list \"No online races in the last 48 hours. The players of your next online races will be listed here.\"\n"
-             "list_item %s \"%s\" \"MKWMP server" DOT "%s" DOT "Players: 3" DOT "Name changes: 1\" icon=flag badge=1\nlist_end\n"
+             "list_item %s \"%s\" \"MKWRecompMP server" DOT "%s" DOT "Players: 3" DOT "Name changes: 1\" icon=flag badge=1\nlist_end\n"
              "row_action rc.clear \"Clear History\"\n", item, at, host);
     HAS(want);
     fake_ui_press(item);
     RACES(0);
     assert(!strcmp(fake_ui_opened(), "race"));
     PAGE("race", 1);
-    snprintf(want, sizeof want, "section \"%s\"\ntext dim \"MKWMP server" DOT "%s\"\ntext dim \"Match 7_1_0_12_ab\"\nsection \"PLAYERS" DOT "3\"\n"
+    snprintf(want, sizeof want, "section \"%s\"\ntext dim \"MKWRecompMP server" DOT "%s\"\ntext dim \"Match 7_1_0_12_ab\"\nsection \"PLAYERS" DOT "3\"\n"
              "list_begin rc.players\nlist_item rc.p0 \"Luz\" \"You\" icon=avatar\n"
              "list_item rc.p1 \"Turbo\" \"Used 2 names" DOT "Rafa" DOT "Turbo\" icon=avatar\nlist_item rc.p2 \"(no name)\" \"\" icon=avatar\nlist_end\n", at, host);
     EXPECT_TEXT(g_text, want);
@@ -906,10 +906,10 @@ static void test_pages(void) {
     snprintf(want, sizeof want, "section \"Turbo\"\ntext warn \"This player used 2 different names with the same Player ID.\"\n"
              "row_action pl.id \"Player ID\" \"%s\"\nsection \"NAMES" DOT "2\"\nlist_begin pl.names \"(no name)\"\nlist_item pl.n0 \"Rafa\" \"First seen ", Cheat);
     HAS(want);
-    snprintf(want, sizeof want, "section \"RACES" DOT "1\"\nlist_begin pl.races\nlist_item pl.%s \"%s\" \"MKWMP server" DOT "%s, as \\\"Turbo\\\"\"\nlist_end\n"
+    snprintf(want, sizeof want, "section \"RACES" DOT "1\"\nlist_begin pl.races\nlist_item pl.%s \"%s\" \"MKWRecompMP server" DOT "%s, as \\\"Turbo\\\"\"\nlist_end\n"
              "button pl.report \"Report to the Server's Host\" primary\n", shown.races[0].id, at, host);
     if (!strstr(g_text, want)) {   // the fake may write the quotes as they are
-        snprintf(want, sizeof want, "section \"RACES" DOT "1\"\nlist_begin pl.races\nlist_item pl.%s \"%s\" \"MKWMP server" DOT "%s, as \"Turbo\"\"\nlist_end\n"
+        snprintf(want, sizeof want, "section \"RACES" DOT "1\"\nlist_begin pl.races\nlist_item pl.%s \"%s\" \"MKWRecompMP server" DOT "%s, as \"Turbo\"\"\nlist_end\n"
                  "button pl.report \"Report to the Server's Host\" primary\n", shown.races[0].id, at, host);
         HAS(want);
     }

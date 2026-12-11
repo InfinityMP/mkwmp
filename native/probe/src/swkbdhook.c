@@ -207,12 +207,12 @@ int swkbd_install(void) {
         g_rt.override(kShowKeyboard, ov_relay_keyboard);
         mkwmp_log("keyboard: the game's codes (Room ID) on mkw-recomp's own entry: the number pad%s",
                   g_force == 2 ? ", the keyboard with letters for a code (MKWMP_CODE_KEYS=letters)"
-                  : " on MKWMP servers, the keyboard with letters on Nextendo");
+                  : " on MKWRecompMP servers, the keyboard with letters on Nextendo");
         return 1;
     }
     g_rt.override(kShowKeyboard, ov_show_keyboard);
     mkwmp_log("keyboard: the game's codes (Room ID) are typed on the overlay: the number pad%s",
               g_force == 1 ? " (MKWMP_CODE_KEYS=digits)" : g_force == 2 ? ", letters only for a code (MKWMP_CODE_KEYS=letters)"
-              : " on MKWMP servers, the keyboard with letters on Nextendo");
+              : " on MKWRecompMP servers, the keyboard with letters on Nextendo");
     return 1;
 }

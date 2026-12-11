@@ -262,7 +262,7 @@ static void test_service(void) {
     assert(friendsvc_threads() == 1 && !friendsvc_act(FRIENDS_ADD, "!") && view()->note == FRIENDS_E_NAME_INVALID);
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/notifications", 1, g_text, sizeof g_text) >= 1);
     WAIT((fake_ui_build(MKW_UI_NAV_ITEM, "options/notifications", 0, g_text, sizeof g_text), strstr(g_text, "row_toggle")));
-    EXPECT_HAS("text dim \"Link your Nextendo account to get friend notifications (Mods > MKWMP > Options > Profile).\"\n");
+    EXPECT_HAS("text dim \"Link your Nextendo account to get friend notifications (Mods > MKWRecompMP > Options > Profile).\"\n");
     assert(fake_ui_close() == 1 && friendsvc_threads() == 0 && view()->state == FRIENDSVC_OFF);
 
     // ---- MKWMP servers, step by step: no server, no gamertag, no consent
@@ -270,13 +270,13 @@ static void test_service(void) {
     fake_ui_setting("play_on", "mkwmp");
     start(MKW_UI_HOST_LAUNCHER);
     WAIT((build(1), strstr(g_text, "card fr.locked")));
-    EXPECT_HAS("card fr.locked \"Friends live on an MKWMP server\" \"Choose a server to add friends");
+    EXPECT_HAS("card fr.locked \"Friends live on an MKWRecompMP server\" \"Choose a server to add friends");
     fake_ui_setting("server", g_server);
     online_core_reload();
     WAIT((build(1), strstr(g_text, "Register your gamertag to add friends")));
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/notifications", 1, g_text, sizeof g_text) >= 1);
     WAIT((fake_ui_build(MKW_UI_NAV_ITEM, "options/notifications", 0, g_text, sizeof g_text), strstr(g_text, "row_toggle")));
-    EXPECT_HAS("text dim \"Friend notifications need a server (Mods > MKWMP > Options > Servers).\"\n");
+    EXPECT_HAS("text dim \"Friend notifications need a server (Mods > MKWRecompMP > Options > Servers).\"\n");
     fake_ui_setting("pin_name", "Luz");
     fake_ui_setting("pin", "333333");
     online_core_reload();
@@ -485,7 +485,7 @@ static void test_service(void) {
     build(1);
     WAIT(view()->state == FRIENDSVC_WAITING && view()->note == FRIENDS_E_PIN_WRONG);
     build(0);
-    EXPECT_HAS("text error \"The server does not take the saved PIN. Check it in Mods > MKWMP > Options > Profile.\"\n");
+    EXPECT_HAS("text error \"The server does not take the saved PIN. Check it in Mods > MKWRecompMP > Options > Profile.\"\n");
     assert(!fake_present("Rafa"));
     fake_ui_setting("pin", "222222");
     build(1);

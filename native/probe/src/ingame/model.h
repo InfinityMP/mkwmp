@@ -335,7 +335,7 @@ struct OverlayPalette {
 };
 
 struct OverlayTexts {
-    std::string title = "MKWMP", ok = "OK", back = "Back", back_to_game = "Back to the Game", close = "Close", cancel = "Cancel",
+    std::string title = "MKWRecompMP", ok = "OK", back = "Back", back_to_game = "Back to the Game", close = "Close", cancel = "Cancel",
                 select = "Select";
     // the runtime's settings panes (plugin API 6): optional keys of a later launcher, English until it sends them
     std::string after_restart = "Takes effect after a restart", reset = "Reset", clear = "Clear";

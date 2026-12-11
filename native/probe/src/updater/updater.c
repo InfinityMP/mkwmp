@@ -363,7 +363,7 @@ static void ui_open(void) {
                     .hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1), .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW)};
     RegisterClassW(&wc);
     int w = 520, h = 130;
-    g_window = CreateWindowExW(WS_EX_TOPMOST, wc.lpszClassName, L"MKWMP update", WS_POPUP | WS_CAPTION | WS_VISIBLE,
+    g_window = CreateWindowExW(WS_EX_TOPMOST, wc.lpszClassName, L"MKWRecompMP update", WS_POPUP | WS_CAPTION | WS_VISIBLE,
                                (GetSystemMetrics(SM_CXSCREEN) - w) / 2, (GetSystemMetrics(SM_CYSCREEN) - h) / 2, w, h, NULL, NULL, wc.hInstance, NULL);
     if (!g_window) return;
     g_label = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE, 16, 20, w - 40, h - 70, g_window, NULL, wc.hInstance, NULL);
@@ -375,7 +375,7 @@ static void ui_close(const char *problem) {
     g_window = g_label = NULL;
     wchar_t w[1200];
     if (problem && !C.quiet && MultiByteToWideChar(CP_UTF8, 0, problem, -1, w, 1200))
-        MessageBoxW(NULL, w, L"MKWMP update", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND);
+        MessageBoxW(NULL, w, L"MKWRecompMP update", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND);
 }
 #else
 static FILE *x_fopen(const char *path, const char *mode) { return fopen(path, mode); }
@@ -912,7 +912,7 @@ static int run(void) {
     int before = manifest_load();
     if (before == 0) {
         logf_("an update was interrupted while it swapped files: putting %d files back", g_nsteps);
-        if (!wait_for_game()) return finish(EXIT_RUNNING, "The game is still running. MKWMP was not updated.");
+        if (!wait_for_game()) return finish(EXIT_RUNNING, "The game is still running. MKWRecompMP was not updated.");
         if (roll_back(g_nsteps)) return finish(EXIT_INCOMPLETE, "An interrupted update could not be undone. See .mkwmp-update\\updater.log in the game's folder.");
         manifest_retire("failed");
     }
@@ -939,7 +939,7 @@ static int run(void) {
     if (!fetch(base, "SHA256SUMS", stage, UPD_SUMS_MAX, why, sizeof why) || !fetch(base, "SHA256SUMS.sig", stage, 4096, why, sizeof why) ||
         !fetch(base, zip_name, stage, (uint64_t)MAX_DOWNLOAD_MB << 20, why, sizeof why)) {
         logf_("%s", why);
-        snprintf(line, sizeof line, "The update could not be downloaded (%s). MKWMP was not changed.", why);
+        snprintf(line, sizeof line, "The update could not be downloaded (%s). MKWRecompMP was not changed.", why);
         return finish(EXIT_OTHER, line);
     }
     ui_status("Checking the update...");
@@ -953,11 +953,11 @@ static int run(void) {
     join(zip_path, stage, zip_name);
     if (!sums || !sig || !upd_sums_verify(sums, sums_n, sig, kKeys, N_KEYS, C.version, why, sizeof why)) {
         logf_("NOT VERIFIED: %s", why[0] ? why : "the signed list cannot be read");
-        return finish(EXIT_VERIFY, "The update's signature is not MKWMP's. Nothing was changed.");
+        return finish(EXIT_VERIFY, "The update's signature is not MKWRecompMP's. Nothing was changed.");
     }
     if (!upd_sums_find(sums, sums_n, zip_name, want) || !x_sha256(zip_path, have) || strcmp(want, have)) {
         logf_("NOT VERIFIED: %s does not have the hash the signed list gives", zip_name);
-        return finish(EXIT_VERIFY, "The update's files are not the ones MKWMP signed. Nothing was changed.");
+        return finish(EXIT_VERIFY, "The update's files are not the ones MKWRecompMP signed. Nothing was changed.");
     }
     logf_("verified: SHA256SUMS is signed for %s, %s is %s", C.version, zip_name, have);
 
@@ -966,7 +966,7 @@ static int run(void) {
     size_t n = 0;
     join(path, C.mod, "mod.json");
     char *text = (char *)x_read(path, &n, 1 << 20);
-    if (!text) return logf_("%s: no mod.json, not a mod's folder", C.mod), finish(EXIT_USAGE, "This is not the MKWMP mod's folder.");
+    if (!text) return logf_("%s: no mod.json, not a mod's folder", C.mod), finish(EXIT_USAGE, "This is not the MKWRecompMP mod's folder.");
     mod_json_version(text, installed, sizeof installed);
     free(text);
     if (upd_semver_older(C.version, installed)) {
@@ -1098,7 +1098,7 @@ static int run(void) {
                     logf_("refused: the game code here is \"%s\"; mkw-recomp %s takes %s", id, rt_version, game_id[0] ? game_id : "another");
                     free(exe_data);
                     return finish(EXIT_OTHER, "This update needs a mkw-recomp that would have to build the game again. It was not installed: "
-                                              "update with the MKWMP installer instead. Nothing was changed.");
+                                              "update with the MKWRecompMP installer instead. Nothing was changed.");
                 }
                 logf_("game code %s: accepted by mkw-recomp %s", id, rt_version);
             } else if (game_id[0] && !exe_accepts_game_id(exe_data, exe_entry->usize, game_id)) {
@@ -1150,7 +1150,7 @@ static int run(void) {
     } else if (!wait_for_game()) {
         logf_("the game is still running after %d s: nothing was changed", C.wait_seconds);
         x_rmtree(stage), x_rmtree(fresh);
-        return finish(EXIT_RUNNING, "The game is still running. MKWMP was not updated: close the game and choose Update again.");
+        return finish(EXIT_RUNNING, "The game is still running. MKWRecompMP was not updated: close the game and choose Update again.");
     }
 
     // ---- 5: the swap. The backup of the update before this one goes now, not earlier: until here it could be put back

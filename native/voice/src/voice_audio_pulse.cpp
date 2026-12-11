@@ -245,7 +245,7 @@ public:
     bool Open(std::string &error) {
         ml_ = pa_.threaded_mainloop_new();
         if (!ml_) { error = "no mainloop"; return false; }
-        ctx_ = pa_.context_new(pa_.threaded_mainloop_get_api(ml_), "MKWMP voice");
+        ctx_ = pa_.context_new(pa_.threaded_mainloop_get_api(ml_), "MKWRecompMP voice");
         if (!ctx_) { error = "no context"; return false; }
         if (pa_.context_connect(ctx_, nullptr, pa::CONTEXT_NOAUTOSPAWN, nullptr) < 0) { error = Error(); return false; }
         if (pa_.threaded_mainloop_start(ml_) < 0) { error = "no mainloop thread"; return false; }
@@ -366,7 +366,7 @@ public:
     bool OpenPlayback(const std::string &device, std::string &error) {
         const pa::buffer_attr attr{UINT32_MAX, static_cast<uint32_t>(kRate / 1000 * kQueuedMs * 2 * kBytesPerFloat), UINT32_MAX, UINT32_MAX,
                                    UINT32_MAX};
-        return Open(device, "MKWMP voice", 2, &attr, false, error);
+        return Open(device, "MKWRecompMP voice", 2, &attr, false, error);
     }
 
     // Appends everything recorded so far to `out` (mono floats; a hole in the data as silence). False: the stream
@@ -525,7 +525,7 @@ Outcome CaptureSession(const Worker &w, WorkerContext *) {
         return Outcome::Retry;
     }
     Stream stream(conn);
-    if (!stream.OpenRecord(Utf8(chosen), "MKWMP voice (microphone)", error)) {
+    if (!stream.OpenRecord(Utf8(chosen), "MKWRecompMP voice (microphone)", error)) {
         LogChange(last_error, "voice: no microphone (" + error + "); retrying");
         MicState(w, false);
         return Outcome::RetrySlow;
@@ -642,7 +642,7 @@ Outcome LoopbackSession(const Worker &w, WorkerContext *) {
     Connection conn(*Pulse(), s.stop);
     Stream stream(conn);
     std::string error;
-    if (!conn.Open(error) || !stream.OpenRecord(Utf8(target) + ".monitor", "MKWMP voice (echo reference)", error)) {
+    if (!conn.Open(error) || !stream.OpenRecord(Utf8(target) + ".monitor", "MKWRecompMP voice (echo reference)", error)) {
         LogChange(last_error, "voice: no loopback of the output (" + error + "); the echo canceller hears the voice mix only");
         return Outcome::RetrySlow;
     }

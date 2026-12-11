@@ -14,7 +14,7 @@ static const struct {
 } kVersionEn = {
     .title = K("nxversion.title", "Nextendo doesn't accept this game version"),
     .text = K("nxversion.text", "Nextendo Network refused MKW %s (\"game version mismatch\"). "
-                                "Play on MKWMP servers (Mods > MKWMP > Options > Servers) until Nextendo accepts this "
+                                "Play on MKWRecompMP servers (Mods > MKWRecompMP > Options > Servers) until Nextendo accepts this "
                                 "version."),
 };
 MKWMP_STR_TABLE(kVersion, kVersionEn)

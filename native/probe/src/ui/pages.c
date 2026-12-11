@@ -28,7 +28,7 @@
 
 #include <stdio.h>
 
-#define COMING K("coming.text", "Not here yet: it comes with a later version of the mod. Until then the MKWMP launcher sets this up.")
+#define COMING K("coming.text", "Not here yet: it comes with a later version of the mod. Until then the MKWRecompMP launcher sets this up.")
 
 typedef struct Coming {
     const char *id, *label, *icon;   // label and text: K() constants (strings.h)
@@ -44,7 +44,7 @@ static void build_coming(const MkwUiBuilder *b, void *user) {
 
 static const Coming kOptions[] = {
     {"profile", K("coming.profile", "Profile"), "user",
-     K("coming.profile_text", "Your MKWMP name and PIN: sign up, use a PIN you already have, or delete the profile.")},
+     K("coming.profile_text", "Your MKWRecompMP name and PIN: sign up, use a PIN you already have, or delete the profile.")},
     {"servers", K("coming.servers", "Servers"), "globe",
      K("coming.servers_text", "The servers with their latency, an address you type, and the servers you hid.")},
     {"voice", K("coming.voice", "Voice & Camera"), "mic",
@@ -62,7 +62,7 @@ static void *user_of(const Coming *c) { return (void *)(uintptr_t)c; }
 
 int mkwmp_ui_pages_register(void) {
     // Mods > MKWMP > Options
-    if (!ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_SIDEBAR_CONTENT, .id = "options", .title = "MKWMP",
+    if (!ui_page((MkwUiPage){.layout = MKW_UI_LAYOUT_SIDEBAR_CONTENT, .id = "options", .title = "MKWRecompMP",
                              .build = mkwmp_community_options_build,
                              .start_entry = "profile"}))   // Infinity is first, Profile is where it opens
         return 0;

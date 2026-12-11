@@ -41,7 +41,7 @@ log() {
 
 tell() {   # a word to the player: the game is closed, nothing else shows
     [ "$quiet" = 1 ] && return 0
-    command -v notify-send >/dev/null 2>&1 && notify-send "MKWMP update" "$1" >/dev/null 2>&1
+    command -v notify-send >/dev/null 2>&1 && notify-send "MKWRecompMP update" "$1" >/dev/null 2>&1
     return 0
 }
 
@@ -444,7 +444,7 @@ main() {
     fi
     if [ "$finished" = no ]; then
         log "an update was interrupted while it swapped files: putting the files back"
-        wait_for_game || finish 3 "The game is still running. MKWMP was not updated."
+        wait_for_game || finish 3 "The game is still running. MKWRecompMP was not updated."
         roll_back "$work/steps" || finish 5 "An interrupted update could not be undone. See $LOG."
         mv -f "$work/backup/manifest.txt" "$work/backup/manifest.txt.failed"
     fi
@@ -469,27 +469,27 @@ main() {
     zip_name="mkwmp-mod-$version.zip"
     base=${source:-$RELEASES/$tag}
     for f in SHA256SUMS SHA256SUMS.sig "$zip_name"; do
-        fetch "$base" "$f" || finish 6 "The update could not be downloaded. MKWMP was not changed."
+        fetch "$base" "$f" || finish 6 "The update could not be downloaded. MKWRecompMP was not changed."
     done
     sums="$work/stage/SHA256SUMS"
     if ! signature_ok "$sums" "$work/stage/SHA256SUMS.sig"; then
         log "NOT VERIFIED: SHA256SUMS signature does not verify"
-        finish 2 "The update's signature is not MKWMP's. Nothing was changed."
+        finish 2 "The update's signature is not MKWRecompMP's. Nothing was changed."
     fi
     if ! sums_ok "$sums"; then
         log "NOT VERIFIED: SHA256SUMS is not the list of $version"
-        finish 2 "The update's signature is not MKWMP's. Nothing was changed."
+        finish 2 "The update's signature is not MKWRecompMP's. Nothing was changed."
     fi
     want=$(sum_of "$sums" "$zip_name")
     have=$(sha256_of "$work/stage/$zip_name")
     if ! hex_ok "$want" 64 || [ "$want" != "$have" ]; then
         log "NOT VERIFIED: $zip_name does not have the hash the signed list gives"
-        finish 2 "The update's files are not the ones MKWMP signed. Nothing was changed."
+        finish 2 "The update's files are not the ones MKWRecompMP signed. Nothing was changed."
     fi
     log "verified: SHA256SUMS is signed for $version, $zip_name is $have"
 
     # what is installed: never an older version over a newer one
-    [ -f "$mod/mod.json" ] || { log "$mod: no mod.json, not a mod's folder"; finish 1 "This is not the MKWMP mod's folder."; }
+    [ -f "$mod/mod.json" ] || { log "$mod: no mod.json, not a mod's folder"; finish 1 "This is not the MKWRecompMP mod's folder."; }
     installed=$(mod_json_version "$mod/mod.json")
     if older "$version" "$installed"; then
         log "refused: $version is older than the installed $installed"
@@ -613,7 +613,7 @@ main() {
     if ! wait_for_game; then
         log "the game is still running after $wait_seconds s: nothing was changed"
         rm -rf "$work/stage" "$work/new" "$work/unz" "$work/plan"
-        finish 3 "The game is still running. MKWMP was not updated: close the game and choose Update again."
+        finish 3 "The game is still running. MKWRecompMP was not updated: close the game and choose Update again."
     fi
 
     # ---- 5: the swap. The backup of the update before this one goes now, not earlier: until here it could be put back

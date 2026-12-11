@@ -434,7 +434,7 @@ int lobby_flag(const LobbyFlagIn *f, LobbyMember *out) {
 void lobby_network_text(int nextendo, const char *server, char *out, size_t cap) {
     if (!server) server = "";
     if (nextendo) snprintf(out, cap, server[0] ? "Nextendo Network (%s)" : "Nextendo Network", server);
-    else snprintf(out, cap, server[0] ? "MKWMP server %s" : "MKWMP server", server);
+    else snprintf(out, cap, server[0] ? "MKWRecompMP server %s" : "MKWRecompMP server", server);
 }
 
 size_t lobby_report_text(const LobbyView *lobby, const LobbyMember *player, const char *version, int64_t now, char *out,
@@ -444,11 +444,11 @@ size_t lobby_report_text(const LobbyView *lobby, const LobbyMember *player, cons
     if (cap) out[0] = 0;
     lobby_network_text(lobby->nextendo, lobby->server, network, sizeof network);
     lobby_time_text(now, at);
-    txt(&t, "MKW online player report (from the MKWMP mod, current lobby)\n");
+    txt(&t, "MKW online player report (from the MKWRecompMP mod, current lobby)\n");
     txt(&t, "Player ID: %s\n", player->uid);
     if (player->name[0]) txt(&t, "Name shown now: \"%s\"\n", player->name);
     else txt(&t, "Name shown now: (no name)\n");
-    txt(&t, "Network: %s\nTime of this report: %s\nMod: MKWMP %s\n\n", network, at, version ? version : "");
+    txt(&t, "Network: %s\nTime of this report: %s\nMod: MKWRecompMP %s\n\n", network, at, version ? version : "");
     txt(&t, "Names shown under this Player ID in this online session (%d):\n", player->n_names);
     for (int i = 0; i < player->n_names; i++) {
         lobby_time_text(player->names[i].first, at);
@@ -458,7 +458,7 @@ size_t lobby_report_text(const LobbyView *lobby, const LobbyMember *player, cons
     if (lobby_flagged(player)) {
         int high = 0;
         for (int i = 0; i < player->n_flags; i++) high += player->flags[i].high;
-        txt(&t, "\nFlagged by the MKWMP mod's cheat checks in this online session (%d):\n", high);
+        txt(&t, "\nFlagged by the MKWRecompMP mod's cheat checks in this online session (%d):\n", high);
         for (int i = 0; i < player->n_flags; i++) {
             const LobbyFlag *f = &player->flags[i];
             if (!f->high) continue;

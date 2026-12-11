@@ -592,7 +592,7 @@ def package(version):
     # the pictures the pages read from the mod's folder (ui/page_community.c: assets/community-*.{jpg,png})
     shutil.copytree(ASSETS, mod / "assets")
     print("package:", (mod / "assets").relative_to(root), flush=True)
-    meta = {"title": "MKWMP online play", "version": version, "has_plugin": True}
+    meta = {"title": "MKWRecompMP", "version": version, "has_plugin": True}
     (mod / "mod.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     z = OUT / "mkwmp-mod.zip"
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as out:

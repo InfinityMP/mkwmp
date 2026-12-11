@@ -43,9 +43,9 @@ static const char *const kEn[S_COUNT] = {
     [S_CUT] = K("privacy.cut", "The policy is longer than this page can show. Read it in your browser: {host}/privacy"),
     [S_NO_DOCUMENT] = K("privacy.no_document", "This version of the game cannot show the policy here. Read it in your browser:"),
     [S_OPEN] = K("privacy.open", "Open in the Browser"),
-    [S_OTHER_NETWORK] = K("privacy.other_network", "This is the policy of MKWMP servers. On Nextendo Network, Nextendo's own terms apply."),
+    [S_OTHER_NETWORK] = K("privacy.other_network", "This is the policy of MKWRecompMP servers. On Nextendo Network, Nextendo's own terms apply."),
     [S_CONSENT_SECTION] = K("privacy.consent_section", "Your Consent"),
-    [S_P1] = K("privacy.p1", "MKWMP's online play, friends and voice chat are for adults: you must be 18 or older."),
+    [S_P1] = K("privacy.p1", "MKWRecompMP's online play, friends and voice chat are for adults: you must be 18 or older."),
     [S_P2] = K("privacy.p2", "The server keeps your gamertag, a hash of your PIN, your friends and any report you file. Unused gamertags "
              "are deleted after a month; you can delete yours any time (Options > Profile)."),
     [S_P3] = K("privacy.p3", "Voice chat works only in private rooms, relayed live to the players in your room; a camera you turn on is "

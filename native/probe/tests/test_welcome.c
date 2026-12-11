@@ -185,7 +185,7 @@ static void test_mkwmp_first_run(void) {
 
     // the network: nothing chosen is MKWMP servers (the default provider); Nextendo is one press away, and back
     welcome(1);
-    EXPECT_HAS("section \"Welcome to MKWMP\"\n");
+    EXPECT_HAS("section \"Welcome to MKWRecompMP\"\n");
     EXPECT_HAS("section \"1. Where do you play online?\"\n");
     EXPECT_HAS("row_choice wl.network \"Play online on\" 0 [Infinity|Nextendo Network]\n");
     EXPECT_HAS("section \"2. Pick a server\"\n");
@@ -211,7 +211,7 @@ static void test_mkwmp_first_run(void) {
     WAIT((welcome(0), strstr(g_text, "list_begin wl.servers \"No server is listed. Type the address of one below.\"\n")));
     EXPECT_HAS("row_text wl.address \"Server address\" \"\" cap=256 flags=0 hint=\"https://...\"\n" FAKE_PASTE("wl.address.paste"));
     type("wl.address", g_seat);
-    WAIT((welcome(0), strstr(g_text, "text ok \"An MKWMP server answered.\"\n")));
+    WAIT((welcome(0), strstr(g_text, "text ok \"An MKWRecompMP server answered.\"\n")));
     EXPECT_HAS("button wl.use_address \"Use This Server\" primary\n");
     press("wl.use_address");
     WAIT(!setting_none("server"));
@@ -256,7 +256,7 @@ static void test_mkwmp_first_run(void) {
 
     // the consent: the text, the policy, the switch
     EXPECT_HAS("section \"4. Before you play online\"\n");
-    EXPECT_HAS("text normal \"MKWMP's online play, friends and voice chat are for adults: you must be 18 or older.\"\n");
+    EXPECT_HAS("text normal \"MKWRecompMP's online play, friends and voice chat are for adults: you must be 18 or older.\"\n");
     EXPECT_HAS("The server keeps your gamertag, a hash of your PIN, your friends and any report you file.");
     EXPECT_HAS("Voice chat works only in private rooms");
     EXPECT_HAS("On this device the mod keeps your last 5 races for 48 hours: the players you raced with. They are never sent to any server.");
@@ -350,7 +350,7 @@ static void test_mkwmp_first_run(void) {
     WAIT(!step_done());
     WAIT(!card_hidden());
     server_config("{\"text\":\"# Privacy\\n\\nThe fake server keeps a name and the hash of a PIN.\\n\"}");
-    printf("welcome: first run on an MKWMP server to ready; privacy page; withdraw; the server's answer wins\n");
+    printf("welcome: first run on an MKWRecompMP server to ready; privacy page; withdraw; the server's answer wins\n");
 }
 
 // ---- the first run on Nextendo Network
@@ -367,7 +367,7 @@ static void test_nextendo_first_run(void) {
     EXPECT_HAS("row_choice wl.network \"Play online on\" 1 [Infinity|Nextendo Network]\n");
     EXPECT_HAS("section \"2. Your Nextendo account\"\n");
     EXPECT_HAS("text normal \"Link your Nextendo account to race online on Nextendo Network.\"\n");
-    EXPECT_HAS("MKWMP's privacy policy does not apply there");
+    EXPECT_HAS("MKWRecompMP's privacy policy does not apply there");
     EXPECT_HAS("button wl.nx_signin \"Link Nextendo account\" primary\n");
     EXPECT_HAS("row_action wl.nx_create \"Create a Nextendo Account\"\n");
     EXPECT_NOT("section \"2. Pick a server\"");
@@ -413,7 +413,7 @@ static void test_nextendo_first_run(void) {
     WAIT(!card_hidden());
     welcome(0);
     EXPECT_HAS("section \"2. Pick a server\"\n");
-    printf("welcome: first run on Nextendo Network (no browser, cancelled, signed in), back to MKWMP servers\n");
+    printf("welcome: first run on Nextendo Network (no browser, cancelled, signed in), back to MKWRecompMP servers\n");
     nextendo_auth_set_browser(no_browser);
     mkwmp_ui_stop();
 }

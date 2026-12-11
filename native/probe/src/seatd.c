@@ -324,7 +324,7 @@ static int refused(const SeatApiResult *r, char *buf, size_t cap, const char **b
                       : !strcmp(r->code, "PROFILE_NOT_FOUND") ? "This name is not registered: sign up in the MKWMP launcher"
                       : !strcmp(r->code, "NAME_TAKEN")        ? "This name is already online (the MKWMP launcher, or another PC)"
                       : !strcmp(r->code, "NAME_REGISTERED")   ? "Your name expired and someone else took it: sign up with another in the MKWMP launcher"
-                      : !strcmp(r->code, "PRIVACY_REQUIRED")  ? "Accept the privacy policy first: Mods > MKWMP > Options > Privacy"
+                      : !strcmp(r->code, "PRIVACY_REQUIRED")  ? "Accept the privacy policy first: Mods > MKWRecompMP > Options > Privacy"
                                                               : r->message;
     mkwmp_log("seat: refused: %s (%s)", r->code, r->message);
     seat_tell(SEATD_SEAT_REFUSED, NULL, r);

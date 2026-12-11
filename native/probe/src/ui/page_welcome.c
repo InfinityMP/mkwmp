@@ -38,8 +38,8 @@ enum {
 
 static const char *const kEn[S_COUNT] = {
     [S_NONE] = "",
-    [S_TITLE] = K("welcome.title", "Welcome to MKWMP"),
-    [S_INTRO] = K("welcome.intro", "MKWMP takes you online: friends, voice chat and races with other players. Playing offline works without "
+    [S_TITLE] = K("welcome.title", "Welcome to MKWRecompMP"),
+    [S_INTRO] = K("welcome.intro", "MKWRecompMP takes you online: friends, voice chat and races with other players. Playing offline works without "
                 "any of this, and you can come back to it from the home screen."),
     [S_READING] = K("welcome.reading", "Reading your settings..."),
     [S_BUSY] = K("welcome.busy", "Asking the server..."),
@@ -61,9 +61,9 @@ static const char *const kEn[S_COUNT] = {
     [S_SRV_ADDRESS] = K("welcome.srv_address", "Server address"),
     [S_SRV_ADDRESS_HINT] = "https://...",
     [S_SRV_ADDRESS_USE] = K("welcome.srv_address_use", "Use This Server"),
-    [S_SRV_ADDRESS_OK] = K("welcome.srv_address_ok", "An MKWMP server answered."),
+    [S_SRV_ADDRESS_OK] = K("welcome.srv_address_ok", "An MKWRecompMP server answered."),
     [S_SRV_ADDRESS_CHECKING] = K("welcome.srv_address_checking", "Asking..."),
-    [S_SRV_ADDRESS_BAD] = K("welcome.srv_address_bad", "No MKWMP server answered at this address."),
+    [S_SRV_ADDRESS_BAD] = K("welcome.srv_address_bad", "No MKWRecompMP server answered at this address."),
     [S_SRV_MORE] = K("welcome.srv_more", "More servers, their latency and the ones you hid: Options > Servers."),
     [S_SRV_FAILED] = K("welcome.srv_failed", "The list of servers could not be read."),
     [S_NAME_SECTION] = K("welcome.name_section", "3. Your gamertag"),
@@ -91,7 +91,7 @@ static const char *const kEn[S_COUNT] = {
     [S_NX_SECTION] = K("welcome.nx_section", "2. Your Nextendo account"),
     [S_NX_TEXT] = K("welcome.nx_text", "Link your Nextendo account to race online on Nextendo Network."),
     [S_NX_PRIVACY] = K("welcome.nx_privacy", "Linking opens nextendo.network in your browser and stays on this device. Nothing of it is sent to "
-                     "MKWMP servers, and MKWMP's privacy policy does not apply there: Nextendo's own terms do."),
+                     "MKWRecompMP servers, and MKWRecompMP's privacy policy does not apply there: Nextendo's own terms do."),
     [S_NX_SIGN_IN] = K("welcome.nx_sign_in", "Link Nextendo account"),
     [S_NX_CREATE] = K("welcome.nx_create", "Create a Nextendo Account"),
     [S_NX_WAITING] = K("welcome.nx_waiting", "Waiting for the browser"),

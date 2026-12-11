@@ -42,7 +42,7 @@ static char g_text[8192];
     } while (0)
 
 static const char kRegistered[] =
-    "page options sidebar \"MKWMP\"\n"
+    "page options sidebar \"MKWRecompMP\"\n"
     "nav options/infinity \"Infinity\" icon=friends order=1 flags=4\n"
     "nav options/profile \"Profile\" icon=user order=10\n"
     "nav options/servers \"Servers\" icon=globe order=20\n"
@@ -64,12 +64,12 @@ static const char kRegistered[] =
     "nav online/lobby \"Current Lobby\" icon=friends order=30\n"
     "nav online/races \"Previous Races\" icon=flag order=40\n"
     "nav online/voice \"Voice\" icon=mic order=50\n"
-    "page community content \"MKWMP on Discord\" drawer icon=friends\n"
+    "page community content \"MKWRecompMP on Discord\" drawer icon=friends\n"
     "page friends content \"Friends\" drawer icon=friends\n"
     "page player content \"Player\"\n"
     "page race content \"Race\"\n"
     "page report content \"Report Abuse\"\n"
-    "page welcome content \"Welcome to MKWMP\"\n"
+    "page welcome content \"Welcome to MKWRecompMP\"\n"
     "page camera-test content \"Camera test\"\n"
     "tab online \"Online\" icon=globe page=online order=0\n"
     "home online-setup card \"Set up online play\" \"Pick a network, register or sign in. Offline play works without it.\" icon=globe page=welcome order=-10 tone=warn\n"
@@ -269,7 +269,7 @@ static void test_ui(uint32_t host) {
     // options/privacy and the pages welcome and privacy are M3's (tests/test_welcome.c): here only that they build
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/privacy", 1, g_text, sizeof g_text) >= 2 && !strncmp(g_text, "section \"Privacy Policy\"\n", 25));
     assert(fake_ui_build(MKW_UI_PAGE, "privacy", 1, g_text, sizeof g_text) >= 2 && !strncmp(g_text, "section \"Privacy Policy\"\n", 25));
-    assert(fake_ui_build(MKW_UI_PAGE, "welcome", 1, g_text, sizeof g_text) >= 2 && !strncmp(g_text, "section \"Welcome to MKWMP\"\n", 27));
+    assert(fake_ui_build(MKW_UI_PAGE, "welcome", 1, g_text, sizeof g_text) >= 2 && !strncmp(g_text, "section \"Welcome to MKWRecompMP\"\n", 27));
     assert(fake_ui_activate(MKW_UI_HOME_ITEM, "online-setup", page, sizeof page) && !strcmp(page, "welcome"));
     // options/voice and the camera test are M7's (tests/test_voice_page.c): here only that they build
     assert(fake_ui_build(MKW_UI_NAV_ITEM, "options/voice", 1, g_text, sizeof g_text) >= 1 &&
@@ -332,9 +332,9 @@ static void test_ui(uint32_t host) {
     assert(wait_state(account_read));
     snprintf(want, sizeof want,
              "section \"About\"\n"
-             "card about.mod \"MKWMP 1.7.0-test\" \"The MKWMP mod: online play for MKW in mkw-recomp, on Nextendo Network or on a community "
-             "MKWMP server, with friends, voice and camera.\" icon=info normal\n"
-             "text dim \"MKWMP is part of InfinityMP, an initiative that brings online play to games through mods.\"\n"
+             "card about.mod \"MKWRecompMP 1.7.0-test\" \"The MKWRecompMP mod: online play for MKW in mkw-recomp, on Nextendo Network or on a community "
+             "MKWRecompMP server, with friends, voice and camera.\" icon=info normal\n"
+             "text dim \"MKWRecompMP is part of InfinityMP, an initiative that brings online play to games through mods.\"\n"
              "button upd.check \"Check now\" normal\n"
              "row_choice upd.channel \"Update channel\" 0 [Stable|Alpha]\n"
              "section \"License\"\n"
@@ -343,8 +343,8 @@ static void test_ui(uint32_t host) {
              "text normal \"Created by Alexandre (anarqz) and contributors.\"\n"
              "text dim \"A fan project, not affiliated with or endorsed by the makers of the game. It contains none of the game's files.\"\n"
              "section \"Links\"\n"
-             "row_action about.github \"MKWMP on GitHub\" \"github.com/InfinityMP/MKWRecompMP\"\n"
-             "row_action about.discord \"MKWMP on Discord\" \"discord.gg/8G8DEZ9Ukr\"\n"
+             "row_action about.github \"MKWRecompMP on GitHub\" \"github.com/InfinityMP/MKWRecompMP\"\n"
+             "row_action about.discord \"MKWRecompMP on Discord\" \"discord.gg/8G8DEZ9Ukr\"\n"
              "section \"Details\"\n"
              "text dim \"Runs on mkw-recomp 0.2.0-mkwmp (\"ui\" extension, version 1).\"\n"
              "text dim \"%s\"\n"
@@ -464,8 +464,8 @@ static void test_invitation_columns(void) {
                         "spacer 28\n"
                         "column 1 start inset=0\n"
                         "section \"Join the official server\"\n"
-                        "text normal \"MKWMP has a new home, and so do the features coming next. Don't miss a single update: join "
-                        "the official server and follow MKWMP and other multiplayer mods.\"\n"
+                        "text normal \"MKWRecompMP has a new home, and so do the features coming next. Don't miss a single update: join "
+                        "the official server and follow MKWRecompMP and other multiplayer mods.\"\n"
                         "spacer 16\n"
                         "button cm.later \"Not now\" normal\n"
                         "spacer 8\n"
@@ -496,12 +496,12 @@ static void test_invitation(int popup) {
     assert(ui_has_popup() == popup);
     fake_ui_dump(g_text, sizeof g_text);
     if (popup) {
-        assert(strstr(g_text, "page options sidebar \"MKWMP\" start=profile\n"));
+        assert(strstr(g_text, "page options sidebar \"MKWRecompMP\" start=profile\n"));
         assert(strstr(g_text, "nav options/infinity \"Infinity\" icon=friends order=1\n"));   // never hidden
         assert(strstr(g_text, "page online sidebar \"Online\" start=status\n"));
         assert(strstr(g_text, "nav online/infinity \"Infinity\" icon=friends order=1\n"));
     } else {
-        assert(strstr(g_text, "page options sidebar \"MKWMP\"\n"));   // start_entry not read
+        assert(strstr(g_text, "page options sidebar \"MKWRecompMP\"\n"));   // start_entry not read
         assert(strstr(g_text, "nav options/infinity \"Infinity\" icon=friends order=1 flags=4\n"));
         assert(strstr(g_text, "page online sidebar \"Online\"\n"));
         assert(strstr(g_text, "nav online/infinity \"Infinity\" icon=friends order=1 flags=4\n"));

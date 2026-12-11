@@ -22,8 +22,8 @@ static const struct {
     const char *title, *caption, *version, *this_version, *empty;
 } kWhatsNewEn = {
     .title = K("whatsnew.title", "What's New"),
-    .caption = K("whatsnew.caption", "What changed in each version of MKWMP"),
-    .version = K("updates.version", "MKWMP %s"),
+    .caption = K("whatsnew.caption", "What changed in each version of MKWRecompMP"),
+    .version = K("updates.version", "MKWRecompMP %s"),
     .this_version = K("whatsnew.this_version", "This version"),
     .empty = K("whatsnew.empty", "The list of changes isn't available."),
 };

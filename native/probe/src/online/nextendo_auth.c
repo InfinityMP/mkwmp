@@ -163,11 +163,11 @@ const char *nextendo_error_text(NxError e, int seconds, char *buf, size_t cap) {
     switch (e) {
     case NXE_OK: return "";
     case NXE_SIGNED_OUT: return TR("nx_auth.the_sign_in_is_no_longer_good_sign", "The link is no longer good. Link your Nextendo account again.");
-    case NXE_SCOPE: return TR("nx_auth.the_sign_in_lacks_a_permission", "The link lacks a permission MKWMP needs. Link your Nextendo account again.");
+    case NXE_SCOPE: return TR("nx_auth.the_sign_in_lacks_a_permission", "The link lacks a permission MKWRecompMP needs. Link your Nextendo account again.");
     case NXE_LIMITED:
         snprintf(buf, cap, TR("nx_auth.too_many_requests_to_nextendo", "Too many requests to Nextendo Network. Try again in %d s."), seconds > 0 ? seconds : 60);
         return buf;
-    case NXE_BAD: return TR("nx_auth.nextendo_network_gave_an_answer", "Nextendo Network gave an answer MKWMP does not understand.");
+    case NXE_BAD: return TR("nx_auth.nextendo_network_gave_an_answer", "Nextendo Network gave an answer MKWRecompMP does not understand.");
     case NXE_REFUSED: return TR("nx_auth.nextendo_network_refused_that", "Nextendo Network refused that.");
     default: return TR("nx_auth.nextendo_network_cannot_be_reached", "Nextendo Network cannot be reached right now.");
     }
@@ -180,7 +180,7 @@ const char *nextendo_refusal_text(const char *reason) {
     if (!strcmp(reason, "discord_unlinked")) return TR("nx_auth.link_a_discord_account_to_your", "Link a Discord account to your Nextendo account on nextendo.network first.");
     if (!strcmp(reason, "elsewhere")) return TR("nx_auth.this_nextendo_account_is_online", "This Nextendo account is online somewhere else.");
     if (!strcmp(reason, "unlinked")) return TR("nx_auth.sign_in_to_nextendo_network_to", "Link your Nextendo account to play online on Nextendo Network.");
-    if (!strcmp(reason, "scope")) return TR("nx_auth.the_sign_in_lacks_a_permission", "The link lacks a permission MKWMP needs. Link your Nextendo account again.");
+    if (!strcmp(reason, "scope")) return TR("nx_auth.the_sign_in_lacks_a_permission", "The link lacks a permission MKWRecompMP needs. Link your Nextendo account again.");
     return TR("nx_auth.this_nextendo_account_cannot_go", "This Nextendo account cannot go online right now.");
 }
 
@@ -862,7 +862,7 @@ static void answer(PlatSock sock, int status, const char *title, const char *tex
     if (title)
         snprintf(page, sizeof page,
                  "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,"
-                 "initial-scale=1\"><title>MKWMP</title></head><body style=\"font-family:system-ui,sans-serif;text-align:center;"
+                 "initial-scale=1\"><title>MKWRecompMP</title></head><body style=\"font-family:system-ui,sans-serif;text-align:center;"
                  "margin-top:18vh\"><h1>%s</h1><p>%s</p></body></html>",
                  title, text);
     const char *reason = status == 200 ? "OK" : status == 400 ? "Bad Request" : status == 404 ? "Not Found" : status == 405 ? "Method Not Allowed" : "Error";
@@ -1299,7 +1299,7 @@ static void service(void *arg) {
         if (cmd.play_on >= 0) {
             online_core_setting_set("play_on", cmd.play_on == NX_PLAY_NEXTENDO ? "nextendo" : "mkwmp");
             VIEW(v->play_on = cmd.play_on, v->note[0] = 0, v->standing = NX_STANDING_NONE);
-            online_core_log(cmd.play_on == NX_PLAY_NEXTENDO ? "online: Nextendo Network (no MKWMP server is contacted)" : "online: MKWMP servers");
+            online_core_log(cmd.play_on == NX_PLAY_NEXTENDO ? "online: Nextendo Network (no MKWRecompMP server is contacted)" : "online: MKWRecompMP servers");
             if (cmd.play_on == NX_PLAY_NEXTENDO) cmd.check = 1;
         }
         if (cmd.show >= 0) {

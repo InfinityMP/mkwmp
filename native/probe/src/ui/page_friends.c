@@ -41,10 +41,10 @@ static const struct {
     .loading = K("friends.loading", "Loading your friends..."),
     .on_server = K("friends.on_server", "Friends are kept on the server, and are your friends in the game."),
     .empty = K("friends.empty", "No friends yet. Add someone by their gamertag above."),
-    .register_first = K("friends.register_first", "Register your gamertag to add friends (Mods > MKWMP > Options > Profile)."),
-    .no_consent = K("friends.no_consent", "Accept the server's privacy policy to see your friends (Mods > MKWMP > Options > Privacy)."),
-    .locked_title = K("friends.locked_title", "Friends live on an MKWMP server"),
-    .locked_text = K("friends.locked_text", "Choose a server to add friends, see who is racing and play together (Mods > MKWMP > Options > Servers)."),
+    .register_first = K("friends.register_first", "Register your gamertag to add friends (Mods > MKWRecompMP > Options > Profile)."),
+    .no_consent = K("friends.no_consent", "Accept the server's privacy policy to see your friends (Mods > MKWRecompMP > Options > Privacy)."),
+    .locked_title = K("friends.locked_title", "Friends live on an MKWRecompMP server"),
+    .locked_text = K("friends.locked_text", "Choose a server to add friends, see who is racing and play together (Mods > MKWRecompMP > Options > Servers)."),
     .name_rule = K("friends.name_rule", "3-16 letters, digits, - or _ (no spaces)"),
     .requests = K("friends.requests", "REQUESTS" DOT "%d"),
     .friends = K("friends.friends", "FRIENDS" DOT "%d ONLINE"),
@@ -67,9 +67,9 @@ static const struct {
               K("friends.error.2", "Nobody has that gamertag on this server."), K("friends.error.3", "That is your own gamertag."), K("friends.error.4", "You are friends already."),
               K("friends.error.5", "You already asked them. They have to accept."), K("friends.error.6", "The list is full: 100 friends, 50 requests waiting."),
               K("friends.error.7", "That request is gone."), K("friends.error.8", "Too many tries. Wait %d min, then try again."),
-              K("friends.error.9", "Accept the server's privacy policy first (Mods > MKWMP > Options > Privacy)."),
-              K("friends.error.10", "The server does not take the saved PIN. Check it in Mods > MKWMP > Options > Profile."),
-              K("friends.error.11", "This gamertag is not registered on this server (Mods > MKWMP > Options > Profile)."),
+              K("friends.error.9", "Accept the server's privacy policy first (Mods > MKWRecompMP > Options > Privacy)."),
+              K("friends.error.10", "The server does not take the saved PIN. Check it in Mods > MKWRecompMP > Options > Profile."),
+              K("friends.error.11", "This gamertag is not registered on this server (Mods > MKWRecompMP > Options > Profile)."),
               K("friends.error.12", "This server does not let this gamertag or this connection in (banned)."), K("friends.error.13", "The server refused: %s")},
 };
 MKWMP_STR_TABLE(kFriends, kFriendsEn)
@@ -80,7 +80,7 @@ static const struct {
         *met, *playing, *playing_game, *banned, *favorite, *unfavorite, *favorite_tag, *block, *block_again, *someone, *asking;
 } kNxEn = {
     .locked_title = K("friends_nx.locked_title", "Your Nextendo friends"),
-    .locked_text = K("friends_nx.locked_text", "Link your Nextendo account to see your friends, add new ones and know when they play (Mods > MKWMP > Options > "
+    .locked_text = K("friends_nx.locked_text", "Link your Nextendo account to see your friends, add new ones and know when they play (Mods > MKWRecompMP > Options > "
                    "Profile)."),
     .my_code = K("friends_nx.my_code", "Your friend code"),
     .copy_desc = K("friends_nx.copy_desc", "Puts your friend code on the clipboard."),
@@ -122,8 +122,8 @@ static const struct {
     .test_desc = K("notify.test_desc", "Shows a sample notification."),
     .test_title = K("notify.test_title", "Luna is online"),
     .test_text = K("notify.test_text", "This is what a friend notification looks like."),
-    .locked = K("notify.locked", "Friend notifications need a server (Mods > MKWMP > Options > Servers)."),
-    .locked_nx = K("notify.locked_nx", "Link your Nextendo account to get friend notifications (Mods > MKWMP > Options > Profile)."),
+    .locked = K("notify.locked", "Friend notifications need a server (Mods > MKWRecompMP > Options > Servers)."),
+    .locked_nx = K("notify.locked_nx", "Link your Nextendo account to get friend notifications (Mods > MKWRecompMP > Options > Profile)."),
     .is_online = K("notify.is_online", "%s is online"),
     .is_playing = K("notify.is_playing", "%s is playing"),
     .is_playing_game = K("nx_friends.is_playing_game", "%s is playing %s"),

@@ -624,10 +624,10 @@ int main(void) {
 
     // Notification queue: FIFO, drain, and oldest-dropped-on-overflow.
     Notification nbuf[32];
-    notify_push(NOTIFY_SUCCESS, "Connected to MKWMP");
+    notify_push(NOTIFY_SUCCESS, "Connected to MKWRecompMP");
     notify_push(NOTIFY_INFO, "Waiting to join, 4th in queue");
     assert(notify_drain(nbuf, 32) == 2);
-    assert(nbuf[0].level == NOTIFY_SUCCESS && !strcmp(nbuf[0].text, "Connected to MKWMP"));
+    assert(nbuf[0].level == NOTIFY_SUCCESS && !strcmp(nbuf[0].text, "Connected to MKWRecompMP"));
     assert(nbuf[1].id == nbuf[0].id + 1 && !strcmp(nbuf[1].text, "Waiting to join, 4th in queue"));
     assert(notify_drain(nbuf, 32) == 0);
     for (int i = 0; i < 20; i++) notify_push(NOTIFY_INFO, "x");   // overflow 16-slot ring

@@ -613,7 +613,7 @@ size_t races_report_text(const RaceList *races, const RacePlayerHistory *player,
     int nsaid = 0;
     if (!cap) return 0;
     out[0] = 0;
-    txt(&t, "MKW online player report (from the MKWMP mod, previous races)\nPlayer ID: %s\nNetwork: ", player->uid);
+    txt(&t, "MKW online player report (from the MKWRecompMP mod, previous races)\nPlayer ID: %s\nNetwork: ", player->uid);
     for (int i = 0; i < player->n_sightings; i++) {
         const Race *race = &races->races[player->sightings[i].race];
         int have = 0;
@@ -623,7 +623,7 @@ size_t races_report_text(const RaceList *races, const RacePlayerHistory *player,
         txt(&t, "%s%s", nsaid ? "; " : "", network);
         memcpy(said[nsaid++], network, sizeof network);
     }
-    txt(&t, "\nMod: MKWMP %s\n\nNames shown under this Player ID (%d):\n", version ? version : "", player->n_names);
+    txt(&t, "\nMod: MKWRecompMP %s\n\nNames shown under this Player ID (%d):\n", version ? version : "", player->n_names);
     for (int i = 0; i < player->n_names; i++) {
         lobby_time_text(player->names[i].first, first);
         lobby_time_text(player->names[i].last, last);

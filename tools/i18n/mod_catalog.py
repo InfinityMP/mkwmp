@@ -59,7 +59,7 @@ SCAN_DIRS = [os.path.join(PROBE, "src", "ui"), os.path.join(PROBE, "src", "onlin
 # the shared mod core's sources with texts (the submodule npln/), and the names build.py's PRODUCT gives them
 MODCORE = os.path.join(ROOT, "npln", "mod-core", "src", "online")
 MODCORE_FILES = ["bugreport.c", "update.c"]
-PRODUCT = {"NPLN_PRODUCT_ID": "mkwmp", "NPLN_PRODUCT_NAME": "MKWMP", "REPO": "InfinityMP/MKWRecompMP"}
+PRODUCT = {"NPLN_PRODUCT_ID": "mkwmp", "NPLN_PRODUCT_NAME": "MKWRecompMP", "REPO": "InfinityMP/MKWRecompMP"}
 
 # the runtime's limits for a catalog (mkw_ui.h)
 KEY = re.compile(r"^[A-Za-z0-9._\-:/]{1,63}$")
