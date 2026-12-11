@@ -2,6 +2,12 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## 2.0.4 — 2026-12-11
+
+- **The privacy policies name no mod and no game**: Infinity's, the server's built-in one and the setup script's template. The server calls itself MKWRecompMP.
+- **A new privacy policy is asked about again.** The mod checks at each start whether the server's policy is still the one accepted on this device, and after a seat refused for it; when it is not, the pages ask for the consent again. The consent can be given in a game that went online already.
+- **Update in the start screen restarts it** (Windows): after the install, the mod closes mkw-recomp's start screen as its X does, and the updater (`--relaunch`) opens it again once the process has ended. Nothing is started when the window is already gone or does not close within 60 seconds.
+
 ## 2.0.3 — 2026-12-11
 
 - **MKWMP is now MKWRecompMP**, the online mod for mkw-recomp: in mkw-recomp's Mods page, in the mod's pages in every language, in the updater and in the reports. The mod's id and folder stay `mkwmp`, and so do the settings, the accounts and the release files.

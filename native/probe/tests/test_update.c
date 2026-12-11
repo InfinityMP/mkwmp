@@ -45,7 +45,19 @@
 #define BY_HAND "Install it by hand: download mkwmp-mod-1.1.0.zip from github.com/InfinityMP/MKWRecompMP/releases and import it in the Mods page."
 
 static char g_text[16384], g_base[128], g_mod[700], g_data[700], g_game[700];
+#ifdef _WIN32
+#define START_INSTALL "Update and restart"   // the start screen closes and opens again too
+#else
+#define START_INSTALL "Update"
+#endif
 static char g_exe[900], g_args[500];
+#ifdef _WIN32
+static int g_closes;   // the start screen's window was asked to close
+static LRESULT CALLBACK start_screen(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_CLOSE) return g_closes++, 0;
+    return DefWindowProcW(w, msg, wp, lp);
+}
+#endif
 static int g_spawns, g_spawn_ok = 1, g_quits;
 
 static int fake_spawn(const char *exe, const char *args) {
@@ -207,12 +219,12 @@ int main(int argc, char **argv) {
     assert(v.state == UPDATE_AVAILABLE && !strcmp(v.latest, "1.1.0") && !strcmp(v.tag, "v1.1.0") && v.has_package && v.can_install && !v.alpha);
     assert(!strcmp(v.notes, "## What is new\n- Faster friends list\n- A fix for \"quotes\" and \\ slashes"));   // not the older versions below the rule
     assert(has("card upd.available \"Version 1.1.0 is available\" \"You have 1.0.0.\" icon=download info\n") && has("section \"What is new\"\n") &&
-           has("Faster friends list") && !has("old notes") && has("button upd.install \"Update\" primary\n") &&
+           has("Faster friends list") && !has("old notes") && has("button upd.install \"" START_INSTALL "\" primary\n") &&
            has("button upd.check \"Check now\" normal\n"));
     assert(!strncmp(update_part(), ABOUT_HEAD("1.0.0") "card upd.available \"Version 1.1.0 is available\" \"You have 1.0.0.\" icon=download info\n"
-                                   "button upd.install \"Update\" primary\nsection \"What is new\"\n",
+                                   "button upd.install \"" START_INSTALL "\" primary\nsection \"What is new\"\n",
                     strlen(ABOUT_HEAD("1.0.0") "card upd.available \"Version 1.1.0 is available\" \"You have 1.0.0.\" icon=download info\n"
-                           "button upd.install \"Update\" primary\nsection \"What is new\"\n")));
+                           "button upd.install \"" START_INSTALL "\" primary\nsection \"What is new\"\n")));
     assert(registered("home update card \"MKWRecompMP update\" \"Version 1.1.0 is out. Open Mods > MKWRecompMP > Options > About.\" icon=download page=options order=90 tone=info\n", 1));
     // the rest of About: the license, its creator, the repository (opened in the player's browser by the runtime)
     assert(has("section \"License\"\ntext normal \"Free software under the GNU General Public License, version 3 or later (GPL-3.0-or-later)") &&
@@ -341,8 +353,8 @@ int main(int argc, char **argv) {
     update_view(&v);
     assert(v.state == UPDATE_STARTED && v.live && !update_install());
     page();
-    assert(has("card upd.started \"Updating to MKWRecompMP 1.1.0\" \"Downloading, checking and installing the update. Nothing to close: "
-               "the next Play uses it.\" icon=download info\n"));
+    assert(has("card upd.started \"Updating to MKWRecompMP 1.1.0\" \"Downloading, checking and installing the update. mkw-recomp "
+               "then closes and opens again by itself.\" icon=download info\n"));
     const char *ok = "code=0\nversion=1.1.0\nmessage=\n";
     assert(plat_write_private(result, ok, strlen(ok)));
     for (uint64_t until = plat_ms() + 10000; plat_ms() < until; plat_sleep_ms(20)) {
@@ -385,6 +397,34 @@ int main(int argc, char **argv) {
     assert(v.state == UPDATE_AVAILABLE && !strcmp(v.error, "The update could not be written into the game's folder. " BY_HAND));
     assert(fake_ui_close() == 1);
     put("updater-result.txt", NULL);
+    // ... and with the start screen's window there, it is closed and the updater waits to start it again; a window that
+    // stays gets the "installed" card after all
+    WNDCLASSW wc = {.lpfnWndProc = start_screen, .hInstance = GetModuleHandleW(NULL), .lpszClassName = L"SDL_app"};
+    assert(RegisterClassW(&wc));
+    HWND window = CreateWindowW(L"SDL_app", L"start screen", WS_OVERLAPPEDWINDOW | WS_VISIBLE, -3000, -3000, 200, 100, NULL, NULL, wc.hInstance, NULL);
+    assert(window);
+    start(MKW_UI_HOST_LAUNCHER, "1.0.0");
+    assert(settled().state == UPDATE_AVAILABLE);
+    page();
+    assert(has("button upd.install \"Update and restart\""));
+    int before = g_spawns;
+    fake_ui_press("upd.install");
+    page();
+    assert(g_spawns == before + 1 && !g_closes);
+    assert(plat_write_private(result, ok, strlen(ok)));
+    for (uint64_t until = plat_ms() + 20000; plat_ms() < until; plat_sleep_ms(20)) {
+        MSG m;
+        while (PeekMessageW(&m, NULL, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
+        update_view(&v);
+        if (v.state != UPDATE_STARTED) break;
+    }
+    char want[160];
+    snprintf(want, sizeof want, "--relaunch --wait-pid %lu --wait-seconds 60 --quiet", plat_process_id());
+    assert(g_closes == 1 && g_spawns == before + 2 && !strcmp(g_args, want) && v.state == UPDATE_INSTALLED);
+    DestroyWindow(window);
+    assert(fake_ui_close() == 1);
+    plat_remove(result);
+    g_spawns -= 2;
     update_set_quit(fake_quit);
     g_spawns -= 3;   // the counts below are of the installs above
     printf("Update in the start screen: installed at once (--live), its outcome read back, nothing to close\n");

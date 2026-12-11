@@ -35,7 +35,7 @@ static const struct {
     .whats_new = K("updates.whats_new", "What is new"),
     .install = K("updates.install", "Update and restart"),
     .install_now = K("updates.install_now", "Update"),
-    .live_text = K("updates.live_text", "Downloading, checking and installing the update. Nothing to close: the next Play uses it."),
+    .live_text = K("updates.live_text", "Downloading, checking and installing the update. mkw-recomp then closes and opens again by itself."),
     .installed = K("updates.installed", "MKWRecompMP %s is installed"),
     .installed_text = K("updates.installed_text", "Press Play: the game starts with the new version."),
     .no_package = K("updates.no_package", "This release has no package the mod can install by itself. Update MKWRecompMP the way you installed it."),
@@ -141,7 +141,11 @@ static void build_update(const MkwUiBuilder *b, const UpdateView *v) {
         if (v->error[0]) b->text(b, MKW_UI_TONE_WARN, v->error);
         if (v->can_install) {
             if (b->host == MKW_UI_HOST_GAME) b->text(b, MKW_UI_TONE_DIM, kAbout.in_game);
+#ifdef _WIN32
+            const char *label = kAbout.install;   // the start screen closes and opens again too (update_set_restart)
+#else
             const char *label = b->host == MKW_UI_HOST_GAME ? kAbout.install : kAbout.install_now;
+#endif
             if (b->button(b, "upd.install", label, MKW_UI_BUTTON_PRIMARY)) update_install();
         } else {
             b->text(b, MKW_UI_TONE_DIM, v->has_package ? kAbout.no_updater : kAbout.no_package);
@@ -212,6 +216,7 @@ int mkwmp_page_about_register(int order) {
     g_home = 0;
     update_on_change(on_change);
     update_on_found(on_found);
+    update_set_restart(mkwmp_ui_host() == MKW_UI_HOST_LAUNCHER);
     int ok = ui_nav((MkwUiNavItem){.page = "options", .id = "about", UI_LABEL(kAboutEn.title), .icon = ui_icon("info"),
                                    .order = order, .build = build_about});
     update_start(mkwmp_ui_version(), mkwmp_ui_mod_dir(),

@@ -1,3 +1,12 @@
+**MKWRecompMP 2.0.4**: a new privacy policy is asked about again, and updates restart mkw-recomp by themselves.
+
+- **New privacy policy.** It no longer names any mod or game. Nothing about your data changed, but you'll be asked to accept it again in Options › Privacy.
+- **Asked whenever it changes.** From now on the mod checks at every start whether the server's privacy policy is still the one you accepted, and asks again when it isn't. You can also accept it while the game is already online.
+- **Updating from the start screen restarts it** (Windows). Update and restart in Options › About now closes mkw-recomp's start screen and opens it again with the new version. Before, it kept showing the old version until you restarted it yourself. This works for updates after this one.
+- **Hosting a server?** The server's built-in privacy policy and the template of the setup script name no mod any more. A policy file you already have stays as it is.
+
+---
+
 **MKWRecompMP 2.0.3**: MKWMP is now MKWRecompMP, the online mod for mkw-recomp.
 
 - **A new name, the same mod.** It shows as **MKWRecompMP** in mkw-recomp's Mods page, in its own pages and in its messages. Your gamertag, PIN, friends and settings stay as they are.

@@ -418,6 +418,24 @@ def scenarios(tool, tmp):
                 running.wait()
         print(f"  {tool.kind}: --live: the mod's files at once while the game runs, a runtime still waits; result.txt", flush=True)
 
+    # ---- --relaunch (after --live, the start screen closes): the game once the process is gone, and nothing while it stays
+    if tool.kind == "c" and stand_in.exists() and tool.sees_processes:
+        root, game = fresh()
+        shutil.copy(stand_in, game / EXE)
+        before = tree(game / "mods")
+        hold = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        try:
+            code = tool.run(game, "--relaunch", "--wait-pid", str(hold.pid), "--wait-seconds", "1", "--quiet")
+            expect(f"--relaunch, the process stays: exit {code}", code == RUNNING and "started " not in log_of(game), tool, game)
+        finally:
+            hold.kill()
+            hold.wait()
+        code = tool.run(game, "--relaunch", "--wait-pid", str(hold.pid), "--wait-seconds", "5", "--quiet")
+        expect(f"--relaunch: exit {code}", code == OK and "--relaunch: started" in log_of(game), tool, game)
+        expect("--relaunch changes nothing", tree(game / "mods") == before, tool, game)
+        expect("--relaunch without a process", tool.run(game, "--relaunch") == 1, tool, game)
+        print(f"  {tool.kind}: --relaunch: the game again once the start screen is gone, never while it is there", flush=True)
+
     # ---- a portable install: the updater in the mod's folder finds everything from its own place, and replaces itself
     root, game = fresh()
     own = game / "mods/mkwmp" / ("mkwmp-updater.exe" if tool.kind == "c" and WINDOWS else "mkwmp-updater" if tool.kind == "c" else "mkwmp-updater.sh")

@@ -603,7 +603,7 @@
  "updates.install_now": "更新",
  "updates.installed": "MKWRecompMP %s 已安装",
  "updates.installed_text": "按“开始游戏”：游戏将以新版本启动。",
- "updates.live_text": "正在下载、校验并安装更新。无需关闭任何内容：下次开始游戏时即会使用。",
+ "updates.live_text": "正在下载、校验并安装更新。完成后，mkw-recomp 会自动关闭并重新打开。",
  "updates.no_package": "这个发布版本没有模组可以自行安装的安装包。请按你当初安装 MKWRecompMP 的方式更新。",
  "updates.no_updater": "模组的文件夹里没有更新程序。请重新安装 MKWRecompMP 来更新。",
  "updates.required": "更新 MKWRecompMP 才能联机游玩",

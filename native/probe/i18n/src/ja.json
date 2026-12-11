@@ -310,7 +310,7 @@
  "updates.install_now": "アップデート",
  "updates.installed": "MKWRecompMP %s をインストールしました",
  "updates.installed_text": "プレイを押すと、新しいバージョンでゲームが始まります。",
- "updates.live_text": "アップデートをダウンロード、確認、インストールしています。閉じる必要はありません。次のプレイから使われます。",
+ "updates.live_text": "アップデートをダウンロード、確認、インストールしています。その後、mkw-recompは自動的に閉じて、もう一度開きます。",
  "updates.no_package": "このリリースには、Modが自動でインストールできるパッケージがありません。インストールしたときと同じ方法でMKWRecompMPを更新してください。",
  "updates.no_updater": "Modのフォルダーにアップデーターがありません。更新するにはMKWRecompMPをインストールし直してください。",
  "updates.required_text": "%sでオンラインプレイができるのは MKWRecompMP %s 以降です。現在のバージョンは %s です。オフラインでは引き続きプレイできます。",

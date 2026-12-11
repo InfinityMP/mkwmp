@@ -603,7 +603,7 @@
  "updates.install_now": "Mettre à jour",
  "updates.installed": "MKWRecompMP %s est installé",
  "updates.installed_text": "Appuie sur Jouer : le jeu démarre avec la nouvelle version.",
- "updates.live_text": "Téléchargement, vérification et installation de la mise à jour. Rien à fermer : la prochaine partie l'utilisera.",
+ "updates.live_text": "Téléchargement, vérification et installation de la mise à jour. Ensuite, mkw-recomp se ferme et se rouvre tout seul.",
  "updates.no_package": "Cette version n'a pas de paquet que le mod peut installer tout seul. Mets MKWRecompMP à jour de la façon dont tu l'as installé.",
  "updates.no_updater": "Le programme de mise à jour du mod n'est pas dans son dossier. Réinstalle MKWRecompMP pour le mettre à jour.",
  "updates.required": "Mets MKWRecompMP à jour pour jouer en ligne",

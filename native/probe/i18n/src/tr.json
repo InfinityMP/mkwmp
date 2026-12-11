@@ -309,7 +309,7 @@
  "updates.install_now": "Güncelle",
  "updates.installed": "MKWRecompMP %s yüklendi",
  "updates.installed_text": "Oyna'ya bas: oyun yeni sürümle başlar.",
- "updates.live_text": "Güncelleme indiriliyor, doğrulanıyor ve yükleniyor. Hiçbir şeyi kapatman gerekmiyor: bir sonraki Oyna onu kullanır.",
+ "updates.live_text": "Güncelleme indiriliyor, doğrulanıyor ve yükleniyor. Ardından mkw-recomp kendiliğinden kapanıp yeniden açılır.",
  "updates.no_package": "Bu sürümde modun kendi başına yükleyebileceği bir paket yok. MKWRecompMP'yi nasıl yüklediysen öyle güncelle.",
  "updates.no_updater": "Modun güncelleyicisi klasöründe yok. Güncellemek için MKWRecompMP'yi yeniden yükle.",
  "updates.required_text": "%s, çevrimiçi oyun için MKWRecompMP %s veya daha yenisini istiyor; sendeki sürüm %s. Çevrimdışı oynamaya devam edebilirsin.",

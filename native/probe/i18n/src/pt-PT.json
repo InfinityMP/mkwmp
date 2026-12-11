@@ -308,7 +308,7 @@
  "updates.install_now": "Atualizar",
  "updates.installed": "O MKWRecompMP %s está instalado",
  "updates.installed_text": "Prime Jogar: o jogo inicia com a nova versão.",
- "updates.live_text": "A transferir, verificar e instalar a atualização. Não é preciso fechar nada: o próximo Jogar já a usa.",
+ "updates.live_text": "A transferir, verificar e instalar a atualização. Depois, o mkw-recomp fecha e volta a abrir sozinho.",
  "updates.no_package": "Esta versão não tem um pacote que o mod consiga instalar sozinho. Atualiza o MKWRecompMP da forma como o instalaste.",
  "updates.no_updater": "O atualizador do mod não está na pasta dele. Instala o MKWRecompMP de novo para atualizar.",
  "updates.required_text": "%s só deixa jogar online com o MKWRecompMP %s ou mais recente; tens a %s. Podes continuar a jogar offline.",

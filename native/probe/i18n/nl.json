@@ -603,7 +603,7 @@
  "updates.install_now": "Bijwerken",
  "updates.installed": "MKWRecompMP %s is geïnstalleerd",
  "updates.installed_text": "Druk op Spelen: het spel start met de nieuwe versie.",
- "updates.live_text": "De update wordt gedownload, gecontroleerd en geïnstalleerd. Je hoeft niets te sluiten: de volgende keer Spelen gebruikt hem.",
+ "updates.live_text": "De update wordt gedownload, gecontroleerd en geïnstalleerd. Daarna sluit mkw-recomp en opent het vanzelf opnieuw.",
  "updates.no_package": "Deze release heeft geen pakket dat de mod zelf kan installeren. Werk MKWRecompMP bij op de manier waarop je het hebt geïnstalleerd.",
  "updates.no_updater": "De updater van de mod staat niet in zijn map. Installeer MKWRecompMP opnieuw om bij te werken.",
  "updates.required": "Werk MKWRecompMP bij om online te spelen",

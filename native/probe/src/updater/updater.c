@@ -5,6 +5,8 @@
 //   mkwmp-updater --version X.Y.Z [--tag TAG] [--source DIR|https://...] [--mod-dir DIR] [--game-dir DIR]
 //                 [--wait-pid PID] [--wait-seconds N] [--keep-runtime] [--restart] [--live] [--quiet]
 //   mkwmp-updater --rollback [--mod-dir DIR] [--game-dir DIR] [--wait-seconds N] [--restart] [--quiet]
+//   mkwmp-updater --relaunch --wait-pid PID [--mod-dir DIR] [--game-dir DIR] [--wait-seconds N] [--quiet]
+//                 (starts the game once PID is gone, changes nothing; PID still there after N seconds: starts nothing)
 //   mkwmp-updater --verify-sums SHA256SUMS SHA256SUMS.sig X.Y.Z        (checks a signed list, changes nothing)
 //
 // The mod's folder is this program's own unless --mod-dir says so; the game's folder is two above it (<game>/mods/
@@ -103,7 +105,7 @@ static struct {
     Path mod, game, work, source;
     char version[UPD_SEMVER_TEXT], tag[64];
     unsigned long wait_pid;
-    int wait_seconds, keep_runtime, restart, quiet, rollback, live;
+    int wait_seconds, keep_runtime, restart, quiet, rollback, live, relaunch;
     FILE *log;
 } C;
 
@@ -1177,10 +1179,30 @@ static int run(void) {
                             : "The update could not be installed (a file could not be replaced). Everything was put back.");
 }
 
+// The mod's update in mkw-recomp's start screen is in place and that start screen closes (online/update.c): waits for
+// the process and starts it again. No lock and no result.txt: nothing is changed here.
+static int relaunch(void) {
+    Path exe;
+    time_t until = time(NULL) + C.wait_seconds;
+    while (x_pid_alive(C.wait_pid)) {
+        if (time(NULL) >= until) {
+            logf_("--relaunch: process %lu is still there after %d s: nothing is started", C.wait_pid, C.wait_seconds);
+            return EXIT_RUNNING;
+        }
+        x_sleep(100);
+    }
+    x_sleep(500);   // the files of a process that just ended are let go a moment later
+    join(exe, C.game, RUNTIME_EXE);
+    int ok = x_spawn(exe, C.game);
+    logf_(ok ? "--relaunch: started %s" : "--relaunch: could not start %s", exe);
+    return ok ? EXIT_OK : EXIT_OTHER;
+}
+
 static int usage(void) {
     fprintf(stderr, "usage: mkwmp-updater --version X.Y.Z [--tag TAG] [--source DIR|https://...] [--mod-dir DIR] [--game-dir DIR]\n"
                     "                     [--wait-pid PID] [--wait-seconds N] [--keep-runtime] [--restart] [--live] [--quiet]\n"
                     "       mkwmp-updater --rollback [--mod-dir DIR] [--game-dir DIR] [--wait-seconds N] [--restart] [--quiet]\n"
+                    "       mkwmp-updater --relaunch --wait-pid PID [--mod-dir DIR] [--game-dir DIR] [--wait-seconds N] [--quiet]\n"
                     "       mkwmp-updater --verify-sums SHA256SUMS SHA256SUMS.sig X.Y.Z\n");
     return EXIT_USAGE;
 }
@@ -1195,6 +1217,7 @@ static int updater_main(int argc, char **argv) {
         else if (!strcmp(a, "--quiet")) C.quiet = 1;
         else if (!strcmp(a, "--rollback")) C.rollback = 1;
         else if (!strcmp(a, "--live")) C.live = 1;
+        else if (!strcmp(a, "--relaunch")) C.relaunch = 1;
         else if (!v) return usage();
         else if (!strcmp(a, "--version")) snprintf(C.version, sizeof C.version, "%s", v), i++;
         else if (!strcmp(a, "--tag")) snprintf(C.tag, sizeof C.tag, "%s", v), i++;
@@ -1206,7 +1229,8 @@ static int updater_main(int argc, char **argv) {
         else return usage();
     }
     UpdSemVer version;
-    if (!C.rollback) {
+    if (C.relaunch && (!C.wait_pid || C.rollback || C.version[0])) return usage();
+    if (!C.rollback && !C.relaunch) {
         if (!upd_semver_parse(C.version, &version)) return usage();
         if (!C.tag[0]) snprintf(C.tag, sizeof C.tag, "%s%s", upd_semver_is_rc(&version) ? "alpha-v" : "v", C.version);
         if (!charset_ok(C.tag, "._-")) return usage();
@@ -1233,6 +1257,11 @@ static int updater_main(int argc, char **argv) {
     }
     join(path, C.work, "updater.log");
     C.log = x_fopen(path, "ab");
+    if (C.relaunch) {
+        int code = relaunch();
+        if (C.log) fclose(C.log);
+        return code;
+    }
     logf_("mkwmp-updater: %s%s, mod %s, game %s", C.rollback ? "rollback" : "to ", C.rollback ? "" : C.version, C.mod, C.game);
     if (!lock()) {
         logf_("another mkwmp-updater is at work here");
