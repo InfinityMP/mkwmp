@@ -1,3 +1,11 @@
+**MKWRecompMP 2.0.6**: updates on Linux work again.
+
+- **Update on Linux installs right away.** Options › About › Update now downloads and installs the new version while the game stays open, and tells you when it's done or what went wrong. Close the game and start it again to use the new version. Before, it asked you to close the game and then nothing happened, most often on the Steam Deck.
+- **On Linux, install this one by hand.** The fix is in the version that runs the update, so 2.0.5 or older can't install 2.0.6 by itself. Download `mkwmp-mod-2.0.6.zip` below and import it in mkw-recomp's Mods page. Later updates install by themselves.
+- **Nothing changes on Windows.**
+
+---
+
 **MKWRecompMP 2.0.5**: a security fix for servers.
 
 - **Hosting a server? Update it now.** A message built to look harmless could crash the lobby and drop everyone in it. Someone used it against the official server on December 11. The server now refuses such messages, and turns away anyone who tries to write game data without signing in first. There is nothing to set up.

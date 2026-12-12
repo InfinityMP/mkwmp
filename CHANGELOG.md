@@ -2,6 +2,11 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## 2.0.6 — 2026-12-12
+
+- **Linux: Update installs at once while the game runs** (`mkwmp-updater.sh --live`, npln c2f7903). Before, the updater waited in the background for the game to exit, and where Steam started the game its reaper killed the updater along with it, with no word to the player. Each step of the swap is a rename, which Linux allows under a running program. The updater writes `result.txt`, and Options › About shows progress, then "Close the game and start it again" or the error. The mod notices at once if the updater dies without an answer.
+- Players on 2.0.5 or older on Linux install 2.0.6 by hand once. Windows is unchanged.
+
 ## 2.0.5 — 2026-12-12
 
 - **The lobby refuses Gamesync values nested past 32 levels** instead of recursing into them: on 2026-12-11 an unauthenticated WriteDocuments of 2.4 MB, nested about 2 300 levels deep, overflowed a worker's stack and took the official lobby down three times. WriteDocuments without a signed-in user, or larger than any the lobby would keep (2 MiB), is refused before it is read (npln cd46160).
