@@ -1,3 +1,11 @@
+**MKWRecompMP 2.0.5**: a security fix for servers.
+
+- **Hosting a server? Update it now.** A message built to look harmless could crash the lobby and drop everyone in it. Someone used it against the official server on December 11. The server now refuses such messages, and turns away anyone who tries to write game data without signing in first. There is nothing to set up.
+- **The relay passes along game traffic only.** The part of the server that relays traffic for players who can't connect to each other directly now refuses to send anywhere else. Racing through it works as before.
+- **Nothing changes for players.** The mod is the same as in 2.0.4.
+
+---
+
 **MKWRecompMP 2.0.4**: a new privacy policy is asked about again, and updates restart mkw-recomp by themselves.
 
 - **New privacy policy.** It no longer names any mod or game. Nothing about your data changed, but you'll be asked to accept it again in Options › Privacy.

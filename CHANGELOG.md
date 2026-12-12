@@ -2,6 +2,13 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## 2.0.5 — 2026-12-12
+
+- **The lobby refuses Gamesync values nested past 32 levels** instead of recursing into them: on 2026-12-11 an unauthenticated WriteDocuments of 2.4 MB, nested about 2 300 levels deep, overflowed a worker's stack and took the official lobby down three times. WriteDocuments without a signed-in user, or larger than any the lobby would keep (2 MiB), is refused before it is read (npln cd46160).
+- **TURN relays only to game peers**: on a server that advertises a public address, to public addresses on ports from 1024 and to the server's own; CreatePermission and ChannelBind to any other answer 403. A server with a private address (LAN) relays within its network as before.
+- **Identity Provider: `[token] audiences`**, the only servers its tokens are for (npln 12d4d43). Unset, as before.
+- The mod is 2.0.4's but for its version.
+
 ## 2.0.4 — 2026-12-11
 
 - **The privacy policies name no mod and no game**: Infinity's, the server's built-in one and the setup script's template. The server calls itself MKWRecompMP.
