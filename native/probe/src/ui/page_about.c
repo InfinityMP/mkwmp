@@ -17,7 +17,7 @@
 // English, one table for the page (the menu language comes from strings.h).
 static const struct {
     const char *title, *what, *version, *checking, *latest, *latest_text, *dev, *available, *available_text, *whats_new,
-        *install, *install_now, *live_text, *installed, *installed_text, *no_package, *no_updater, *started, *started_text, *check, *channel, *channel_desc, *stable, *alpha,
+        *install, *install_now, *live_text, *live_text_open, *installed, *installed_text, *installed_reopen, *no_package, *no_updater, *started, *started_text, *check, *channel, *channel_desc, *stable, *alpha,
         *required, *required_text, *home, *home_text, *in_game, *license, *gpl, *creator, *not_affiliated, *links, *github,
         *github_desc, *details, *runtime, *plugin_api, *running_game, *running_start, *account, *account_desc,
         *account_on, *reading, *not_set_up, *toast_title, *toast_text;
@@ -36,8 +36,10 @@ static const struct {
     .install = K("updates.install", "Update and restart"),
     .install_now = K("updates.install_now", "Update"),
     .live_text = K("updates.live_text", "Downloading, checking and installing the update. mkw-recomp then closes and opens again by itself."),
+    .live_text_open = K("updates.live_text_open", "Downloading, checking and installing the update. The game stays open meanwhile."),
     .installed = K("updates.installed", "MKWRecompMP %s is installed"),
     .installed_text = K("updates.installed_text", "Press Play: the game starts with the new version."),
+    .installed_reopen = K("updates.installed_reopen", "Close the game and start it again to use the new version."),
     .no_package = K("updates.no_package", "This release has no package the mod can install by itself. Update MKWRecompMP the way you installed it."),
     .no_updater = K("updates.no_updater", "The mod's updater is not in its folder. Install MKWRecompMP again to update."),
     .started = K("updates.started", "Updating to MKWRecompMP %s"),
@@ -78,6 +80,17 @@ MKWMP_STR_TABLE(kAbout, kAboutEn)
 
 static int g_home;   // the home card is registered
 
+// The --live update's texts. Windows: the start screen closes and opens again by itself, and Play loads the new mod.
+// Elsewhere the updater installs while the game stays open, in the game and in the start screen alike, and the new
+// version runs from the game's next start (online/update.c update_install).
+#ifdef _WIN32
+#define LIVE_TEXT kAbout.live_text
+#define INSTALLED_TEXT kAbout.installed_text
+#else
+#define LIVE_TEXT kAbout.live_text_open
+#define INSTALLED_TEXT kAbout.installed_reopen
+#endif
+
 // online/update.c changed (any thread): the page builds again; the start screen's card comes or goes.
 static void on_change(void) {
     UpdateView v;
@@ -97,7 +110,7 @@ static void on_change(void) {
     if (v.state == UPDATE_INSTALLED && !told) {
         char title[120];
         snprintf(title, sizeof title, kAbout.installed, v.latest);
-        told = ui_toast(MKW_UI_TONE_OK, "mod-updated", title, kAbout.installed_text);
+        told = ui_toast(MKW_UI_TONE_OK, "mod-updated", title, INSTALLED_TEXT);
     }
     ui_invalidate();
 }
@@ -127,11 +140,11 @@ static void build_update(const MkwUiBuilder *b, const UpdateView *v) {
     case UPDATE_FAILED: b->text(b, MKW_UI_TONE_WARN, v->error); break;
     case UPDATE_STARTED:
         snprintf(line, sizeof line, kAbout.started, v->latest);
-        b->card(b, "upd.started", line, v->live ? kAbout.live_text : kAbout.started_text, &download, MKW_UI_TONE_INFO);
+        b->card(b, "upd.started", line, v->live ? LIVE_TEXT : kAbout.started_text, &download, MKW_UI_TONE_INFO);
         break;
     case UPDATE_INSTALLED:
         snprintf(line, sizeof line, kAbout.installed, v->latest);
-        b->card(b, "upd.installed", line, kAbout.installed_text, &download, MKW_UI_TONE_OK);
+        b->card(b, "upd.installed", line, INSTALLED_TEXT, &download, MKW_UI_TONE_OK);
         break;
     case UPDATE_AVAILABLE: {
         char title[120];
@@ -140,11 +153,11 @@ static void build_update(const MkwUiBuilder *b, const UpdateView *v) {
         b->card(b, "upd.available", title, line, &download, MKW_UI_TONE_INFO);
         if (v->error[0]) b->text(b, MKW_UI_TONE_WARN, v->error);
         if (v->can_install) {
-            if (b->host == MKW_UI_HOST_GAME) b->text(b, MKW_UI_TONE_DIM, kAbout.in_game);
 #ifdef _WIN32
+            if (b->host == MKW_UI_HOST_GAME) b->text(b, MKW_UI_TONE_DIM, kAbout.in_game);
             const char *label = kAbout.install;   // the start screen closes and opens again too (update_set_restart)
 #else
-            const char *label = b->host == MKW_UI_HOST_GAME ? kAbout.install : kAbout.install_now;
+            const char *label = kAbout.install_now;   // installed while the game stays open (LIVE_TEXT)
 #endif
             if (b->button(b, "upd.install", label, MKW_UI_BUTTON_PRIMARY)) update_install();
         } else {

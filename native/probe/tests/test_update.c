@@ -253,7 +253,11 @@ int main(int argc, char **argv) {
     start(MKW_UI_HOST_GAME, "1.0.0");
     v = settled();
     assert(v.state == UPDATE_AVAILABLE && hits() == asked + 1);
-    assert(has("text dim \"The update is installed after the game is closed.\"\n") && has("button upd.install"));
+#ifdef _WIN32
+    assert(has("text dim \"The update is installed after the game is closed.\"\n") && has("button upd.install \"Update and restart\""));
+#else
+    assert(!has("after the game is closed") && has("button upd.install \"Update\""));   // installed while it stays open
+#endif
     assert(registered("home update", 0));   // the card is the start screen's
     assert(fake_ui_close() == 1);
     start(MKW_UI_HOST_LAUNCHER, "1.0.0");
@@ -317,6 +321,49 @@ int main(int argc, char **argv) {
     fake_ui_press("upd.install");
     page();
     snprintf(line, sizeof line, "%s" SEP UPDATER_FILE, g_mod);
+#ifndef _WIN32
+    // ---- Linux: installed at once while the game stays open (--live), in the start screen and in the game alike: an
+    // updater that waited for the game to close was ended with it where Steam started the game. result.txt says how it went.
+    {
+        char result[1000], work[1000];
+        snprintf(work, sizeof work, "%s" SEP ".." SEP ".." SEP ".mkwmp-update", g_mod);
+        snprintf(result, sizeof result, "%s" SEP "result.txt", work);
+        assert(g_spawns == 2 && g_quits == 0 && !strcmp(g_exe, line) && !strcmp(g_args, "--version 1.1.0 --tag v1.1.0 --live --quiet"));
+        update_view(&v);
+        assert(v.state == UPDATE_STARTED && v.live && !update_check() && !update_install());
+        assert(!strcmp(update_part(), ABOUT_HEAD("1.0.0")
+                               "card upd.started \"Updating to MKWRecompMP 1.1.0\" \"Downloading, checking and installing the update. The game "
+                               "stays open meanwhile.\" icon=download info\n"));
+        const char *ok = "code=0\nversion=1.1.0\nmessage=\n";
+        assert(plat_mkdirs(work) && plat_write_private(result, ok, strlen(ok)));
+        for (uint64_t until = plat_ms() + 10000; plat_ms() < until; plat_sleep_ms(20)) {
+            update_view(&v);
+            if (v.state != UPDATE_STARTED) break;
+        }
+        assert(v.state == UPDATE_INSTALLED && g_quits == 0);
+        assert(has("card upd.installed \"MKWRecompMP 1.1.0 is installed\" \"Close the game and start it again to use the new version.\" "
+                   "icon=download ok\n") && !has("upd.check"));
+        assert(registered("toast mod-updated ok \"MKWRecompMP 1.1.0 is installed\"", 1));
+        assert(fake_ui_close() == 1);
+        // in the game, with the player's own runtime kept: the same, and the game is not closed
+        plat_remove(result);
+        start(MKW_UI_HOST_GAME, "1.0.0");
+        fake_ui_setting("update_keep_runtime", "1");
+        assert(settled().state == UPDATE_AVAILABLE && update_install() && !strcmp(g_args, "--version 1.1.0 --tag v1.1.0 --live --quiet --keep-runtime"));
+        const char *bad = "code=2\nversion=1.1.0\nmessage=The update's signature is not MKWRecompMP's. Nothing was changed.\n";
+        assert(plat_write_private(result, bad, strlen(bad)));
+        for (uint64_t until = plat_ms() + 10000; plat_ms() < until; plat_sleep_ms(20)) {
+            update_view(&v);
+            if (v.state != UPDATE_STARTED) break;
+        }
+        assert(v.state == UPDATE_AVAILABLE && !strcmp(v.error, "The update's signature is not MKWRecompMP's. Nothing was changed. " BY_HAND));
+        assert(g_spawns == 3 && g_quits == 0);
+        fake_ui_setting("update_keep_runtime", "0");
+        assert(fake_ui_close() == 1);
+        plat_remove(result);
+        printf("Update on Linux: installed at once while the game stays open (--live), its outcome read back, nothing closed\n");
+    }
+#else
     assert(g_spawns == 2 && g_quits == 1 && !strcmp(g_exe, line));
     snprintf(line, sizeof line, "--version 1.1.0 --tag v1.1.0 --wait-pid %lu --restart", plat_process_id());
     assert(!strcmp(g_args, line));
@@ -334,6 +381,7 @@ int main(int argc, char **argv) {
     fake_ui_setting("update_keep_runtime", "1");
     assert(settled().state == UPDATE_AVAILABLE && update_install() && strstr(g_args, " --restart --keep-runtime") && g_quits == 2);
     assert(fake_ui_close() == 1);
+#endif
     printf("Update and restart: the updater's command line, the quit asked of the host, a start that fails\n");
 
 #ifdef _WIN32

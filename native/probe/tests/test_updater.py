@@ -418,6 +418,35 @@ def scenarios(tool, tmp):
                 running.wait()
         print(f"  {tool.kind}: --live: the mod's files at once while the game runs, a runtime still waits; result.txt", flush=True)
 
+    # ---- --live with the shell script (Linux: what the mod starts, in the game and in the start screen): no waiting at
+    # all, a runtime too (every step is a rename; a running program keeps the files it holds), the outcome in result.txt
+    if tool.kind == "sh":
+        for runtime in (False, True):
+            root, game = fresh()
+            rel = make_release(root / "release", runtime=runtime)
+            hold = subprocess.Popen([sys.executable, "-I", "-c", "import time; time.sleep(120)"])
+            try:
+                code = tool.run(game, "--version", "1.1.0", "--source", rel, "--live", "--wait-pid", hold.pid, "--wait-seconds", "1")
+                result = (game / ".mkwmp-update/result.txt").read_text() if (game / ".mkwmp-update/result.txt").exists() else ""
+                expect(f"sh --live{' with a runtime' if runtime else ''}: exit {code}", code == OK, tool, game)
+                expect("sh --live: the new mod is in place", (game / "mods/mkwmp/mod.json").read_bytes() == mod_json("1.1.0"), tool, game)
+                expect(f"sh --live: result.txt says so ({result!r})", result == "code=0\nversion=1.1.0\nmessage=\n", tool, game)
+                expect("sh --live: logged, never waited", "--live: the files are swapped now" in log_of(game) and
+                       "waiting for the game" not in log_of(game), tool, game)
+            finally:
+                hold.kill()
+                hold.wait()
+        # a refusal is told in result.txt too, with what the player reads
+        root, game = fresh()
+        before = tree(game)
+        rel = make_release(root / "release", version="0.9.0")
+        code = tool.run(game, "--version", "0.9.0", "--source", rel, "--live")
+        result = (game / ".mkwmp-update/result.txt").read_text() if (game / ".mkwmp-update/result.txt").exists() else ""
+        expect(f"sh --live, an older version: exit {code}, {result!r}", code == VERIFY and
+               result == "code=2\nversion=0.9.0\nmessage=The update is older than the installed version. Nothing was changed.\n", tool, game)
+        expect("sh --live, an older version: the install changed", tree(game) == before, tool, game)
+        print(f"  {tool.kind}: --live: everything at once while the game runs, the runtime too; result.txt", flush=True)
+
     # ---- --relaunch (after --live, the start screen closes): the game once the process is gone, and nothing while it stays
     if tool.kind == "c" and stand_in.exists() and tool.sees_processes:
         root, game = fresh()

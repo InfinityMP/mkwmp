@@ -4,8 +4,15 @@
 # they are described): it ships in the mod's folder and runs OUTSIDE the game.
 #
 #   sh mkwmp-updater.sh --version X.Y.Z [--tag TAG] [--source DIR|https://...] [--mod-dir DIR] [--game-dir DIR]
-#                       [--wait-pid PID] [--wait-seconds N] [--keep-runtime] [--restart] [--quiet]
+#                       [--wait-pid PID] [--wait-seconds N] [--keep-runtime] [--restart] [--live] [--quiet]
 #   sh mkwmp-updater.sh --rollback [--mod-dir DIR] [--game-dir DIR] [--wait-seconds N] [--restart] [--quiet]
+#
+# --live (what the mod starts, in the game and in the start screen): no waiting for the game. Linux lets a file a
+# running program holds be renamed away (the program keeps the old one until it ends), and every step of the swap is a
+# rename, so the update goes in while the game runs and its next start loads it. The outcome goes to
+# <game>/.mkwmp-update/result.txt ("code=N", "version=X.Y.Z", "message=..."; updater-result.txt in the mod's folder
+# when the game's cannot be used), which the mod reads and shows. An updater that waited for the game to close had to
+# outlive it, and where the game was started by Steam it was ended with the game, without a word.
 #
 # It gets SHA256SUMS, SHA256SUMS.sig and mkwmp-mod-<version>.zip, VERIFIES them before anything is touched (the
 # Ed25519 signature by the release key written below, the version the list is for, the zip's SHA-256, the zip's
@@ -31,7 +38,7 @@ RUNTIME_EXE=mkw
 PLATFORM=linux-x64
 
 version="" tag="" source="" mod="" game="" wait_pid="" wait_seconds=900
-keep_runtime=0 restart=0 quiet=0 rollback=0
+keep_runtime=0 restart=0 quiet=0 rollback=0 live=0
 work="" LOG="" locked=0
 
 log() {
@@ -50,7 +57,17 @@ usage() {
     exit 1
 }
 
+# --live: the outcome for the mod (online/update.c read_results), whole or not at all: a temporary, then a rename. Into
+# the game's work folder once it is there, else the mod's folder.
+write_result() {   # code message
+    [ "$live" = 1 ] || return 0
+    if [ -n "$work" ] && [ -d "$work" ]; then out="$work/result.txt"; else out="${mod:-.}/updater-result.txt"; fi
+    printf 'code=%s\nversion=%s\nmessage=%s\n' "$1" "$version" "$2" >"$out.part" 2>/dev/null && mv -f "$out.part" "$out" 2>/dev/null
+    return 0
+}
+
 finish() {   # code [what to tell the player]
+    write_result "$1" "${2:-}"
     [ "$locked" = 1 ] && rm -f "$work/lock"
     [ -n "${2:-}" ] && tell "$2"
     if [ "$restart" = 1 ] && [ -n "$game" ] && [ -x "$game/$RUNTIME_EXE" ]; then
@@ -261,6 +278,10 @@ game_running() {
 }
 
 wait_for_game() {   # 0 when it is gone
+    if [ "$live" = 1 ]; then
+        log "--live: the files are swapped now, the game running or not; its next start loads $version"
+        return 0
+    fi
     said=0
     until=$(($(date +%s) + wait_seconds))
     while :; do
@@ -388,6 +409,7 @@ main() {
             --restart) restart=1 ;;
             --quiet) quiet=1 ;;
             --rollback) rollback=1 ;;
+            --live) live=1 ;;
             --version | --tag | --source | --mod-dir | --game-dir | --wait-pid | --wait-seconds)
                 [ $# -ge 2 ] || usage
                 case "$1" in
@@ -419,20 +441,27 @@ main() {
     [ -n "$game" ] || game=$(cd "$mod/../.." 2>/dev/null && pwd -P) || usage
     if [ ! -f "$game/$RUNTIME_EXE" ]; then
         printf 'mkwmp-updater: %s is not the game'"'"'s folder (no %s)\n' "$game" "$RUNTIME_EXE" >&2
+        write_result 1 "The mod is not in the game's mods folder. Nothing was changed."
         exit 1
     fi
     work="$game/.mkwmp-update"
-    mkdir -p "$work" || { printf 'mkwmp-updater: cannot write into %s\n' "$game" >&2; exit 6; }
+    if ! mkdir -p "$work" 2>/dev/null || [ ! -w "$work" ]; then
+        printf 'mkwmp-updater: cannot write into %s\n' "$game" >&2
+        work=""
+        write_result 6 "The update could not be written into the game's folder."
+        exit 6
+    fi
     LOG="$work/updater.log"
     if [ "$rollback" = 1 ]; then log "mkwmp-updater: rollback, mod $mod, game $game"; else log "mkwmp-updater: to $version, mod $mod, game $game"; fi
     if ! (set -C; echo $$ >"$work/lock") 2>/dev/null; then
         other=$(head -n 1 "$work/lock" 2>/dev/null | tr -cd '0-9')
         if [ -n "$other" ] && [ "$other" != "$$" ] && kill -0 "$other" 2>/dev/null; then
             log "another mkwmp-updater is at work here"
+            write_result 6 "Another update is already being installed."
             exit 6
         fi
         rm -f "$work/lock"
-        (set -C; echo $$ >"$work/lock") 2>/dev/null || { log "another mkwmp-updater is at work here"; exit 6; }
+        (set -C; echo $$ >"$work/lock") 2>/dev/null || { log "another mkwmp-updater is at work here"; write_result 6 "Another update is already being installed."; exit 6; }
     fi
     locked=1
 
